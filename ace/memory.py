@@ -80,16 +80,83 @@ class AceBus:
         self.cpu_priority_hits = 0
         self.video_priority_hits = 0
         self.echo_hits = 0
+        # ---- Keyboard matrix (Stage 2) ----------------------------------
+        # The Ace keyboard is scanned like a ZX81: Z80 IN with the port
+        # address low byte = 0xFE; the high byte selects one of 8
+        # half-rows (0xFE=0 ... 0x7F=7).  Bits 0-4 carry the five keys
+        # of the half-row, pressed = logic LOW.  Unpressed bits float
+        # HIGH, so an idle machine reads 0xFF from every half-row
+        # (golden law: xAce keyboard.c; ROM scanner 0x0336-0x0375).
+        self.keyports = [0xFF] * 8
+
+    # ---- Keyboard ----------------------------------------------------------
+    # Half-row addresses (port high byte) -> matrix row index.
+    KEY_ROW_ADDR = (0xFE, 0xFD, 0xFB, 0xF7, 0xEF, 0xDF, 0xBF, 0x7F)
+
+    # The Ace's 40-key matrix, discovered empirically by driving the real
+    # ROM's KEYBOARD routine (0x0310/0x0336, decode CPL/AND 0x1F, lookup
+    # tables at 0x0376 plain / 0x0396 shift / 0x039E symbol) and reading
+    # what the kernel echoed to the screen.  Row order = half-row addr.
+    # Two shift keys sit in row FE: bit0 = SHIFT, bit1 = SYMBOL SHIFT
+    # (pressing both decodes as symbol).  [C]
+    KEY_MATRIX = (
+        ("SHIFT", "SYMBOL", "Z", "X", "C"),        # row 0, addr 0xFE
+        ("A", "S", "D", "F", "G"),                 # row 1, addr 0xFD
+        ("Q", "W", "E", "R", "T"),                 # row 2, addr 0xFB
+        ("1", "2", "3", "4", "5"),                 # row 3, addr 0xF7
+        ("0", "9", "8", "7", "6"),                 # row 4, addr 0xEF
+        ("P", "O", "I", "U", "Y"),                 # row 5, addr 0xDF
+        ("ENTER", "L", "K", "J", "H"),             # row 6, addr 0xBF
+        ("SPACE", "M", "N", "B", "V"),             # row 7, addr 0x7F
+    )
+
+    def _key_cell(self, name: str):
+        name = name.upper()
+        for row, keys in enumerate(self.KEY_MATRIX):
+            bit = 0
+            for k in keys:
+                if k == name:
+                    return row, bit
+                bit += 1
+        raise ValueError(f"not an Ace key: {name!r}")
+
+    def key_down(self, name: str) -> None:
+        """Hold down a named key (see KEY_MATRIX), e.g. key_down('A')."""
+        self.key_down_rc(*self._key_cell(name))
+
+    def key_up(self, name: str) -> None:
+        """Release a named key."""
+        self.key_up_rc(*self._key_cell(name))
+
+    def key_down_rc(self, row: int, bit: int) -> None:
+        """Hold down the key at matrix (row, bit 0-4)."""
+        if not (0 <= row < 8 and 0 <= bit < 5):
+            raise ValueError("keyboard matrix is 8 rows x 5 bits")
+        self.keyports[row] &= ~(1 << bit) & 0xFF
+
+    def key_up_rc(self, row: int, bit: int) -> None:
+        """Release the key at matrix (row, bit 0-4)."""
+        if not (0 <= row < 8 and 0 <= bit < 5):
+            raise ValueError("keyboard matrix is 8 rows x 5 bits")
+        self.keyports[row] |= 1 << bit
+
+    def key_clear(self) -> None:
+        self.keyports = [0xFF] * 8
 
     # ---- I/O ports ------------------------------------------------------
-    # The stock Ace has no significant Z80 port block; keyboard and buzzer
-    # wiring are TBD ledger items #3/#4, landed in Stage 2/5.  Until then
-    # ports float high and writes are swallowed.
+    # Only the keyboard port block is decoded (TBD #3 resolved): IN with
+    # low byte 0xFE scans the keyboard matrix.  Buzzer OUT 0xFE is Stage 5;
+    # every other port floats high / is swallowed.
     def port_in(self, port: int) -> int:
-        return 0xFF
+        port &= 0xFFFF
+        if (port & 0xFF) == 0xFE:
+            hi = (port >> 8) & 0xFF
+            if hi in self.KEY_ROW_ADDR:
+                return self.keyports[self.KEY_ROW_ADDR.index(hi)]
+        return 0xFF   # open bus: no keys, no peripherals
 
     def port_out(self, port: int, value: int) -> None:
-        pass
+        pass   # buzzer (OUT 0xFE) is Stage 5
 
     # ---- Memory ----------------------------------------------------------
     # Decode within 0x0000-0x3FFF (the primary 16 KB):
