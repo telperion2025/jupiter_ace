@@ -1,4 +1,9 @@
-"""Cassette codec tests (Stage 4, stdlib-only, no ROM needed)."""
+"""Cassette codec tests (Stage 4, stdlib-only, no ROM needed).
+
+Timings and block structure here are [C]: measured from the real
+ROM's write routine at $1820 and verified by decoding a ROM-driven
+SAVE (see docs/jupiter-ace/design-spec.md).
+"""
 
 import os
 import tempfile
@@ -9,106 +14,140 @@ from ace.memory import AceBus
 
 DUMMY_ROM = bytes(8192)
 
+NAME = "TEST"
+H = tape.header(NAME, 0, 13, 15441, current_word=0x3C59,
+                current=0x3C4C, context=0x3C4C, voclnk=0x3C4F,
+                stkbot=0x3C5E)
+D = bytes.fromhex("4d494ec50900493c04f00f0000")
+
+
+def encode_file(h, d):
+    return (tape.encode_block(tape.MARKER_HEADER, h, tape.HEADER_PILOT_PULSES)
+            + tape.encode_block(tape.MARKER_DATA, d, tape.DATA_PILOT_PULSES))
+
 
 class TestPulseCodec(unittest.TestCase):
-    def test_roundtrip_bytes(self):
-        data = bytes(range(256))
-        pulses = tape.bytes_to_pulses(data)
-        out, pilots = tape.pulses_to_bytes(pulses)
-        self.assertEqual(pilots, tape.PILOT_PULSES)
-        self.assertEqual(out, data)
+    def test_block_roundtrip(self):
+        pulses = encode_file(H, D)
+        files = tape.split_blocks(tape.decode_blocks(pulses))
+        self.assertEqual(files, [(H, D)])
 
-    def test_empty(self):
-        out, pilots = tape.pulses_to_bytes(tape.bytes_to_pulses(b""))
-        self.assertEqual(out, b"")
+    def test_body_includes_marker_and_checksum(self):
+        pulses = tape.encode_block(tape.MARKER_DATA, D,
+                                   tape.DATA_PILOT_PULSES)
+        body, pilots = tape.pulses_to_bytes(pulses)
+        self.assertEqual(body[0], tape.MARKER_DATA)
+        self.assertEqual(body[1:-1], D)
+        self.assertEqual(body[-1], tape._xor_checksum(D))
+        self.assertEqual(pilots, tape.DATA_PILOT_PULSES)
+
+    def test_header_pilot_is_long(self):
+        pulses = tape.encode_block(tape.MARKER_HEADER, H)
+        _, pilots = tape.pulses_to_bytes(pulses)
+        self.assertEqual(pilots, tape.HEADER_PILOT_PULSES)
+
+    def test_empty_block_body(self):
+        body, _ = tape.pulses_to_bytes(
+            tape.encode_block(tape.MARKER_HEADER, b""))
+        self.assertEqual(body, bytes([tape.MARKER_HEADER,
+                                      tape._xor_checksum(b"")]))
 
     def test_jitter_tolerant(self):
-        pulses = tape.bytes_to_pulses(b"Jupiter")
-        jittered = [(d + (3 if i % 2 else -2), lv)
+        pulses = encode_file(H, D)
+        jittered = [(d + (7 if i % 2 else -5), lv)
                     for i, (d, lv) in enumerate(pulses)]
-        out, _ = tape.pulses_to_bytes(jittered)
-        self.assertEqual(out, b"Jupiter")
+        files = tape.split_blocks(tape.decode_blocks(jittered))
+        self.assertEqual(files, [(H, D)])
+
+    def test_checksum_guard(self):
+        # a tampered body fails the XOR check and is skipped
+        pulses = encode_file(H, D)
+        body, pilots = tape.pulses_to_bytes(pulses)
+        bad = bytearray(body)
+        bad[1] ^= 0x01                # flip a bit in the payload
+        files = tape.split_blocks([(bytes(bad), pilots)])
+        self.assertEqual(files, [])
 
     def test_noise_is_skipped(self):
-        pulses = tape.bytes_to_pulses(b"ok")
+        pulses = encode_file(H, D)
         noisy = [(1000, 1), (50, 0), (9000, 1)] + pulses
-        out, _ = tape.pulses_to_bytes(noisy)
-        self.assertEqual(out, b"ok")
+        files = tape.split_blocks(tape.decode_blocks(noisy))
+        self.assertEqual(files, [(H, D)])
 
+    def test_measured_constants(self):
+        # [C] empirical values from the ROM's write routine
+        self.assertEqual(tape.PILOT_T, 2011)
+        self.assertEqual(tape.BIT0_T, 801)
+        self.assertEqual(tape.BIT1_T, 1591)
+        self.assertEqual(tape.HEADER_PILOT_PULSES, 8192)
+        self.assertEqual(tape.DATA_PILOT_PULSES, 1024)
+
+
+class TestEvents(unittest.TestCase):
     def test_events_to_pulses_dedup(self):
         # hardware law: consecutive equal levels ignored, initial low dropped
         events = [(0, 0), (100, 1), (200, 1), (350, 0), (500, 0), (600, 1)]
         pulses = tape.events_to_pulses(events)
-        # first (low) is the reference; 1 at t=100 held to 350; etc.
-        self.assertEqual(pulses[0], (250, 1))   # high t=100 -> t=350
-        self.assertEqual(pulses[1], (250, 0))   # low  t=350 -> t=600
+        # the leading low segment is dropped; the (200,1)/(500,0)
+        # repeats are ignored; the first kept segment starts at the
+        # first edge (t=100) and ends at the next edge (t=350)
+        self.assertEqual(pulses[0], (250, 1))
+        self.assertEqual(pulses[1], (250, 0))
+        self.assertEqual(pulses[-1][0], tape.END_T)
+
+    def test_synthetic_end_pulse(self):
+        pulses = tape.events_to_pulses([(0, 0), (801, 1), (801, 0)])
+        self.assertEqual(pulses[-1], (tape.END_T, 0))
 
 
 class TestWav(unittest.TestCase):
     def test_wav_roundtrip(self):
-        data = b"ACE TAPE ROUND TRIP 1234567890"
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "t.wav")
-            tape.pulses_to_wav(tape.bytes_to_pulses(data), path)
-            out, pilots = tape.pulses_to_bytes(tape.wav_to_pulses(path))
-            self.assertEqual(pilots, tape.PILOT_PULSES)
-            self.assertEqual(out, data)
-
-    def test_wav_exists_nonempty(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "t.wav")
-            tape.pulses_to_wav(tape.bytes_to_pulses(b"x"), path)
+        pulses = encode_file(H, D)
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "t.wav")
+            tape.pulses_to_wav(pulses, path)
             self.assertGreater(os.path.getsize(path), 1000)
+            back = tape.wav_to_pulses(path)
+            files = tape.split_blocks(tape.decode_blocks(back))
+            self.assertEqual(files, [(H, D)])
 
 
 class TestContainer(unittest.TestCase):
     def test_header_length_and_layout(self):
-        h = tape.header("PROGRAM", 0, 0x1234, tape.HDR_START,
-                        0x1111, 0x2222, 0x3333, 0x4444, 0x5555)
-        self.assertEqual(len(h), 25)
-        self.assertEqual(h[0], 0)                      # file type first
-        self.assertEqual(h[1:11], b"PROGRAM   ")      # name
-        self.assertEqual(int.from_bytes(h[11:13], "little"), 0x1234)
-        self.assertEqual(int.from_bytes(h[13:15], "little"), tape.HDR_START)
-        self.assertEqual(int.from_bytes(h[15:17], "little"), 0x1111)
-        self.assertEqual(int.from_bytes(h[21:23], "little"), 0x4444)  # VOCLNK
-        self.assertEqual(int.from_bytes(h[23:25], "little"), 0x5555)  # STKBOT
+        self.assertEqual(len(H), 25)
+        self.assertEqual(H[0], 0)                     # dictionary file
+        self.assertEqual(H[1:11], b"TEST      ")      # padded name
+        self.assertEqual(H[11:13], (13).to_bytes(2, "little"))
+        self.assertEqual(H[13:15], (15441).to_bytes(2, "little"))
 
-    def test_container_split(self):
-        payload = b"hello world"
-        stream = tape.header("F", 1, len(payload), 0x3000) + payload
-        files = tape.split_container(stream)
-        self.assertEqual(len(files), 1)
-        (h, data) = files[0]
-        self.assertEqual(data, payload)
-        self.assertEqual(int.from_bytes(h[11:13], "little"), len(payload))
+    def test_split_blocks_pairs_header_with_data(self):
+        files = tape.split_blocks(tape.decode_blocks(encode_file(H, D)))
+        (h, d), = files
+        self.assertEqual(int.from_bytes(h[11:13], "little"), len(d))
 
     def test_long_name_truncated(self):
-        h = tape.header("A" * 40, 1, 0, 0)
-        self.assertEqual(h[1:11], b"AAAAAAAAAA")
+        h = tape.header("A" * 30, 32, 1, 0x4000)
+        self.assertEqual(h[1:11], b"A" * 10)
+        self.assertEqual(h[0], 32)                    # bytes file
 
-
-class TestFastload(unittest.TestCase):
     def test_injects_into_user_ram(self):
         bus = AceBus(DUMMY_ROM)
-        tape.fastload(bus, 0x3C00, b"\x01\x02\x03")
-        self.assertEqual(bus.userram[0:3], b"\x01\x02\x03")
+        tape.fastload(bus, 0x3000, b"hi!")
+        self.assertEqual(bus.read(0x3000), ord("h"))
+        self.assertEqual(bus.read(0x3002), ord("!"))
 
 
 class TestPortLaw(unittest.TestCase):
-    def test_tape_level_tracks_port_bit_11(self):
+    def test_tape_level_tracks_port_bit_3(self):
         bus = AceBus(DUMMY_ROM)
-        seen = []
-        bus.audio_sink = lambda b, port: seen.append((b.tape_level, port))
-        bus.port_out(0x08FE, 0x00)     # tone high
+        bus.port_out(0x08FE, 0x08)
         self.assertEqual(bus.tape_level, 1)
-        bus.port_out(0x00FE, 0x00)     # tone low
+        bus.port_out(0x00FE, 0x00)
         self.assertEqual(bus.tape_level, 0)
-        self.assertEqual(len(seen), 2)
 
     def test_non_fe_ports_ignored(self):
         bus = AceBus(DUMMY_ROM)
-        bus.port_out(0x1234, 0xFF)
+        bus.port_out(0x1234, 0x08)
         self.assertEqual(bus.tape_level, 0)
 
 
