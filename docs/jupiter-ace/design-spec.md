@@ -116,7 +116,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 
 ## 7. Cassette
 
-- **1500 baud**, tape file format "almost identical to the Sinclair Spectrum" (Robson FAQ) — leader/pilot tone and block structure should map near 1:1 to the Spectrum's standard save format. [C] for the claim; [TBD] for the exact byte sequence.
+- **Tape law fully cracked [C]** (measured from the ROM's write routine at $1820 and verified by decoding a ROM-driven SAVE): each block = pilot + 2 sync pulses + `[marker byte C][data][XOR checksum]` + tail(917T) + gap mark(1083T). Pilot = ~2011T pulses, 8192 for a header block (C=$00), 1024 for a data block (C=$FF); sync = 601T then 791T. Each bit MSB-first is TWO pulses (low half then high half): 0-bit ≈ 801T each, 1-bit ≈ 1591T each. Checksum = XOR of the data bytes only (marker and checksum excluded). Header body = 25-byte header (type, 10-char name, len LE, start LE, 5 system words: current-word/CURRENT/CONTEXT/VOCLNK/STKBOT). Decoder needs tight ±12% bit bands and an unconditional 2-pulse sync skip (the 791T sync sits inside a naive 0-bit band). Implemented in `ace/tape.py`; ROM-driven acceptance (`VARIABLE MINE` → `SAVE TEST`) decodes name TEST, len 13, start 15441, data `4d494ec50900493c04f00f0000`.
 - Two file types: compiled Forth dictionary images and raw memory dumps. [C]
 - Emulation: audio-level codec (WAV in/out, house style) rather than snapshot-only, plus a "fastload" path that detects the pilot tone and injects bytes at host speed as an accelerator toggle. No .TAP-style container for v1; audio fidelity is the primary interface and snapshot files (`ace` state files) are handled separately (§9).
 
@@ -147,7 +147,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 | S1 | memory controller with alias/echo law, ROM load, 50 Hz interrupt, headless run | ROM boots headless and reaches a stable loop / prompt state, verified against golden disassembly trace — **PASSED 2026-11: 120 frames → PC=0x059D idle, SP=0x3FFE, sign-on row drawn** |
 | S2 | video render + pygame frontend + keyboard matrix | type at the Ace Forth `ok` prompt, echo visible on screen — **headless logic complete 2026-11: `ace/video.py` + `ace/frontend.py`; real-ROM test typed a word and the kernel returned `ok`; pygame window pass pending a machine with pygame |
 | S3 | char-RAM redefinition + PLOT/UNPLOT paths | redefine glyph from Forth; draw chunky graphics |
-| S4 | cassette codec (WAV in/out) + tape words working | save/load round-trip survives emulator restart |
+| S4 | cassette codec (WAV in/out) + tape words working | save/load round-trip survives emulator restart — **PASSED 2026-11 (logic): ROM-driven `SAVE TEST` captured via `audio_sink`, decoded to header (type 0, name TEST, len 13, start 15441) + dictionary bytes; encode/decode and WAV round-trips pass; the fifth Z80 core bug (DD/FD `LD r,(IY+d)` writing IYL instead of the real L) was the culprit behind zeroed tape bytes** |
 | S5 | speaker channel + BEEP | audible/pattern-correct beep |
 | S6 | expansion RAM packs (16K/32K/48K), mirror-priority timing refinements | a larger period program runs |
 | S7 | conformance/polish: snow and stall options, snapshot format, PyPy throughput pass | all four acceptance targets pass |
@@ -160,8 +160,9 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 2. [TBD] Exact stall penalty model for video-priority mirrors; whether scanline-granular timing suffices. (Deferred to Stage 6/7.)
 3. ~~Keyboard matrix layout and port addresses~~ **RESOLVED [C]:** see §5; matrix + law implemented in `ace/memory.py`, tests in `tests/test_keyboard.py`.
 4. [TBD] BEEP/buzzer port and bit assignment (Stage 5; expect OUT 0xFE-style, to be traced from ROM).
-5. [TBD] Exact cassette ledger/block sequence ("nearly Spectrum-standard" is the current confidence level). (Stage 4.)
+5. ~~Exact cassette ledger/block sequence~~ **RESOLVED [C]:** see §7 — pilot 2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T two pulses each MSB-first, tail 917T, mark 1083T, checksum = XOR of data bytes only; verified by decoding a ROM-driven SAVE. Port law: OUT 0x08FE = tone high, OUT 0x00FE = tone low (bit 3). Note: SAVE with an empty dictionary raises Error 10 (the ROM's length underflow), a real-hardware behaviour.
 6. ~~Whether the stock machine depends on interrupts~~ **RESOLVED [C]:** 50 Hz IM1 interrupt is mandatory for kernel stack discipline; one pulse per frame implemented in `ace/machine.py`.
 7. ~~Char-RAM upper 256 bytes~~ **RESOLVED [C]:** the store is a flat 128×8=1 KB; boot writes the © glyph into slots 0x3F8–0x3FF (glyph 127) via LDDR from ROM 0x1FF4–0x1FFB. No write-only/read-as-ROM quirk is needed: the ROM pre-copies the font, so flat store reads match hardware behaviour after boot.
 8. ~~ROM md5 fingerprint~~ **RESOLVED [C]:** `db6efdfd82cebdfbb493d85b1a5efc3c`; enforced in `run_headless.py`.
 9. [TBD] Real-hardware video timing (line counts, border/snow behaviour) for cosmetic parity — non-blocking for S1–S4.
+10. ~~Z80 core correctness against the Ace ROM~~ **RESOLVED [C] 2026-11:** five real-silicon bugs found by lockstep diffing against the py_z80 golden core (3M steps clean) and ROM tracing, all fixed with regression tests (`tests/test_z80_regress.py`): (a) CP X/Y flags come from the result, not the operand; (b) ADD HL,rp clears N; (c) CCF complements carry; (d) JP/CALL PO/PE/P/M conditions were missing; (e) DD/FD `LD r,(IX+d)` / `LD (IX+d),r` wrongly remapped the real H/L to IXH/IYL (this one zeroed every tape byte after the marker in ROM-driven SAVE — `LD L,(IY+0)` at $1884 was writing IYL).
