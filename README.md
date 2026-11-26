@@ -21,8 +21,15 @@ Status:
   screen, © glyph, cursor at row 23) and idles with a healthy stack
   (PC=0x059D, SP=0x3FFE) within 120 frames. Keyboard input echoes
   correctly through the kernel's debounce scanner.
-- **Next (S2):** pygame frontend (video render + host keyboard mapping).
-  Later: buzzer port (S5), cassette block format (S4).
+- **Stage 2 (logic complete):** video renderer (`ace/video.py`: 256x192
+  8bpp frames straight from the screen store + RAM glyphs, inverse video)
+  and the frontend (`ace/frontend.py`, lazy pygame): host-key map onto the
+  matrix incl. the SYMBOL-shift layer recovered from the ROM, injectable
+  display backend so everything is testable headless. Verified against the
+  real ROM: types on the Forth prompt and the kernel answers `ok`.
+  (The actual pygame window needs a machine with pygame installed.)
+- **Next:** visual pass on real hardware-in-front, then S4 cassette (OUT
+  0x8FE/0xFE tones) and S5 buzzer (OUT 0xFE law TBD from ROM listings).
 
 ## Layout
 
@@ -33,6 +40,8 @@ ace/memory.py         AceBus: partially-decoded map, mirrors, echoes, packs,
 ace/machine.py        AceMachine: CPU + bus + 50 Hz frame scheduler w/
                       interrupt pulse, snapshots
 run_headless.py       Boot a ROM image headless, dump state/screen
+ace/video.py          32x24 -> 256x192 pixel renderer (inverse video)
+ace/frontend.py       pygame frontend (lazy import; testable loop)
 tests/                unittest suite (no ROM required)
 docs/jupiter-ace/     design spec with TBD ledger
 resources/            curated source archive
@@ -43,6 +52,7 @@ resources/            curated source archive
 ```
 python -m unittest discover -s tests -v          # tests
 python run_headless.py <rom.bin> --frames 120 --screen
+python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 ```
 
 The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
