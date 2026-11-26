@@ -11,31 +11,41 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
 Status:
-- **Stage 0/1:** z80 core (reused from the TRS-80 Model III project),
-  Ace memory controller with mirror/echo/expansion law, headless machine
-  with a T-state scheduler, snapshot support, and a ROM-independent test
-  suite.
-- **Next (S0 exit to close in curation):** keyboard matrix + port tables,
-  buzzer port, cassette block format, ROM md5 fingerprints, echo/alias law
-  confirmation against ROM listings (TBD ledger in the design spec).
+- **Stage 0/1 complete:** z80 core (reused from the TRS-80 Model III
+  project, with the `LD (nn),HL` 16-bit store bug fixed), Ace memory
+  controller with the golden mirror/echo law, 50 Hz IM1 interrupt
+  scheduler, **keyboard matrix** (40 keys, empirically recovered from the
+  real ROM's scan routine), headless machine, snapshot support, and a
+  ROM-independent test suite.
+- **Verified against the real ROM:** boots to the Ace sign-on (cleared
+  screen, © glyph, cursor at row 23) and idles with a healthy stack
+  (PC=0x059D, SP=0x3FFE) within 120 frames. Keyboard input echoes
+  correctly through the kernel's debounce scanner.
+- **Next (S2):** pygame frontend (video render + host keyboard mapping).
+  Later: buzzer port (S5), cassette block format (S4).
 
 ## Layout
 
 ```
 z80/core.py           Z80 CPU core (bus-agnostic, shared with TRS-80 project)
-ace/memory.py         AceBus: partially-decoded map, mirrors, echoes, packs
-ace/machine.py        AceMachine: CPU + bus + 50 Hz frame scheduler, snapshots
+ace/memory.py         AceBus: partially-decoded map, mirrors, echoes, packs,
+                      keyboard matrix + port law
+ace/machine.py        AceMachine: CPU + bus + 50 Hz frame scheduler w/
+                      interrupt pulse, snapshots
 run_headless.py       Boot a ROM image headless, dump state/screen
 tests/                unittest suite (no ROM required)
+docs/jupiter-ace/     design spec with TBD ledger
+resources/            curated source archive
 ```
 
 ## Running
 
 ```
 python -m unittest discover -s tests -v          # tests
-python run_headless.py <rom.bin> --frames 100 --screen --ram 16
+python run_headless.py <rom.bin> --frames 120 --screen
 ```
 
 The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
-concatenated). Sample period software must come from your own legally
+concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
+standard ROM set). Sample period software must come from your own legally
 obtained tape collection.
