@@ -38,8 +38,15 @@ Status:
   diffing against a golden core are fixed with regression tests (the
   last, DD/FD `LD r,(IY+d)` touching IYL instead of the real L, was
   zeroing every tape byte).
-- **Next:** S5 buzzer (OUT 0xFE law from ROM listings), LOAD (EAR port
-  in), and the pygame visual pass on real hardware-in-front.
+- **Stage 5 (logic complete):** speaker + tape input. The speaker is
+  driven by BOTH 0xFE port directions (IN pushes the diaphragm in, OUT
+  pushes it out — ROM BEEP loop at $0BAF; `m n BEEP` → period 8·m µs,
+  verified: `100 100 BEEP` measures 401 µs). The tape-input (EAR)
+  signal is bit 5 of the port read (the ROM's edge loop RRA-rotates
+  before testing — trap: bit 4 is the V key). Full
+  SAVE→tape→LOAD round trip passes through the ROM's own routines
+  (`acceptance_stage5.py`, needs a user-supplied ROM).
+- **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
 
@@ -54,6 +61,8 @@ ace/tape.py           cassette codec: encode/decode, events->pulses, WAV bridge
 ace/video.py          32x24 -> 256x192 pixel renderer (inverse video)
 ace/frontend.py       pygame frontend (lazy import; testable loop)
 tests/                unittest suite (no ROM required)
+acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
+                      (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
 resources/            curated source archive
 ```
@@ -63,6 +72,7 @@ resources/            curated source archive
 ```
 python -m unittest discover -s tests -v          # tests
 python run_headless.py <rom.bin> --frames 120 --screen
+python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 ```
 
