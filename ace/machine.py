@@ -27,6 +27,11 @@ class AceMachine:
         self.cpu = Z80(self.bus)
         self.total_tstates = 0
         self.frames = 0
+        # The Ace's INT line is driven by the video timing: exactly one
+        # 50 Hz pulse per frame, accepted by IM1 (ROM does IM 1 during
+        # cold start), vector 0x0038.  Golden law: xAce SIGALRM handler
+        # (10 ms) + `push PC; PC=0x38` in z80.c mainloop.  [C]
+        self.interrupts = True
         # Called once per emulated frame with (machine) for frontend hooks.
         self.frame_callback: Optional[Callable[["AceMachine"], None]] = None
 
@@ -35,8 +40,21 @@ class AceMachine:
         """Execute one CPU instruction, return T-states consumed."""
         return self.cpu.step()
 
+    def _pulse_interrupt(self) -> None:
+        """One-frame INT pulse (raises then completes acceptance)."""
+        cpu = self.cpu
+        cpu.int_line = True
+        cpu.step()
+        cpu.int_line = False
+
     def run_frame(self) -> None:
-        """Advance the machine by one 50 Hz frame (65000 T-states)."""
+        """Advance the machine by one 50 Hz frame (65000 T-states).
+
+        Issues the single video interrupt pulse first; the CPU accepts
+        it at the next instruction boundary where iff1 allows.
+        """
+        if self.interrupts:
+            self._pulse_interrupt()
         budget = self.total_tstates + T_STATES_PER_FRAME
         while self.total_tstates < budget:
             self.total_tstates += self.cpu.step()
