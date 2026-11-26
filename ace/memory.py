@@ -88,6 +88,9 @@ class AceBus:
         # HIGH, so an idle machine reads 0xFF from every half-row
         # (golden law: xAce keyboard.c; ROM scanner 0x0336-0x0375).
         self.keyports = [0xFF] * 8
+        # ---- Audio / tape (Stage 4/5) ----------------------------------
+        self.tape_level = 0          # current tape-signal level (port bit 11)
+        self.audio_sink = None       # callable(bus, port) or None
 
     # ---- Keyboard ----------------------------------------------------------
     # Half-row addresses (port high byte) -> matrix row index.
@@ -156,7 +159,29 @@ class AceBus:
         return 0xFF   # open bus: no keys, no peripherals
 
     def port_out(self, port: int, value: int) -> None:
-        pass   # buzzer (OUT 0xFE) is Stage 5
+        """OUT law (TBD #4 resolved).
+
+        The single decoded port block is low byte 0xFE (address bits 8-15
+        are partly undecoded; bit 11 carries the tape signal):
+        * tape/mic level [C, jupiter-ace.co.uk tape-format page]: the
+          tape output signal = port address bit 11 (OUT 0x08FE = high,
+          OUT 0x00FE = low); the ROM's BEEP and SAVE drive it.
+        * speaker [S, settled empirically 2026-11]: the internal speaker
+          is edge-driven - every OUT with low byte 0xFE pulses it (the
+          ROM's BEEP writes the same value hundreds of times in a row,
+          so the audible pitch = the OUT rate = 3.25 MHz / (26 * pitch);
+          a level law would be silent).
+
+        Subscribers (frontend audio, cassette recorder) set
+        ``audio_sink(bus, port)``; it is called on every 0xFE-block OUT.
+        ``tape_level`` tracks the current tape signal for recorders.
+        """
+        port &= 0xFFFF
+        if (port & 0xFF) != 0xFE:
+            return                       # no other port block is decoded
+        self.tape_level = (port >> 11) & 1
+        if self.audio_sink is not None:
+            self.audio_sink(self, port)
 
     # ---- Memory ----------------------------------------------------------
     # Decode within 0x0000-0x3FFF (the primary 16 KB):
