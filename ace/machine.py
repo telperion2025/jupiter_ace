@@ -57,7 +57,9 @@ class AceMachine:
             self._pulse_interrupt()
         budget = self.total_tstates + T_STATES_PER_FRAME
         while self.total_tstates < budget:
-            self.total_tstates += self.cpu.step()
+            dt = self.cpu.step()
+            self.total_tstates += dt
+            self.bus.tick(dt)     # advance tape-input (EAR) playback
         self.frames += 1
         if self.frame_callback is not None:
             self.frame_callback(self)
