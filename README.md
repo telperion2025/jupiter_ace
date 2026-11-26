@@ -28,8 +28,18 @@ Status:
   display backend so everything is testable headless. Verified against the
   real ROM: types on the Forth prompt and the kernel answers `ok`.
   (The actual pygame window needs a machine with pygame installed.)
-- **Next:** visual pass on real hardware-in-front, then S4 cassette (OUT
-  0x8FE/0xFE tones) and S5 buzzer (OUT 0xFE law TBD from ROM listings).
+- **Stage 4 (logic complete):** cassette codec (`ace/tape.py`) with the
+  tape law measured from the real ROM's write routine at $1820: pilot
+  2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T
+  as two pulses each MSB-first, tail 917T, gap 1083T, checksum = XOR of
+  the data bytes. ROM-driven acceptance: boot -> `VARIABLE MINE` ->
+  `SAVE TEST` -> captured port tones decode back to the exact dictionary
+  bytes; WAV round-trip passes. Five Z80 core bugs found via lockstep
+  diffing against a golden core are fixed with regression tests (the
+  last, DD/FD `LD r,(IY+d)` touching IYL instead of the real L, was
+  zeroing every tape byte).
+- **Next:** S5 buzzer (OUT 0xFE law from ROM listings), LOAD (EAR port
+  in), and the pygame visual pass on real hardware-in-front.
 
 ## Layout
 
@@ -40,6 +50,7 @@ ace/memory.py         AceBus: partially-decoded map, mirrors, echoes, packs,
 ace/machine.py        AceMachine: CPU + bus + 50 Hz frame scheduler w/
                       interrupt pulse, snapshots
 run_headless.py       Boot a ROM image headless, dump state/screen
+ace/tape.py           cassette codec: encode/decode, events->pulses, WAV bridge
 ace/video.py          32x24 -> 256x192 pixel renderer (inverse video)
 ace/frontend.py       pygame frontend (lazy import; testable loop)
 tests/                unittest suite (no ROM required)
