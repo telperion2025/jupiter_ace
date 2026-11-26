@@ -1,27 +1,29 @@
 """Jupiter Ace cassette codec (Stage 4, stdlib-only).
 
-The Ace's tape format is "almost identical to the Sinclair Spectrum's"
-(Robson FAQ) at 1500 baud: a leader/pilot tone, then bytes encoded as
-two pulses per bit, MSB first, with a 25-byte header block describing
-the file. [C] for the shape and header layout (jupiter-ace.co.uk tape
-format page); the pulse timings below are [S] - taken from the Spectrum
-law scaled to the Ace's 3.25 MHz clock and the 1500-baud cell (2166.7 T)
-- to be confirmed against a real golden sample.
+Tape law [C - derived from the real ROM's write routine at $1820 and
+verified by decoding a ROM-driven SAVE]:
 
-Model: a "pulse" is one tape-signal level lasting `duration` T-states.
+Each block is written as:
+
+ * pilot  : 8192 pulses of ~2011 T for a header block (C = $00),
+            1024 pulses for a data block (C = $FF); the level alternates
+ * sync   : two setup pulses of ~601 T and ~791 T
+ * body   : the marker byte C, then the data bytes, then a checksum byte
+            (XOR of the data bytes only)
+ * tail   : ~917 T pulse, then a ~1083 T gap mark
+
+Each byte is sent MSB first; each bit is TWO pulses (a LOW half then a
+HIGH half).  A 0 bit is two ~801 T pulses; a 1 bit is two ~1591 T pulses
+(the ROM's bit loop at $1859-$186F adds a $3D DJNZ delay to both halves
+when the carry is set).
+
 The bus records transitions via ``tape_level`` / ``audio_sink``; the ROM
-drives the signal through port address bit 11 - OUT 0x08FE = high,
-OUT 0x00FE = low [C].  Note (Palser, tape-format page): consecutive LOW
-outs are ignored - the tone starts high; ``events_to_pulses`` applies
-that law.
+drives the signal through port bit 3 - OUT 0x08FE = high, OUT 0x00FE =
+low [C].  Consecutive equal levels are ignored by the hardware (a
+repeated LOW out does not retrigger); `events_to_pulses` applies that
+law [C: Palser, tape-format page].
 
- * pilot  : ``PILOT_PULSES`` pulses of ``PILOT_T`` T (leader tone)
- * sync   : one pulse of ``SYNC_T`` T
- * bit 1  : two pulses of ``BIT1_T`` T
- * bit 0  : two pulses of ``BIT0_T`` T
- * a byte : 8 bits, MSB first; the block ends with a ``TAIL_T`` trailer
-
-WAV in/out goes through the standard library ``wave`` module.
+WAV in/out goes through the standard library `wave` module.
 """
 
 import wave
@@ -29,57 +31,85 @@ from typing import List, Optional, Tuple
 
 T_HZ = 3_250_000          # Z80A clock the tape timings are expressed in
 
-PILOT_PULSES = 2048
-PILOT_T = 2167            # ~1500 Hz leader pulse
-SYNC_T = 667
-BIT0_T = 1083             # 0 = two short pulses
-BIT1_T = 2167             # 1 = two long pulses
-TAIL_T = BIT0_T
+# --- measured from the real ROM's SAVE [C] -------------------------------
+PILOT_T = 2011            # leader pulse (~1500 Hz)
+HEADER_PILOT_PULSES = 8192   # header block leader (H = $E0 loop count)
+DATA_PILOT_PULSES = 1024     # data block leader (H = $FC loop count)
+SYNC1_T = 601             # pilot-exit pulse
+SYNC2_T = 791             # second setup pulse
+BIT0_T = 801              # 0 bit: two short pulses
+BIT1_T = 1591             # 1 bit: two long pulses
+TAIL_T = 917              # end-of-block pulse
+MARK_T = 1083             # inter-block gap mark
+END_T = 6000              # synthetic terminator (never a data symbol)
 
 Pulse = Tuple[int, int]   # (duration in T-states, level 0/1)
 
 
-def bytes_to_pulses(data: bytes, pilot_pulses: int = PILOT_PULSES,
-                    first_level: int = 1) -> List[Pulse]:
-    """Encode a block as pilot + sync + data pulses."""
+def encode_block(marker: int, data: bytes,
+                 pilot_pulses: int = HEADER_PILOT_PULSES,
+                 first_level: int = 1) -> List[Pulse]:
+    """Encode one Ace block: pilot + sync + [marker][data][xor] + tail."""
+    body = bytes([marker & 0xFF]) + bytes(data) + bytes([_xor_checksum(data)])
     pulses: List[Pulse] = []
     level = first_level
     for _ in range(pilot_pulses):
         pulses.append((PILOT_T, level))
         level ^= 1
-    pulses.append((SYNC_T, level))
-    level ^= 1
-    for byte in data:
+    pulses.append((SYNC1_T, level)); level ^= 1
+    pulses.append((SYNC2_T, level)); level ^= 1
+    for byte in body:
         for bit in range(7, -1, -1):
             t = BIT1_T if (byte >> bit) & 1 else BIT0_T
-            pulses.append((t, level))
-            level ^= 1
-            pulses.append((t, level))
-            level ^= 1
-    pulses.append((TAIL_T, level))
+            pulses.append((t, level)); level ^= 1   # low half
+            pulses.append((t, level)); level ^= 1   # high half
+    pulses.append((TAIL_T, level)); level ^= 1
+    pulses.append((MARK_T, level))
     return pulses
 
 
-def pulses_to_bytes(pulses: List[Pulse],
-                    tolerance: float = 0.25) -> Tuple[bytes, int]:
-    """Decode pulses into bytes; returns (data, pilot_pulses_seen).
+def _xor_checksum(data: bytes) -> int:
+    x = 0
+    for b in data:
+        x ^= b
+    return x
 
-    Pulses whose duration is not within tolerance of a known symbol are
-    skipped, so a noisy/jittery stream still decodes.  Accepts either
-    (duration, level) tuples or bare durations.
+
+def _is_pilot(duration: int) -> bool:
+    """True if the pulse length is the ~2011 T leader symbol [C]."""
+    return abs(duration - PILOT_T) <= PILOT_T * 0.15
+
+
+def _bit_of(duration: int) -> Optional[int]:
+    """Classify a data pulse as 0 (short) / 1 (long) bit half, or None.
+
+    The two bands are tight (12%) so the tail (917 T) and gap (1083 T)
+    marks and the pilot never fall inside them [C].
+    """
+    if abs(duration - BIT0_T) <= BIT0_T * 0.12:
+        return 0
+    if abs(duration - BIT1_T) <= BIT1_T * 0.12:
+        return 1
+    return None
+
+
+def pulses_to_bytes(pulses: List[Pulse]) -> Tuple[bytes, int]:
+    """Decode one block's pulses into (body, pilot_pulses_seen).
+
+    The body includes the leading marker byte and the trailing XOR
+    checksum.  Every block carries exactly two sync pulses after its
+    pilot [C]; decoding then reads bit pairs until a pulse that is not
+    a bit half (the tail/gap marks).  Accepts either (duration, level)
+    tuples or bare durations.
     """
     durs = [p[0] if isinstance(p, tuple) else p for p in pulses]
 
-    def near(t: int, target: float) -> bool:
-        return abs(t - target) <= target * tolerance
-
-    # 1. find the pilot: a run of pilot-long pulses (skipping leading
-    #    noise), then the sync pulse
+    # 1. find the pilot: a run of >= 8 leader pulses (skipping noise)
     i, pilots = 0, 0
     while i < len(durs):
-        if near(durs[i], PILOT_T):
+        if _is_pilot(durs[i]):
             run = 0
-            while i + run < len(durs) and near(durs[i + run], PILOT_T):
+            while i + run < len(durs) and _is_pilot(durs[i + run]):
                 run += 1
             if run >= 8:            # a real leader, not coincidence
                 pilots = run
@@ -88,30 +118,25 @@ def pulses_to_bytes(pulses: List[Pulse],
             i += run
         else:
             i += 1
-    if i < len(durs) and near(durs[i], SYNC_T):
-        i += 1
-    else:
-        return b"", pilots          # no sync found: nothing decodable
+    if pilots == 0:
+        return b"", 0               # no leader: nothing decodable
+    if i + 1 >= len(durs):
+        return b"", pilots
 
-    # 2. data bits: two equal pulses per bit
+    # 2. skip the two sync pulses (pilot-exit + setup) [C]
+    i += 2
+
+    # 3. data bits: two equal pulses per bit; stop at the tail marks
     out = bytearray()
     cur = 0
     nbits = 0
     while i + 1 < len(durs):
-        a, b = durs[i], durs[i + 1]
-        if near(a, BIT1_T) and near(b, BIT1_T):
-            cur = (cur << 1) | 1
-            nbits += 1
-            i += 2
-        elif near(a, BIT0_T) and near(b, BIT0_T):
-            cur <<= 1
-            nbits += 1
-            i += 2
-        elif near(a, TAIL_T):
-            break
-        else:
-            i += 1                  # resync on noise
-            continue
+        a, b = _bit_of(durs[i]), _bit_of(durs[i + 1])
+        if a is None or b is None or a != b:
+            break                   # tail / gap mark: end of block
+        cur = (cur << 1) | a
+        nbits += 1
+        i += 2
         if nbits == 8:
             out.append(cur & 0xFF)
             cur = 0
@@ -119,15 +144,48 @@ def pulses_to_bytes(pulses: List[Pulse],
     return bytes(out), pilots
 
 
+def decode_blocks(pulses: List[Pulse]) -> List[Tuple[bytes, int]]:
+    """Decode every block in a pulse stream.
+
+    Returns a list of (body, pilot_pulses) where body is
+    [marker][data][checksum].  Blocks are located by their pilots: each
+    pilot run starts a block, which ends where the next pilot run (or
+    the stream) begins.
+    """
+    durs = [p[0] if isinstance(p, tuple) else p for p in pulses]
+    # 1. locate pilot runs (>= 8 leader pulses)
+    runs = []
+    i = 0
+    while i < len(durs):
+        if _is_pilot(durs[i]):
+            j = i
+            while j < len(durs) and _is_pilot(durs[j]):
+                j += 1
+            if j - i >= 8:
+                runs.append((i, j))
+            i = j
+        else:
+            i += 1
+    # 2. decode each pilot-to-next-pilot slice
+    blocks = []
+    for n, (a, b) in enumerate(runs):
+        end = runs[n + 1][0] if n + 1 < len(runs) else len(durs)
+        body, pilots = pulses_to_bytes(durs[a:end])
+        if body:
+            blocks.append((body, pilots))
+    return blocks
+
+
 def events_to_pulses(events, start_level: Optional[int] = None
                      ) -> List[Pulse]:
-    """Convert bus ``audio_sink`` events to pulses.
+    """Convert bus `audio_sink` events to pulses.
 
-    ``events`` is an iterable of (tstates, level) as captured by an
-    audio sink that sampled ``bus.tape_level``.  Applies the documented
+    `events` is an iterable of (tstates, level) as captured by an
+    audio sink that sampled `bus.tape_level`.  Applies the documented
     hardware law [C]: consecutive equal levels are ignored (a repeated
     LOW out does not retrigger), and an initial LOW is dropped (the
-    tone starts high).
+    tone starts high).  A synthetic long pulse terminates the stream so
+    block decoders see the final level end.
     """
     pulses: List[Pulse] = []
     prev_t = None
@@ -144,7 +202,7 @@ def events_to_pulses(events, start_level: Optional[int] = None
         first = False                # the initial level is dropped [C]
         prev_t, prev_lv = t, lv
     if prev_t is not None and pulses:
-        pulses.append((TAIL_T, prev_lv))   # level decays at end of tone
+        pulses.append((END_T, prev_lv))   # synthetic end-of-tone pulse
     return pulses
 
 
@@ -199,11 +257,13 @@ def wav_to_pulses(path, threshold: float = 0.25,
 
 
 # ---------------------------------------------------------------------------
-# Ace tape-file container (25-byte header) [C: jupiter-ace.co.uk]
+# Ace tape-file container [C: layout verified against a ROM-driven SAVE]
 # ---------------------------------------------------------------------------
 
 HEADER_LEN = 25
 HDR_START = 15441        # standard: dictionary "start" value [C]
+MARKER_HEADER = 0x00     # first byte of a header block
+MARKER_DATA = 0xFF       # first byte of a data block
 
 
 def header(filename: str, file_type: int, length: int, start: int,
@@ -211,10 +271,10 @@ def header(filename: str, file_type: int, length: int, start: int,
            voclnk: int = 0, stkbot: int = 0) -> bytes:
     """Build the Ace's 25-byte tape header [C].
 
-    Layout: file type (1 byte: 0 = dictionary, non-zero e.g. 32 = bytes
-    file), filename padded with spaces (10), length (2), start address
-    (2; 15441 for dictionaries), current word (2), system vars CURRENT /
-    CONTEXT / VOCLNK / STKBOT (2 each).
+    Layout (as decoded from a real SAVE): file type (1 byte: 0 =
+    dictionary, non-zero e.g. 32 = bytes file), filename padded with
+    spaces (10), length (2, little-endian), start address (2), then
+    five system words: current word, CURRENT, CONTEXT, VOCLNK, STKBOT.
     """
     name = filename.encode("ascii", "replace")[:10].ljust(10, b" ")
     return (bytes([file_type & 0xFF]) + name
@@ -227,16 +287,27 @@ def header(filename: str, file_type: int, length: int, start: int,
             + stkbot.to_bytes(2, "little"))
 
 
-def split_container(stream: bytes):
-    """Split a decoded tape stream into (header_bytes, data_bytes) pairs."""
+def split_blocks(blocks) -> List[Tuple[bytes, bytes]]:
+    """Split decoded blocks into (header_bytes, data_bytes) pairs.
+
+    `blocks` is a list of decoded bodies, each
+    [marker][payload][xor-checksum].  Verifies the checksum and returns
+    the 25-byte header and the data payload of each file.
+    """
     files = []
-    i = 0
-    while i + HEADER_LEN <= len(stream):
-        h = stream[i:i + HEADER_LEN]
-        length = int.from_bytes(h[11:13], "little")
-        i += HEADER_LEN
-        files.append((h, stream[i:i + length]))
-        i += length
+    cur_header = None
+    for body, _pilots in blocks:
+        if len(body) < 2:
+            continue
+        marker, payload, chk = body[0], body[1:-1], body[-1]
+        if _xor_checksum(payload) != chk:
+            continue                  # corrupt block: skip
+        if marker == MARKER_HEADER and len(payload) >= HEADER_LEN:
+            cur_header = payload[:HEADER_LEN]
+        elif marker == MARKER_DATA and cur_header is not None:
+            length = int.from_bytes(cur_header[11:13], "little")
+            files.append((cur_header, payload[:length]))
+            cur_header = None
     return files
 
 
