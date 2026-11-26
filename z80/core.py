@@ -505,7 +505,9 @@ class Z80:
     def _cond(self, idx: int) -> bool:
         z = bool(self.f & F_Z)
         c = bool(self.f & F_C)
-        return (not z, z, not c, c)[idx]
+        pv = bool(self.f & F_PV)
+        s = bool(self.f & F_S)
+        return (not z, z, not c, c, not pv, pv, not s, s)[idx]
 
     # ======================================================================
     # The four 8-bit ALU families used both by the 0x80-0xBF block and the
@@ -529,11 +531,11 @@ class Z80:
             self._logic_xor(val)
         elif op == 6:  # OR
             self._logic_or(val)
-        else:  # CP: flags only; the X/Y bits come from the *operand*, an
-            # undocumented-but-checked detail (per "Undocumented Z80").
-            _, f = self._flags_sub(self.a, val, 0)
+        else:  # CP: flags only.  X/Y bits come from the *result* (a - val),
+            # as on real NMOS silicon (diffed against the py_z80 golden core).
+            res, f = self._flags_sub(self.a, val, 0)
             f &= ~(F_X | F_Y)
-            f |= val & 0x28
+            f |= res & 0x28
             self.f = f
 
     def _logic_and(self, v: int) -> None:
@@ -624,13 +626,14 @@ class Z80:
         def _st_nn_a(c): c.bus.write(c._fetch16(), c.a)
         def _ld_a_mnn(c): c.a = c.bus.read(c._fetch16())
         op(0x32, 13, _st_nn_a); op(0x3A, 13, _ld_a_mnn)
-        # ADD HL,rp (flags: only C and H; S/Z/PV/N preserved!)
+        # ADD HL,rp (flags: only C and H are written, N is CLEARED;
+        # S/Z/PV preserved - and X/Y from the high byte of the result)
         for src in range(4):
             def _add_hl(c, src=src):
                 a = c._get_rr(2, c._pfx)
                 b = c._get_rr(src, 0)
                 r = a + b
-                f = c.f & (F_S | F_Z | F_PV | F_N)   # these survive
+                f = c.f & (F_S | F_Z | F_PV)   # these survive; N reset
                 if r > 0xFFFF:
                     f |= F_C
                 if (a & 0x0FFF) + (b & 0x0FFF) > 0x0FFF:
@@ -671,7 +674,7 @@ class Z80:
         def _ccf(c):
             # C:=not C, H:=old C, N:=0; Y/X from A
             carry = 1 if c.f & F_C else 0
-            c.f = (c.f & (F_S | F_Z | F_PV)) | carry | (c.a & 0x28)
+            c.f = (c.f & (F_S | F_Z | F_PV)) | (1 - carry) | (c.a & 0x28)
             if carry:
                 c.f |= F_H
         op(0x37, 4, _scf); op(0x3F, 4, _ccf)
@@ -777,7 +780,7 @@ class Z80:
                     c._set_rp2(rp, v)
             op(0xC1 + rp * 0x10, 10, _pop2)
         # JP cc,nn / CALL cc,nn
-        for cc in range(4):
+        for cc in range(8):
             def _jpcc(c, cc=cc):
                 a = c._fetch16()
                 if c._cond(cc):
