@@ -35,7 +35,9 @@ The Jupiter Ace (Jupiter Cantab, released 22 September 1982) is a Z80A-based Bri
 
 **TBDs (CPU/scheduler):**
 - [TBD] Cycle-exactness target: is scanline-granular scheduling sufficient, or does any Ace software depend on sub-scanline write timing into the video mirrors? Default: scanline granularity, tightened only if a test program proves it wrong.
-- [TBD] Whether the stock machine raises CPU interrupts at all (documented consensus: video logic does not; verify from ROM listings and whether cassette/keyboard rely on polling). [S]
+- ~~Whether the stock machine raises CPU interrupts at all~~ **RESOLVED [C]:** the video logic drives one maskable interrupt per 50 Hz frame. The ROM sets IM 1 during cold start (opcode `ED 56` at 0x008E); vector 0x0038 → `JP 0x013A` (frame counter, ~800 T DJNZ delay, keyboard scan). The kernel's stack discipline *requires* the interrupt: without it, cold start leaks the stack and crashes. Golden reference: xAce (SIGALRM at 50 Hz, `push PC; PC=0x38`). Implemented as one INT pulse per `AceMachine.run_frame`.
+
+**Core fix (2026-11):** `LD (nn),HL` (0x22, and DD/FD variants) wrote the full 16-bit register through one 8-bit bus call, silently dropping the high byte. This is what broke cold-start: the boot's `LD (0x3C18),HL` (SP save) lost its high byte, and the wrap-up's `LD SP,(0x3C18)` at 0x009B loaded SP=0x0000. Fixed as two byte writes, little-endian.
 
 ---
 
@@ -50,16 +52,17 @@ The headline "3 KB RAM" hides a partially-decoded 16 KB space with mirrors. The 
 | 0x2400–0x27FF | Screen RAM (video-priority mirror): same underlying bytes; CPU accesses here are briefly stalled on interference; lower mirror shows momentary pixel noise instead |
 | 0x2800–0x2BFF | **Character generator RAM**, 1 KB: 128 glyphs × 8 bytes, all redefinable |
 | 0x2C00–0x2FFF | Character RAM mirror with CPU/video priority semantics as above |
-| 0x3000–0x3BBF | Unused/echoes in the standard machine (partial decoding) [S] |
-| 0x3C00–0x3FFF | **User RAM**, 1 KB echoed up to 4 times across the partially decoded region; the canonical view. Layout: system variables, user dictionary, 12-byte safety gap, ascending data stack and descending return stack |
-| 0x4000–0xFFFF | Expansion: 16 K and later 32/48 K RAM packs; second 16 KB free by design, top 32 KB undefined in the standard machine |
+| 0x3000–0x3BBF | User-RAM echo windows of the partial decoder [C — law below] |
+| 0x3C00–0x3FFF | **User RAM**, 1 KB echoed 4× across the partially decoded region; the canonical view. Layout: system variables, user dictionary, 12-byte safety gap, ascending data stack and descending return stack |
+| 0x4000–0xFFFF | Expansion: 16 K and later 32/48 K RAM packs; without a pack, open bus (reads 0xFF, writes discarded). xAce instead models flat RAM everywhere; the real standard machine boots fine either way because the stack never climbs above 0x4000. [S] |
 
 Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1 KB, char 1 KB, expansion per pack size) with decode/alias logic in the memory controller, mirroring the partial-decoding behaviour precisely:
 - Reads/writes to any echo range alias to the physical store.
 - Screen and char accesses through the *lower* mirror set a "CPU-priority" cycle flag (video sees stale/interleaved data → optional snow emulation); the *upper* mirror set a "video-priority" cycle flag (CPU stalls a small number of T-states occasionally). [C] for the mirror/priority distinction itself.
 
+**Echo law [C], golden source xAce `store()` macro plus real-ROM boot verification:** within 0x2000–0x3FFF, writes to a 1 KB window also land in its mirror pair (0x2000↔0x2400 screen, 0x2800↔0x2C00 char), and writes anywhere in 0x3000–0x3FFF land in all four 1 KB user-RAM windows (0x3000/0x3400/0x3800/0x3C00 at `addr & 0x3FF`). Reads are flat from the store in our model — equivalent to xAce's flat-memory reads because every write updates all aliases, and verified to boot the real ROM to stable idle. The RAM-top wrap routine at 0x0070–0x009B (descending overlapping `LDDR` chunks) exercises exactly this law and settles SP=0x4000 in system variable 0x3C18.
+
 **TBDs (memory):**
-- [TBD] Exact aliasing law for 0x3000–0x3BBF and the exact number/positions of the user-RAM echoes (masking law of the partial decoder). Derive from schematic + ROM listings; test with ROM code that touches those addresses.
 - [TBD] Stall penalty model for video-priority access (a few T-states vs a fixed wait state) — synthetic experiment plus observed period software timing.
 - [TBD] Snow/noise emulation depth: visible noise on CPU-priority collisions is a real-hardware artefact; make it a config option (snow on/off) rather than mandatory.
 
@@ -72,6 +75,8 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 - **No ULA, no contention with the main buses for most accesses** — video fetches run off its own RAM banks in parallel with the CPU, which is why the Ace avoids the ZX81's display-slowdown problem. Only the mirror-priority behaviour of §3 applies. [C]
 - Emulation model: render the visible screen per frame from screen RAM + char RAM. No per-scanline fetch calculations needed unless snow/stall emulation (§3 TBDs) is enabled. 50 Hz field rate assumed (UK PAL machine) [S]; exact line timing [TBD] — scanline-granular scheduler and frame-accurate rendering decouples us from that.
 
+**Boot sign-on [C, verified in-emulator]:** cleared screen, glyph 127 loaded from the ROM's last 8 bytes (0x1FF4–0x1FFB, the © bitmap) by a descending `LDDR` at 0x0077, and a cursor cell (char 0x97, inverse) at row 23; kernel idles in the 0x059B/0x059D warm loop with SP=0x3FFE.
+
 **TBDs (video):**
 - [TBD] Exact blanking/sync line counts and border behaviour — cosmetic only.
 
@@ -80,14 +85,30 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 ## 5. Keyboard
 
 - **40-key rubber keyboard** with auto-repeat; QWERTY-ish with a symbols-shift and an extra key for extended character access; character set based on ASCII-1967 with Spectrum-style extensions (↑, £, ©). [C]
-- Emulation: polled matrix, SDL/pygame keymap with host keyboard → Ace key mapping; the ROM reads rows via port reads (exact port addresses and matrix layout [TBD], to be extracted from ROM listings into a port/bit table like the TRS-80 port-tables doc).
+
+**Resolved [C, empirically]:** the ROM reads the matrix via `IN r,(C)` with port low byte `0xFE`; the port high byte selects one of 8 half-rows (0xFE=0 … 0x7F=7); bits 0–4 carry the five keys, pressed = LOW; idle half-rows read 0xFF. Decode in ROM 0x0336–0x0375 (scanner) and 0x0310–0x0335 (debounce state machine, system var word 0x3C26); lookup tables at 0x0376 (plain), 0x0386 (shift), 0x039E (symbol).
+
+Discovered matrix (verified by holding each of the 40 positions and reading what the kernel echoes; row = half-row address, bits 0–4):
+
+```
+0xFE: SHIFT  SYMBOL  Z  X  C
+0xFD: A  S  D  F  G
+0xFB: Q  W  E  R  T
+0xF7: 1  2  3  4  5
+0xEF: 0  9  8  7  6
+0xDF: P  O  I  U  Y
+0xBF: ENTER  L  K  J  H
+0x7F: SPACE  M  N  B  V
+```
+
+Row 0xFE bit 0 is SHIFT (m→M), bit 1 is SYMBOL SHIFT (m→`.`); with both held, symbol wins. The scanner is interrupt-driven: each 50 Hz interrupt calls the debounce/scan chain (0x0038 → 0x013A → 0x0310 → 0x0336), so a key needs several frames of hold before it echoes. Implemented in `AceBus.port_in` / `key_down` / `key_up` / `KEY_MATRIX`.
 
 ---
 
 ## 6. Sound
 
 - **Single internal speaker, CPU-driven** — no dedicated sound chip; the FORTH `BEEP` word exercises pitch/duration directly. [C]
-- Emulation model: a single output channel toggled by whatever port/bit the ROM drives ([TBD] exact port — same port-tables exercise). Simple square-wave synth, duration in host audio ticks; low fidelity by design, matching the hardware.
+- Emulation model: a single output channel toggled by whatever port/bit the ROM drives ([TBD] exact port — xAce swallows all OUTs; the buzzer OUT 0xFE law to be traced from ROM listings in Stage 5). Simple square-wave synth, duration in host audio ticks; low fidelity by design, matching the hardware.
 
 ---
 
@@ -102,7 +123,7 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 ## 8. ROM and legal
 
 - 8 KB ROM, 2×4 KB EPROMs. Contents: Ace Forth, built-in dictionary, FP library, character definitions, tape access, decompiler. [C]
-- **User-supplied ROM policy** (universal house doctrine, same as TRS-80/QL): never ship ROMs. Config points at a user-supplied dump, verified by checksum/md5 against a canonical fingerprint to be recorded during Stage 0 curation. [TBD] md5 of the standard ROM set.
+- **User-supplied ROM policy** (universal house doctrine, same as TRS-80/QL): never ship ROMs. Config points at a user-supplied dump, verified by md5 against the canonical fingerprint: **`db6efdfd82cebdfbb493d85b1a5efc3c`** [C] (standard ROM set; a Reconstruction from Geoff Wearmouth's listing is available via monsonite/Jupiter-ACE `aceROM_1.hex`). `run_headless.py` carries the fingerprint; ROM images are never committed.
 - Software for acceptance testing: commercial/preserved Ace tapes exist on the usual archive sites; any legally-grey material stays out of the repo.
 
 ---
@@ -121,7 +142,7 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 | Stage | Deliverable | Exit test |
 | --- | --- | --- |
 | S0 | curation: source list, port tables, ROM fingerprints, tape-format notes; project skeleton importing the existing z80 core | this spec + a `resources/jupiter-ace.md` curated source list, no TBDs blocking a memory map |
-| S1 | memory controller with alias/echo law, ROM load, headless run | ROM boots headless and reaches a stable loop / prompt state, verified against golden disassembly trace |
+| S1 | memory controller with alias/echo law, ROM load, 50 Hz interrupt, headless run | ROM boots headless and reaches a stable loop / prompt state, verified against golden disassembly trace — **PASSED 2026-11: 120 frames → PC=0x059D idle, SP=0x3FFE, sign-on row drawn** |
 | S2 | video render + pygame frontend + keyboard matrix | type at the Ace Forth `ok` prompt, echo visible on screen |
 | S3 | char-RAM redefinition + PLOT/UNPLOT paths | redefine glyph from Forth; draw chunky graphics |
 | S4 | cassette codec (WAV in/out) + tape words working | save/load round-trip survives emulator restart |
@@ -131,14 +152,14 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 
 ---
 
-## 11. Consolidated TBD ledger (blocking review before Stage 0 exit)
+## 11. Consolidated TBD ledger
 
-1. User-RAM echo/alias law of the partial decoder in 0x2000–0x3FFF (including 0x3000–0x3BBF behaviour).
-2. Exact stall penalty model for video-priority mirrors; whether scanline-granular timing suffices.
-3. Keyboard matrix row/column layout and port addresses (→ port-tables.md).
-4. BEEP/buzzer port and bit assignment.
-5. Exact cassette ledger/block sequence ("nearly Spectrum-standard" is the current confidence level).
-6. Whether any stock software depends on interrupts (affects scheduler design).
-7. Char-RAM upper 256 bytes (128 glyphs × 8 bytes = 1 KB: fully used? or mirror-paged?) — resolve from ROM font-copy routine.
-8. ROM md5 fingerprints for the standard 2×4 KB set.
-9. Real-hardware video timing (line counts, border/snow behaviour) for cosmetic parity — non-blocking for S1–S4.
+1. ~~User-RAM echo/alias law of the partial decoder~~ **RESOLVED [C]:** four 1 KB echo windows in 0x3000–0x3FFF, writes fan out to all four, docstring law in `ace/memory.py`; golden source xAce `store()`; verified by the real ROM's RAM-top routine (0x0070–0x009B).
+2. [TBD] Exact stall penalty model for video-priority mirrors; whether scanline-granular timing suffices. (Deferred to Stage 6/7.)
+3. ~~Keyboard matrix layout and port addresses~~ **RESOLVED [C]:** see §5; matrix + law implemented in `ace/memory.py`, tests in `tests/test_keyboard.py`.
+4. [TBD] BEEP/buzzer port and bit assignment (Stage 5; expect OUT 0xFE-style, to be traced from ROM).
+5. [TBD] Exact cassette ledger/block sequence ("nearly Spectrum-standard" is the current confidence level). (Stage 4.)
+6. ~~Whether the stock machine depends on interrupts~~ **RESOLVED [C]:** 50 Hz IM1 interrupt is mandatory for kernel stack discipline; one pulse per frame implemented in `ace/machine.py`.
+7. ~~Char-RAM upper 256 bytes~~ **RESOLVED [C]:** the store is a flat 128×8=1 KB; boot writes the © glyph into slots 0x3F8–0x3FF (glyph 127) via LDDR from ROM 0x1FF4–0x1FFB. No write-only/read-as-ROM quirk is needed: the ROM pre-copies the font, so flat store reads match hardware behaviour after boot.
+8. ~~ROM md5 fingerprint~~ **RESOLVED [C]:** `db6efdfd82cebdfbb493d85b1a5efc3c`; enforced in `run_headless.py`.
+9. [TBD] Real-hardware video timing (line counts, border/snow behaviour) for cosmetic parity — non-blocking for S1–S4.
