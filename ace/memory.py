@@ -91,6 +91,18 @@ class AceBus:
         # ---- Audio / tape (Stage 4/5) ----------------------------------
         self.tape_level = 0          # current tape-signal level (port bit 11)
         self.audio_sink = None       # callable(bus, port) or None
+        # Speaker (Stage 5) [C, ROM listing $0BAF-$0BC1]: the diaphragm is
+        # pushed OUT by any OUT with low byte 0xFE and IN by any IN from
+        # that block (the BEEP loop alternates IN A,($FE) / OUT ($FE),A;
+        # the keyboard scan's INs therefore also tickle it - the faint
+        # 50 Hz machine buzz is real hardware behaviour).
+        self.speaker_level = 0       # 1 = out, 0 = in
+        self.speaker_sink = None     # callable(bus) fired on every 0xFE access
+        # Tape input (EAR) playback: queued (duration_T, level) pulses.
+        self.ear_level = 1           # [S] polarity: 1 = bit 5 reads high
+        self._tape_in: list = []      # pulses: [(duration_T, level), ...]
+        self._tape_in_i = 0          # index of the pulse playing
+        self._tape_in_left = 0        # T-states left in the current pulse
 
     # ---- Keyboard ----------------------------------------------------------
     # Half-row addresses (port high byte) -> matrix row index.
@@ -148,40 +160,103 @@ class AceBus:
 
     # ---- I/O ports ------------------------------------------------------
     # Only the keyboard port block is decoded (TBD #3 resolved): IN with
-    # low byte 0xFE scans the keyboard matrix.  Buzzer OUT 0xFE is Stage 5;
-    # every other port floats high / is swallowed.
+    # low byte 0xFE scans the keyboard matrix.  The buzzer is driven by
+    # BOTH directions of 0xFE-block accesses (Stage 5); every other port
+    # floats high / is swallowed.
     def port_in(self, port: int) -> int:
         port &= 0xFFFF
         if (port & 0xFF) == 0xFE:
             hi = (port >> 8) & 0xFF
             if hi in self.KEY_ROW_ADDR:
-                return self.keyports[self.KEY_ROW_ADDR.index(hi)]
-        return 0xFF   # open bus: no keys, no peripherals
+                value = self.keyports[self.KEY_ROW_ADDR.index(hi)]
+                # The tape-input (EAR) signal is bit 5 of the port read
+                # [C, ROM tape-read edge loop at $1915-$192C: IN A,($FE);
+                # RRA rotates A before XOR C / AND $10, so the edge test
+                # watches bit 4 of the ROTATED byte = bit 5 of the bus
+                # read; bit 0 (carry out of RRA) = SPACE = BREAK].  The
+                # keyboard decoder masks with AND $1F so bit 5 never
+                # reaches the key tables.  [S] available on any 0xFE-block
+                # read; the ROM only ever reads it via $7FFE.
+                bit5 = ((value >> 5) & 1) & self.ear_level
+                value = (value & 0xDF) | (bit5 << 5)
+            else:
+                value = 0xFF   # open bus: no keys, no peripherals
+            self.speaker_level = 0   # IN pushes the diaphragm in [C]
+            if self.speaker_sink is not None:
+                self.speaker_sink(self)
+            return value
+        return 0xFF
+
+    # ---- Tape input (EAR) playback (Stage 5) ------------------------------
+    def set_tape_input(self, pulses) -> None:
+        """Queue (duration_T, level) pulses as the tape-input signal.
+
+        The list is consumed by ``tick`` as the machine runs; the
+        current pulse's level feeds ``ear_level`` (bit 5 of a $7FFE
+        reads).  Feeding the encoder's own pulse list back implements
+        LOAD from a "recording".
+        """
+        self._tape_in = [(int(d), int(lv) & 1) for d, lv in pulses]
+        self._tape_in_i = 0
+        self._tape_in_left = 0
+        if self._tape_in:
+            self._tape_in_left = self._tape_in[0][0]
+            self.ear_level = self._tape_in[0][1]
+
+    def tick(self, dt: int) -> None:
+        """Advance tape-input playback by ``dt`` T-states.
+
+        The current pulse's level applies from its start to the next
+        pulse's start, so when one pulse ends the next is primed
+        immediately (the boundary belongs to the new pulse).
+        """
+        pulses = self._tape_in
+        while True:
+            if self._tape_in_i >= len(pulses):
+                return                       # exhausted: hold last level
+            if self._tape_in_left == 0:
+                d, lv = pulses[self._tape_in_i]
+                if d <= 0:                   # zero-length pulse: skip
+                    self._tape_in_i += 1
+                    continue
+                self._tape_in_left = d
+                self.ear_level = lv
+            if dt <= 0:
+                return
+            take = min(dt, self._tape_in_left)
+            self._tape_in_left -= take
+            dt -= take
+            if self._tape_in_left == 0:
+                self._tape_in_i += 1        # prime the next on the loop
 
     def port_out(self, port: int, value: int) -> None:
-        """OUT law (TBD #4 resolved).
+        """OUT law (TBDs #4/#5 resolved).
 
         The single decoded port block is low byte 0xFE (address bits 8-15
         are partly undecoded; bit 11 carries the tape signal):
         * tape/mic level [C, jupiter-ace.co.uk tape-format page]: the
           tape output signal = port address bit 11 (OUT 0x08FE = high,
-          OUT 0x00FE = low); the ROM's BEEP and SAVE drive it.
-        * speaker [S, settled empirically 2026-11]: the internal speaker
-          is edge-driven - every OUT with low byte 0xFE pulses it (the
-          ROM's BEEP writes the same value hundreds of times in a row,
-          so the audible pitch = the OUT rate = 3.25 MHz / (26 * pitch);
-          a level law would be silent).
+          OUT 0x00FE = low); the ROM's SAVE drives it.
+        * speaker [C, ROM listing $0BAF-$0BC1]: IN A,($FE) pushes the
+          diaphragm IN, OUT ($FE),A pushes it OUT (any data value - the
+          ROM's BEEP writes register D).  Pitch = the IN/OUT alternation
+          rate, period 8*m microseconds for ``m n BEEP``; BREAK (the
+          SPACE key, bit 0 of $7FFE) aborts with Error 3.
 
         Subscribers (frontend audio, cassette recorder) set
-        ``audio_sink(bus, port)``; it is called on every 0xFE-block OUT.
-        ``tape_level`` tracks the current tape signal for recorders.
+        ``audio_sink(bus, port)`` (OUTs, tape) or ``speaker_sink(bus)``
+        (every 0xFE access, speaker).  ``tape_level`` tracks the current
+        tape signal for recorders; ``speaker_level`` the diaphragm.
         """
         port &= 0xFFFF
         if (port & 0xFF) != 0xFE:
             return                       # no other port block is decoded
         self.tape_level = (port >> 11) & 1
+        self.speaker_level = 1           # OUT pushes the diaphragm out [C]
         if self.audio_sink is not None:
             self.audio_sink(self, port)
+        if self.speaker_sink is not None:
+            self.speaker_sink(self)
 
     # ---- Memory ----------------------------------------------------------
     # Decode within 0x0000-0x3FFF (the primary 16 KB):
