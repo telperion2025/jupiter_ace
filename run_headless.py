@@ -11,8 +11,10 @@ import argparse
 import hashlib
 import sys
 
-# [TBD ledger #8] md5 of the standard Jupiter Ace 8 KB ROM set.
-KNOWN_ROM_MD5 = None
+# [TBD #8 resolved] md5 of the standard Jupiter Ace 8 KB ROM set
+# (reconstruction: Geoff Wearmouth's listing via monsonite/Jupiter-ACE
+# aceROM_1.hex).  Fingerprint only; the ROM itself is never shipped.
+KNOWN_ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"
 
 
 def main(argv=None) -> int:
@@ -29,9 +31,9 @@ def main(argv=None) -> int:
     with open(args.rom, "rb") as fh:
         rom = fh.read()
     digest = hashlib.md5(rom).hexdigest()
-    if KNOWN_ROM_MD5 is None:
-        print(f"note: ROM md5 {digest} (canonical fingerprint not yet recorded)")
-    elif digest != KNOWN_ROM_MD5:
+    if digest == KNOWN_ROM_MD5:
+        print(f"ROM md5 {digest}: standard Ace ROM set (ok)")
+    else:
         print(f"warning: ROM md5 {digest} does not match expected "
               f"{KNOWN_ROM_MD5}; continuing", file=sys.stderr)
 
