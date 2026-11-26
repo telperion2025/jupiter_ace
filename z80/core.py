@@ -731,9 +731,24 @@ class Z80:
             dst, src = (code >> 3) & 7, code & 7
 
             def _ld(c, dst=dst, src=src):
-                # Under DD/FD, source or destination 4/5 address IxH/IxL,
-                # and 6 is (HL)->(IX+d): handled inside get/set_r8.
-                c.set_r8(dst, c.get_r8(src, c._pfx), c._pfx)
+                # Under DD/FD, pure reg-reg moves remap H/L to IxH/IxL.
+                # But when either operand is (HL)->(IX+d), the *other*
+                # operand is the REAL register on silicon: DD 66 is
+                # LD H,(IX+d) (documented), DD 74 is LD (IX+d),H with the
+                # real H -- no IXH/IXL remap on the non-memory side.
+                # (Bug found via ROM-driven SAVE: LD L,(IY+0) was writing
+                # IYL, so every tape byte after the marker decoded 0.)
+                if src == 6:
+                    v = c.bus.read(c.hl_addr(c._pfx))
+                    if dst == 6:      # 0x76 is HALT, never reaches here
+                        c.bus.write(c.hl_addr(c._pfx), v)
+                    else:
+                        c.set_r8(dst, v, 0)
+                elif dst == 6:
+                    v = c.get_r8(src, 0)
+                    c.bus.write(c.hl_addr(c._pfx), v)
+                else:
+                    c.set_r8(dst, c.get_r8(src, c._pfx), c._pfx)
             op(code, 7 if dst == 6 or src == 6 else 4, _ld)
 
         # ---------------- 0x80-0xBF: ALU A,r -------------------------------
