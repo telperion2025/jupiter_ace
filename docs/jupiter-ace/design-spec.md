@@ -101,7 +101,9 @@ Discovered matrix (verified by holding each of the 40 positions and reading what
 0x7F: SPACE  M  N  B  V
 ```
 
-Row 0xFE bit 0 is SHIFT (m→M), bit 1 is SYMBOL SHIFT (m→`.`); with both held, symbol wins. The scanner is interrupt-driven: each 50 Hz interrupt calls the debounce/scan chain (0x0038 → 0x013A → 0x0310 → 0x0336), so a key needs several frames of hold before it echoes. Implemented in `AceBus.port_in` / `key_down` / `key_up` / `KEY_MATRIX`.
+Row 0xFE bit 0 is SHIFT (m→M), bit 1 is SYMBOL SHIFT (m→`.`); with both held, symbol wins.
+
+Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the echo]: V→/ H→^ Y→[ 6→& 5→% T→> G→} C→? B→* J→- U→] 7→' 4→$ R→< F→{ X→\` N→, K→+ I→© 8→( 3→# D→\ Z→: M→. L→= O→; 9→) 2→@ S→| ; SYM+E and SYM+W are unassigned (letter passes through). Host map in `ace/frontend.py SYMBOL_KEYS`. The scanner is interrupt-driven: each 50 Hz interrupt calls the debounce/scan chain (0x0038 → 0x013A → 0x0310 → 0x0336), so a key needs several frames of hold before it echoes. Implemented in `AceBus.port_in` / `key_down` / `key_up` / `KEY_MATRIX`.
 
 ---
 
@@ -143,7 +145,7 @@ Row 0xFE bit 0 is SHIFT (m→M), bit 1 is SYMBOL SHIFT (m→`.`); with both held
 | --- | --- | --- |
 | S0 | curation: source list, port tables, ROM fingerprints, tape-format notes; project skeleton importing the existing z80 core | this spec + a `resources/jupiter-ace.md` curated source list, no TBDs blocking a memory map |
 | S1 | memory controller with alias/echo law, ROM load, 50 Hz interrupt, headless run | ROM boots headless and reaches a stable loop / prompt state, verified against golden disassembly trace — **PASSED 2026-11: 120 frames → PC=0x059D idle, SP=0x3FFE, sign-on row drawn** |
-| S2 | video render + pygame frontend + keyboard matrix | type at the Ace Forth `ok` prompt, echo visible on screen |
+| S2 | video render + pygame frontend + keyboard matrix | type at the Ace Forth `ok` prompt, echo visible on screen — **headless logic complete 2026-11: `ace/video.py` + `ace/frontend.py`; real-ROM test typed a word and the kernel returned `ok`; pygame window pass pending a machine with pygame |
 | S3 | char-RAM redefinition + PLOT/UNPLOT paths | redefine glyph from Forth; draw chunky graphics |
 | S4 | cassette codec (WAV in/out) + tape words working | save/load round-trip survives emulator restart |
 | S5 | speaker channel + BEEP | audible/pattern-correct beep |
