@@ -610,7 +610,11 @@ class Z80:
             op(0x0B + rp * 0x10, 6, _dec_rp)
         # LD (nn),HL / HL,(nn) / (nn),A / A,(nn)
         def _st_nn_hl(c):
-            c.bus.write(c._fetch16(), c.get_hl() if not c._pfx else (c.ix if c._pfx == 0xDD else c.iy))
+            # Two byte writes, little-endian (the bus is 8-bit only).
+            v = c.get_hl() if not c._pfx else (c.ix if c._pfx == 0xDD else c.iy)
+            a = c._fetch16()
+            c.bus.write(a, v & 0xFF)
+            c.bus.write((a + 1) & 0xFFFF, v >> 8)
         op(0x22, 16, _st_nn_hl)
         def _ld_hl_mnn(c):
             a = c._fetch16()
