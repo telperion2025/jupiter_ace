@@ -670,12 +670,19 @@ def main(argv=None) -> int:
     root = tk.Tk()
     rom = None
     if args.rom:
-        with open(args.rom, "rb") as fh:
-            rom = fh.read()
-        if len(rom) != 8192:
-            print("error: ROM image must be exactly 8192 bytes",
+        try:
+            with open(args.rom, "rb") as fh:
+                rom = fh.read()
+            if len(rom) != 8192:
+                print("error: ROM image must be exactly 8192 bytes",
+                      file=sys.stderr)
+                return 2
+        except OSError as exc:
+            # A missing/unreadable ROM path is not fatal: fall back to
+            # the File > Open ROM picker inside the GUI.
+            print(f"note: cannot read ROM {args.rom!r} ({exc.strerror}); "
+                  "use File > Open ROM... in the window",
                   file=sys.stderr)
-            return 2
     AceTkApp(root, rom=rom, scale=args.scale, ram_kb=args.ram)
     root.mainloop()
     return 0
