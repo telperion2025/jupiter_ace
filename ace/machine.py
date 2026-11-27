@@ -1,7 +1,7 @@
 """Jupiter Ace machine (Stage 1: headless).
 
 Ties the Z80 core to the AceBus with a T-state scheduler.  Clock: 3.25 MHz
-Z80A; 50 Hz field rate assumed for the UK PAL machine [S].  Scanline-
+Z80A; 50 Hz field rate for the UK PAL machine [C].  Scanline-
 granular scheduling (design-spec §2 TBD #1 default).  Keyboard, buzzer and
 cassette plumbing land in Stage 2/4/5; the hook points are the port_in /
 port_out methods on the bus and the per-frame callback here.
@@ -13,8 +13,20 @@ from z80.core import Z80
 from ace.memory import AceBus
 
 CLOCK_HZ = 3_250_000          # Z80A clock [C]
-FRAME_HZ = 50                  # assumed PAL field rate [S][TBD]
+FRAME_HZ = 50                  # PAL field rate [C]
 T_STATES_PER_FRAME = CLOCK_HZ // FRAME_HZ   # 65000
+# Video frame structure [C: jupiter-ace.co.uk "Modifying a 50 Hz Jupiter
+# Ace to 60Hz" (Edwin Blink, July 2005): a 50 Hz TV frame is 312 lines,
+# the display is drawn on the first 192 lines, and the vertical sync
+# pulse is generated after line 248.  312 lines x ~208.3 T = 65000 T
+# exactly: the CPU clock is derived from the same video counter chain
+# (one crystal; see the site's overclocking page - the mod re-taps the
+# counter to double the CPU clock), so LINE_T is the unit a scanline-
+# granular scheduler (design-spec TBD #1/#9) should step in.
+FRAME_LINES = 312             # lines per 50 Hz TV frame [C]
+DISPLAY_LINES = 192           # visible display lines [C]
+VSYNC_LINE = 248              # vertical sync generated after this line [C]
+LINE_T = T_STATES_PER_FRAME / FRAME_LINES   # ~208.3 T per line
 
 
 class AceMachine:
