@@ -370,6 +370,15 @@ class AceTkApp:
         mm.add_separator()
         mm.add_command(label="Cold reset", command=self.on_reset)
 
+        vm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="View", menu=vm)
+        self.scale_var = tk.IntVar(value=self.scale)
+        for s in (1, 2, 3, 4):
+            vm.add_radiobutton(label=f"Scale {s}x "
+                                      f"({PIX_W * s}x{PIX_H * s})",
+                               value=s, variable=self.scale_var,
+                               command=self.on_scale_change)
+
         tm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="Tape", menu=tm)
         tm.add_command(label="Insert tape... (.tap/.wav)",
@@ -399,9 +408,29 @@ class AceTkApp:
         self.canvas = tk.Canvas(self.root, width=PIX_W * self.scale,
                                 height=PIX_H * self.scale, bg="#404040",
                                 highlightthickness=0)
-        self.canvas.create_image(0, 0, anchor="nw", image=self.disp_photo)
+        self.canvas_item = self.canvas.create_image(
+            0, 0, anchor="nw", image=self.disp_photo)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.focus_set()
+
+    def on_scale_change(self) -> None:
+        """Rebuild the display image at the new scale, live."""
+        new = self.scale_var.get()
+        if new == self.scale:
+            return
+        self.scale = new
+        s = self.scale
+        tk = self.tk
+        self.disp_photo = tk.PhotoImage(width=PIX_W * s, height=PIX_H * s)
+        self.disp_photo.put(
+            " ".join("{" + " ".join(["#000000"] * PIX_W * s) + "}"
+                     for _ in range(PIX_H * s)),
+            to=(0, 0, PIX_W * s, PIX_H * s))
+        self.canvas.config(width=PIX_W * s, height=PIX_H * s)
+        self.canvas.itemconfigure(self.canvas_item, image=self.disp_photo)
+        self._blit_prev = None          # force a full repaint
+        if getattr(self, "_last_px", None):
+            self._blit(self._last_px)
 
     def _build_status(self) -> None:
         tk = self.tk
@@ -726,6 +755,7 @@ class AceTkApp:
                     to=(c * 8 * s, base_row * s,
                         (c * 8 + 8) * s, (base_row + 8) * s))
         self._blit_prev = bytes(px)
+        self._last_px = self._blit_prev
 
     def _status_text(self, worker) -> str:
         tape = (f"tape: {getattr(self, '_tape_name', None)}"
