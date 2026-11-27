@@ -3,7 +3,7 @@
 Headless captures of the emulator running the real ROM (user-supplied,
 md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken with the generators at
 the repo root. The committed captures are pixel-exact SVG renders (one
-rect per run of lit pixels, black on white like the real 32x24
+rect per run of lit pixels, white on black like the real 32x24
 display); `make_screenshots.py` can also emit PNGs locally.
 
 ## Bouncing Bill (acceptance target 4)
