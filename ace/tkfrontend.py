@@ -467,6 +467,7 @@ class AceTkApp:
 
     def _build_status(self) -> None:
         tk = self.tk
+        from tkinter import ttk
         bar = tk.Frame(self.root)
         bar.pack(fill="x", side="bottom")
         self.status = tk.Label(bar, anchor="w",
@@ -474,8 +475,8 @@ class AceTkApp:
                                font=("TkFixedFont",))
         self.status.pack(side="left", fill="x", expand=True)
         self.tape_pct_var = tk.DoubleVar(value=0.0)
-        self.tape_bar = tk.ttk.Progressbar(bar, variable=self.tape_pct_var,
-                                           maximum=100, length=140)
+        self.tape_bar = ttk.Progressbar(bar, variable=self.tape_pct_var,
+                                        maximum=100, length=140)
         self.tape_bar.pack(side="right", padx=4, pady=2)
         self.tape_pct_label = tk.Label(bar, text="", width=6,
                                        font=("TkFixedFont",))
