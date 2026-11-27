@@ -151,3 +151,12 @@ House TODO filed from this trawl: `ace/memory.py` char-store reads must
 return ROM font bytes (write-only store), and the 0x2000 window being the
 CPU "fast access" echo vs 0x2400 the live window needs modelling if the
 distinction ever affects timing tests.
+
+## Hardware index (jupiter-ace.co.uk/ace_hardware.html) — additions 2026-11
+
+- **"Modifying a 50 Hz Jupiter Ace to 60Hz" (Edwin Blink, July 2005)** — [C] video frame facts: 50 Hz TV frame = 312 lines, display drawn on the first 192, vertical sync after line 248; 60 Hz frame would be 262 lines, VSYNC at 223. Basis for ace/machine.py FRAME_LINES / DISPLAY_LINES / VSYNC_LINE / LINE_T.
+- **Schematics** — ACE User Issue 3 drawing (CN version, PDF on the page) and the Bodo Wenzel / Martin Korth (nocash) redraw: the authoritative gate-level source for the still-open mirror-priority/stall question (ledger #2) and exact port decode; the priority logic and video counter chain are on the drawing. Read before Stage 6/7.
+- **"Ports Pin-out Details" (Edwin Blink)** — edge-connector pin-out images; relevant when expansion-bus peripherals (ledger Stage 6) are modelled.
+- **"Overclocking the Jupiter Ace" (Edwin Blink)** — CPU clock is tapped from the video counter chain (Z9/Z10 A/B counters); confirms CPU and video timing derive from one crystal (312 x 208.3 T = 65000 T exactly).
+- **RAM packs** — Jupiter Cantab 16K/48K, Pace 16K + daughter board = 32K, Boldfield CTG 48K (modified ZX81 pack), plus home builds: confirms our ram_pack_kb 0/16/32/48 model; no pack schematics published (MIA), so no finer decode laws available.
+- **ACE ROMs page** — both ROMs are TI TMS 2532 EPROMs (not 2732-compatible); nothing emulator-relevant beyond the md5 fingerprint.
