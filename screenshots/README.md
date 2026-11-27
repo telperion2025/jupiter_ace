@@ -1,10 +1,10 @@
 # Screenshots
 
 Headless captures of the emulator running the real ROM (user-supplied,
-md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken with the generators at the
-repo root. The committed captures are pixel-exact SVG renders (one rect
-per run of lit pixels, black on white like the real 32x24 display);
-`make_screenshots.py` can also emit PNGs locally.
+md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken with the generators at
+the repo root. The committed captures are pixel-exact SVG renders (one
+rect per run of lit pixels, black on white like the real 32x24
+display); `make_screenshots.py` can also emit PNGs locally.
 
 ## Bouncing Bill (acceptance target 4)
 
@@ -23,28 +23,36 @@ Bouncing Bill (Daniel Leonard, 1983; preserved .TAP in
 
 ## The other preserved games
 
-Every preserved game tape in `resources/` loads and runs
-(`run_game_shots.py`; two captures per program plus the load screen).
-**Tape law learned here [C]:** each tape holds TWO standalone dictionary
-programs (both saved from the same boot state, start `$3C51`); they are
-alternative programs, not a chained pair. Loading the second with the
-first still resident raises a genuine ROM `Error 10` — the loader's
-free-space check at `$1ADB` (`($230C) < file length`), not an emulator
-bug. Procedure: cold boot, `LOAD <name>`, run the entry word `P`
-(uppercase, SHIFT held — the standard for this collection).
+Every preserved game tape in `resources/` loads and runs end to end:
+instruction card on screen, then the game itself, played with its own
+documented keys through to a genuine game-over screen. Captured with
+`capture_tape.py` (six shots per tape: instruction-card load, the card,
+game load, game start, gameplay, game over).
 
-| Tape | Programs (load screen / start / playing) |
+**Authentic load sequence [C, taken from the programs' own instruction
+cards]:** each tape holds an instruction program (words `INS`, `A`-`E`)
+and the game. `LOAD <instr>`, type `INS` then `B` to page the card onto
+the screen; then `FORGET A` (frees the card program), `LOAD <game>`,
+type `P`, and answer the `Speed? (0-40)` prompt where asked. Never
+press SPACE in a game: it is BREAK and aborts with Error 3.
+
+All six games are by Daniel Leonard, 1983 (same author as Bouncing
+Bill). Keys per the cards: Fire One `Q`/`A` + `P` fire;
+ClaustroPhobia `Z`/`X` left/right, `K`/`M` up/down; Road Toad `Z`/`X`
+left/right, `K` jump; Shell Shock: any key drops a bomb.
+
+| Tape | Captures (prefix) |
 | --- | --- |
-| FireOne-091 | `fireone-fire-*`, `fireone-one-*` |
-| ClaustroPhobia-087 | `claustrophobia-claustro-*`, `claustrophobia-phobia-*` |
-| RoadToad-092 | `roadtoad-road-*`, `roadtoad-toad-*` |
-| ShellShock-093 | `shellshock-shell-*`, `shellshock-shock-*` |
-| DeathRide-089 | `deathride-death-*`, `deathride-ride-*` |
-| DrunkDriver-088 | `drunkdriver-drunk-*`, `drunkdriver-driver-*` |
+| FireOne-091 | `fireone-*` (card + the ONE sub/minefield game) |
+| ClaustroPhobia-087 | `claustrophobia-*` (card + the PHOBIA maze/trail game) |
+| RoadToad-092 | `roadtoad-*` (card + the TOAD road-crossing game) |
+| ShellShock-093 | `shellshock-*` (card + the SHOCK landscape bombing game) |
+| DeathRide-089 | `deathride-*` (card + the RIDE game) |
+| DrunkDriver-088 | `drunkdriver-*` (card + the DRIVER road game) |
 
 Regenerate with:
 
 ```
 python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-086.tap screenshots
-python3 run_game_shots.py <rom.bin> <game.tap> <NAME> <prefix>   # e.g. TOAD roadtoad-toad
+python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
 ```
