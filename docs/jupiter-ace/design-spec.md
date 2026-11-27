@@ -23,7 +23,13 @@ The Jupiter Ace (Jupiter Cantab, released 22 September 1982) is a Z80A-based Bri
 1. Boot the real ROM to the Ace Forth `ok` prompt; type Forth words at the keyboard.
 2. Redefine a character via Forth and see the glyph change on screen (proves char-RAM model).
 3. Save a Forth dictionary block to tape and load it back (proves cassette codec).
-4. Run a commercially-released Ace game or utility from a preserved tape image.
+4. Run a commercially-released Ace game or utility from a preserved tape image. **ACHIEVED 2026-11:** Bouncing Bill
+(Daniel Leonard, 1983; preserved .TAP in resources/) loads through the emulated EAR line and runs:
+boot, type LOAD BOUNCING (SHIFT for uppercase, case-sensitive compare), play the .TAP back via
+bus.set_tape_input(tape.tap_to_pulses(...)), the kernel answers Dict: BOUNCING OK; FORGET D,
+rewind, LOAD BILL; the game shows LEVEL 1 on screen. All .tap files in resources/ (Bouncing Bill,
+Fire One, ClaustroPhobia, Road Toad, Shell Shock, Death Ride, Drunk Driver, wrd, AceDemoTape)
+parse with valid checksums.
 
 ---
 
@@ -118,7 +124,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 
 - **Tape law fully cracked [C]** (measured from the ROM's write routine at $1820 and verified by decoding a ROM-driven SAVE): each block = pilot + 2 sync pulses + `[marker byte C][data][XOR checksum]` + tail(917T) + gap mark(1083T). Pilot = ~2011T pulses, 8192 for a header block (C=$00), 1024 for a data block (C=$FF); sync = 601T then 791T. Each bit MSB-first is TWO pulses (low half then high half): 0-bit ≈ 801T each, 1-bit ≈ 1591T each. Checksum = XOR of the data bytes only (marker and checksum excluded). Header body = 25-byte header (type, 10-char name, len LE, start LE, 5 system words: current-word/CURRENT/CONTEXT/VOCLNK/STKBOT). Decoder needs tight ±12% bit bands and an unconditional 2-pulse sync skip (the 791T sync sits inside a naive 0-bit band). Implemented in `ace/tape.py`; ROM-driven acceptance (`VARIABLE MINE` → `SAVE TEST`) decodes name TEST, len 13, start 15441, data `4d494ec50900493c04f00f0000`.
 - Two file types: compiled Forth dictionary images and raw memory dumps. [C]
-- Emulation: audio-level codec (WAV in/out, house style) rather than snapshot-only, plus a "fastload" path that detects the pilot tone and injects bytes at host speed as an accelerator toggle. No .TAP-style container for v1; audio fidelity is the primary interface and snapshot files (`ace` state files) are handled separately (§9).
+- Emulation: audio-level codec (WAV in/out, house style) rather than snapshot-only, plus a "fastload" path that detects the pilot tone and injects bytes at host speed as an accelerator toggle. The .TAP container IS supported [C, empirical from the preserved collection]: block = LE16 length + [data][XOR checksum], the checksum covering all data bytes; the on-tape marker byte is folded away (a header block's data starts with the file type itself, data blocks carry none) and is re-inflated from block parity (even = header $00, odd = data $FF); tap_to_pulses re-adds the 8192/1024-pulse pilots. TZX is not parsed [TBD, optional: the collection's .tap twins suffice]. Audio fidelity remains the primary interface and snapshot files (`ace` state files) are handled separately (§9).
 - **LOAD / EAR law [C, ROM listing $1915-$192C]:** the tape-input signal is **bit 5** of the 0xFE-block port read (the edge loop does `RRA` before `XOR C / AND $10`, so it watches bit 4 of the rotated byte = bit 5 of the bus read; the kernel's key decoder masks with AND $1F so keys are unaffected); bit 0 (carry out of the RRA) = SPACE = BREAK during load. The loader searches for ≥256 consecutive "long" pulses, then a short sync, then reads each bit as two edge-measured half-pulses (thresholds via a B-register counter, ~59 T per count). Playback model: `bus.set_tape_input(pulses)` queues (duration_T, level) pulses consumed by `bus.tick(dt)` from the machine scheduler. Full SAVE→tape→LOAD round trip passes through the ROM's own routines (`acceptance_stage5.py`).
 
 ---
