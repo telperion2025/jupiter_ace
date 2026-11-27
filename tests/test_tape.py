@@ -151,5 +151,41 @@ class TestPortLaw(unittest.TestCase):
         self.assertEqual(bus.tape_level, 0)
 
 
+
+
+class TestTapContainer(unittest.TestCase):
+    """Preserved-software .TAP loading [C: resources/ collection]."""
+
+    def _tap(self, *files_):
+        out = bytearray()
+        for h, d in files_:
+            for b in (h, d):
+                body = bytes(b) + bytes([tape._xor_checksum(b)])
+                out += len(body).to_bytes(2, "little") + body
+        return bytes(out)
+
+    def test_tap_roundtrip_two_files(self):
+        h2 = tape.header("SECOND", 0, 5, 15441)
+        d2 = bytes([9, 8, 7, 6, 5])
+        tap = self._tap((H, D), (h2, d2))
+        parsed = tape.tap_blocks(tap)
+        self.assertEqual([(m, len(p)) for m, p in parsed],
+                         [(0x00, 25), (0xFF, len(D)),
+                          (0x00, 25), (0xFF, 5)])
+        files = tape.split_blocks(tape.decode_blocks(tape.tap_to_pulses(tap)))
+        self.assertEqual(files, [(H, D), (h2, d2)])
+
+    def test_tap_checksum_guard(self):
+        tap = bytearray(self._tap((H, D)))
+        tap[10] ^= 0x40                  # corrupt a payload byte
+        with self.assertRaises(ValueError):
+            tape.tap_blocks(bytes(tap))
+
+    def test_tap_marker_parity(self):
+        # even blocks are headers ($00), odd blocks are data ($FF)
+        parsed = tape.tap_blocks(self._tap((H, D)))
+        self.assertEqual([m for m, _ in parsed], [0x00, 0xFF])
+
+
 if __name__ == "__main__":
     unittest.main()
