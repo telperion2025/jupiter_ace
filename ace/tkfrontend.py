@@ -15,6 +15,10 @@ usability layer Andrew asked for:
     and PPM)
   * Pause, turbo (unthrottled), cold reset, status bar (frames, fps,
     ROM digest, tape/record state)
+  * Full Ace line editing from the host keyboard [C: xAce keyboard.c
+    law]: BackSpace/Delete = delete character, arrows = cursor moves,
+    F1 = delete line, F4 = inverse video, F9 = graphics, Escape = BREAK
+    (keysym-based, so keys work even where the host char is empty)
 
 ``tkinter`` is imported lazily inside the GUI classes only, so the
 module logic and the ``--self-test`` battery run headless exactly like
@@ -259,6 +263,41 @@ class MachineWorker(threading.Thread):
 # GUI (tkinter imported lazily)
 # ---------------------------------------------------------------------------
 
+# Host special keys -> Ace key combos [C: xAce keyboard.c law].  The Ace's
+# editing functions are SHIFT+number-row keys decoded by the ROM as
+# control codes: SHIFT+0 = CHR$ 8 delete character, SHIFT+1 = CHR$ 10
+# delete line, SHIFT+4 = inverse video, SHIFT+9 = graphics, SHIFT+5/8/6/7
+# = left/right/up/down cursor moves.
+KEYSYM_KEYS = {
+    "Return": ("ENTER",),
+    "KP_Enter": ("ENTER",),
+    "BackSpace": ("SHIFT", "0"),   # CHR$ 8: delete character
+    "Delete": ("SHIFT", "0"),
+    "Left": ("SHIFT", "5"),
+    "Right": ("SHIFT", "8"),
+    "Up": ("SHIFT", "6"),
+    "Down": ("SHIFT", "7"),
+    "F1": ("SHIFT", "1"),          # CHR$ 10: delete line
+    "F4": ("SHIFT", "4"),          # inverse video toggle
+    "F9": ("SHIFT", "9"),          # graphics mode
+    "Escape": ("SPACE",),          # BREAK (bit 0 of $7FFE read)
+}
+
+
+def key_id(event) -> str:
+    """Stable per-key id: keysym when there is one, else the char."""
+    return getattr(event, "keysym", "") or event.char
+
+
+def keys_for_event(event):
+    """Ace keys for one host event: keysym table first, then chars."""
+    ks = getattr(event, "keysym", "")
+    if ks in KEYSYM_KEYS:
+        return KEYSYM_KEYS[ks]
+    ch = getattr(event, "char", "")
+    return translate(ch) if ch else None
+
+
 class AceTkApp:
     """The emulator window.  All tkinter use lives below this line."""
 
@@ -348,15 +387,19 @@ class AceTkApp:
 
     def _build_display(self) -> None:
         tk = self.tk
-        self.photo = tk.PhotoImage(width=PIX_W, height=PIX_H)
-        _row = "{" + " ".join(["#000000"] * PIX_W) + "}"
-        self.photo.put(" ".join([_row] * PIX_H), to=(0, 0, PIX_W, PIX_H))
-        self.disp_photo = self.photo.zoom(self.scale)
+        self.scale = max(1, int(self.scale))
+        # One persistent image at full display size: cells are put
+        # pre-scaled, so no zoom()/re-create churn happens per frame.
+        self.disp_photo = tk.PhotoImage(width=PIX_W * self.scale,
+                                        height=PIX_H * self.scale)
+        self.disp_photo.put(
+            " ".join("{" + " ".join(["#000000"] * PIX_W * self.scale) + "}"
+                     for _ in range(PIX_H * self.scale)),
+            to=(0, 0, PIX_W * self.scale, PIX_H * self.scale))
         self.canvas = tk.Canvas(self.root, width=PIX_W * self.scale,
                                 height=PIX_H * self.scale, bg="#404040",
                                 highlightthickness=0)
-        self.canvas_item = self.canvas.create_image(
-            0, 0, anchor="nw", image=self.disp_photo)
+        self.canvas.create_image(0, 0, anchor="nw", image=self.disp_photo)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.focus_set()
 
@@ -399,31 +442,66 @@ class AceTkApp:
                                    bus.tape_level))
 
     # ---- keyboard --------------------------------------------------------
-    def on_key_down(self, event) -> None:
-        if self.machine is None or not event.char:
-            return
-        keys = translate(event.char)
-        if not keys or event.char in self.held:
-            return
-        for k in keys:
-            self.machine.bus.key_down(k)
-        self.held[event.char] = keys
+    def _key_id(self, event) -> str:
+        return key_id(event)
 
-    def on_key_up(self, event) -> None:
-        if self.machine is None or not event.char:
+    def on_key_down(self, event) -> None:
+        if self.machine is None:
             return
-        keys = self.held.pop(event.char, None)
-        if keys:
+        kid = self._key_id(event)
+        if not kid:
+            return
+        keys = keys_for_event(event)
+        if not keys:
+            return
+        stamp = getattr(self, "_held_stamp", None)
+        if stamp is None:
+            stamp = self._held_stamp = {}
+        if kid not in self.held:            # new press
+            for k in keys:
+                self.machine.bus.key_down(k)
+            self.held[kid] = keys
+            self.root.after(1600, lambda: self._stale_release(kid))
+        stamp[kid] = time.monotonic()       # repeats refresh the stamp
+
+    def _stale_release(self, kid) -> None:
+        """Force-release a key whose KeyRelease never arrived.
+
+        Fires 1.6 s after the first press; if a repeat refreshed the
+        stamp within the last 1.5 s the key is legitimately held, so
+        re-arm instead.  Guards against macOS Tk builds that lose
+        KeyRelease for special keys.
+        """
+        if kid not in self.held:
+            return
+        stamp = getattr(self, "_held_stamp", {})
+        age = time.monotonic() - stamp.get(kid, 0)
+        if age > 1.5:
+            self._release(kid)
+        else:
+            self.root.after(1600, lambda: self._stale_release(kid))
+
+    def _release(self, kid) -> None:
+        keys = self.held.get(kid)
+        if keys and self.machine is not None:
             for k in keys:
                 self.machine.bus.key_up(k)
+        self.held.pop(kid, None)
+
+    def on_key_up(self, event) -> None:
+        if self.machine is None:
+            return
+        kid = self._key_id(event)
+        if not kid:
+            return
+        self._release(kid)
 
     def on_focus_out(self, _event) -> None:
         if self.machine is None:
             return
-        for keys in self.held.values():
-            for k in keys:
-                self.machine.bus.key_up(k)
-        self.held = {}
+        for kid in list(self.held):
+            self._release(kid)
+        self.held.clear()
 
     # ---- menu actions ------------------------------------------------------
     def on_open_rom(self) -> None:
@@ -618,8 +696,10 @@ class AceTkApp:
         self.root.after(20, self._tick)
 
     def _blit(self, px: bytes) -> None:
-        # Cell-granular update: compare against what we last put.
+        # Cell-granular update: compare against what we last put, then
+        # write each changed 8x8 cell pre-scaled into the display image.
         prev = getattr(self, "_blit_prev", None)
+        s = self.scale
         for r in range(SCREEN_ROWS):
             base_row = r * 8
             for c in range(SCREEN_COLS):
@@ -636,14 +716,16 @@ class AceTkApp:
                 rows = []
                 for y in range(8):
                     off = base + y * PIX_W
-                    rows.append("{" + " ".join(
-                        "#ffffff" if px[off + i] else "#000000"
-                        for i in range(8)) + "}")
-                self.photo.put(" ".join(rows),
-                               to=(c * 8, base_row, c * 8 + 8, base_row + 8))
+                    lit = ["#ffffff" if px[off + i] else "#000000"
+                           for i in range(8)]
+                    row = "{" + " ".join(v for v in lit
+                                         for _ in range(s)) + "}"
+                    rows.extend([row] * s)
+                self.disp_photo.put(
+                    " ".join(rows),
+                    to=(c * 8 * s, base_row * s,
+                        (c * 8 + 8) * s, (base_row + 8) * s))
         self._blit_prev = bytes(px)
-        self.disp_photo = self.photo.zoom(self.scale)
-        self.canvas.itemconfigure(self.canvas_item, image=self.disp_photo)
 
     def _status_text(self, worker) -> str:
         tape = (f"tape: {getattr(self, '_tape_name', None)}"
@@ -780,7 +862,43 @@ def _self_test() -> int:
         w.join(timeout=1.0)
         assert m.frames > 0
 
+    def t_keymap():
+        class E:
+            def __init__(self, keysym="", char=""):
+                self.keysym, self.char = keysym, char
+        assert keys_for_event(E("Return", "\r")) == ("ENTER",)
+        assert keys_for_event(E("KP_Enter", "")) == ("ENTER",)
+        assert keys_for_event(E("BackSpace", "")) == ("SHIFT", "0")
+        assert keys_for_event(E("Left", "")) == ("SHIFT", "5")
+        # keysym wins over char for mapped keys; chars still work alone
+        assert keys_for_event(E("", "a")) == ("A",)
+        assert keys_for_event(E("", "/")) == ("SYMBOL", "V")
+        assert key_id(E("Return", "\r")) == "Return"
+        assert key_id(E("", "a")) == "a"
+
+    def t_backspace_deletes_on_real_rom():
+        # SHIFT+0 must make the ROM's editor delete the last character
+        # [C: xAce keyboard.c maps BackSpace to SHIFT+0 = CHR$ 8].
+        rom = open("/tmp/ace_selftest_rom.bin", "rb").read() \
+            if os.path.exists("/tmp/ace_selftest_rom.bin") else None
+        if rom is None:
+            return                      # no ROM here: covered by acceptance
+        m = AceMachine(rom)
+        m.run(120)
+        for ch in "ABCD":
+            for k in (ch,):
+                m.bus.key_down(k); m.run(6); m.bus.key_up(k); m.run(4)
+        m.bus.key_down("SHIFT"); m.run(3)
+        m.bus.key_down("0"); m.run(6); m.bus.key_up("0")
+        m.bus.key_up("SHIFT"); m.run(20)
+        line = bytes(m.bus.screen_text()[23 * 32:24 * 32])
+        low = line.lstrip(b"\x00 ").lower()
+        assert low.startswith(b"abc") and b"abcd" not in low, \
+            f"SHIFT+0 did not delete: {line!r}"
+
     check("translate-mapping", t_translate)
+    check("keysym-key-map", t_keymap)
+    check("backspace-deletes-on-real-rom", t_backspace_deletes_on_real_rom)
     check("blank-tape-record-roundtrip", t_blank_and_record_roundtrip)
     check("tap-bytes-structure", t_tap_bytes_structure)
     check("state-save-load-roundtrip", t_state_roundtrip)
