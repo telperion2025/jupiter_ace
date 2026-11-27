@@ -1,0 +1,793 @@
+"""Tkinter front-end for the Jupiter Ace emulator (Stage 7 usability).
+
+A stdlib-only GUI (no pygame required): machine thread at 50 Hz, host
+keyboard onto the Ace matrix (reuses ace.frontend.translate), and the
+usability layer Andrew asked for:
+
+  * Open / verify ROM (standard-set md5 checked, warning if not)
+  * RAM pack 0/16/32/48 KB (applied on the next cold reset)
+  * Insert / eject tapes (.tap and .wav) - played through the emulated
+    EAR line, so the ROM's own LOAD reads them
+  * Record SAVEs back to a .tap ("blank tape" workflow: create a new
+    .tap, record, stop - the file then loads like any preserved tape)
+  * Save / load machine state snapshots (JSON)
+  * Save screenshots (SVG, white-on-black like the real 32x24 display,
+    and PPM)
+  * Pause, turbo (unthrottled), cold reset, status bar (frames, fps,
+    ROM digest, tape/record state)
+
+``tkinter`` is imported lazily inside the GUI classes only, so the
+module logic and the ``--self-test`` battery run headless exactly like
+the rest of the emulator.  Host speaker audio is NOT wired here (the
+pygame front-end owns that when present) [TBD host audio].
+
+Usage:
+    python -m ace.tkfrontend [rom.bin] [--scale 2] [--ram 0]
+    python -m ace.tkfrontend --self-test
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import sys
+import threading
+import time
+
+from ace.frontend import translate
+from ace.machine import FRAME_HZ, AceMachine
+from ace.video import (PIX_H, PIX_W, SCREEN_COLS, SCREEN_ROWS, frame_bytes)
+from ace import tape
+
+ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
+
+# ---------------------------------------------------------------------------
+# Tape deck helpers (headless-testable, no tkinter)
+# ---------------------------------------------------------------------------
+
+def read_tape_file(path: str):
+    """Load a .tap or .wav file into the on-tape pulse timeline."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if path.lower().endswith(".wav"):
+        return tape.wav_to_pulses(path)
+    return tape.tap_to_pulses(data)
+
+
+def blocks_to_tap_bytes(files) -> bytes:
+    """Serialise [(header25, data), ...] into .tap container bytes.
+
+    Mirrors the layout ace.tape.tap_blocks parses: each block is a
+    little-endian 16-bit length, then [payload][xor-checksum] [C].
+    """
+    out = bytearray()
+
+    def _block(payload: bytes) -> None:
+        out.extend((len(payload) + 1).to_bytes(2, "little"))
+        out.extend(payload)
+        out.append(tape._xor_checksum(payload))
+
+    for header, data in files:
+        _block(header)
+        _block(data)
+    return bytes(out)
+
+
+def recording_to_tap_bytes(events) -> bytes:
+    """Turn captured audio_sink events into .tap bytes (or b'')."""
+    pulses = tape.events_to_pulses(events)
+    if not pulses:
+        return b""
+    blocks = tape.decode_blocks(pulses)
+    files = tape.split_blocks(blocks)
+    return blocks_to_tap_bytes(files)
+
+
+def make_blank_tape(path: str) -> str:
+    """Create a new empty .tap file (fails if it already exists)."""
+    if os.path.exists(path):
+        raise FileExistsError(path)
+    with open(path, "wb") as fh:
+        fh.write(b"")
+    return path
+
+
+# ---------------------------------------------------------------------------
+# State snapshots (JSON; complements AceMachine.state())
+# ---------------------------------------------------------------------------
+
+SNAPSHOT_VERSION = 1
+
+
+def save_state(machine: AceMachine, path: str,
+               ram_pack_kb: int = 0) -> str:
+    """Write a full machine snapshot as JSON.
+
+    ``ram_pack_kb`` is recorded from the caller (the machine does not
+    keep the pack size itself) so a later load can warn on mismatch.
+    """
+    st = machine.state()
+
+    def _b64(v):
+        return None if v is None else base64.b64encode(v).decode("ascii")
+
+    doc = {"version": SNAPSHOT_VERSION,
+           "ram_pack_kb": ram_pack_kb,
+           "state": {k: (_b64(v) if isinstance(v, bytes) else v)
+                     for k, v in st.items()}}
+    with open(path, "w") as fh:
+        json.dump(doc, fh)
+    return path
+
+
+def load_state(machine: AceMachine, path: str) -> None:
+    """Restore a snapshot written by save_state onto ``machine``.
+
+    The RAM pack size is not changed by loading; a snapshot taken with
+    a different pack still restores its user/screen/char stores, but
+    expansion RAM is only applied when the sizes match (the caller is
+    warned by the GUI before loading in that case).
+    """
+    with open(path) as fh:
+        doc = json.load(fh)
+    if doc.get("version") != SNAPSHOT_VERSION:
+        raise ValueError(f"unknown snapshot version {doc.get('version')!r}")
+    st = doc["state"]
+
+    def _unb64(k):
+        v = st[k]
+        return b"" if v is None else base64.b64decode(v)
+
+    bus, cpu = machine.bus, machine.cpu
+    bus.screen[:] = _unb64("screen")
+    bus.charram[:] = _unb64("charram")
+    bus.userram[:] = _unb64("userram")
+    exp = _unb64("expansion")
+    if exp and bus.expansion is not None and len(exp) == len(bus.expansion):
+        bus.expansion[:] = exp
+    for reg in ("a", "f", "b", "c", "d", "e", "h", "l",
+                "a_", "f_", "b_", "c_", "d_", "e_", "h_", "l_",
+                "ix", "iy", "sp", "pc", "i", "r"):
+        setattr(cpu, reg, st[reg] & 0xFFFF if reg in ("ix", "iy", "sp", "pc")
+                else st[reg] & 0xFF)
+    cpu.iff1 = bool(st["iff1"])
+    cpu.iff2 = bool(st["iff2"])
+    cpu.im = st["im"] & 3
+    cpu.halted = bool(st["halted"])
+    machine.total_tstates = st["total_tstates"]
+    machine.frames = st["frames"]
+
+
+# ---------------------------------------------------------------------------
+# Screenshot writers (white-on-black like the real machine [C])
+# ---------------------------------------------------------------------------
+
+def save_screenshot_svg(machine: AceMachine, path: str) -> str:
+    """Pixel-exact SVG: black background, one white rect per lit run."""
+    g = frame_bytes(machine.bus)
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="{w}" '
+             'height="{h}" viewBox="0 0 {w} {h}" '
+             'shape-rendering="crispEdges">'.format(w=PIX_W, h=PIX_H),
+             '<rect width="{w}" height="{h}" fill="#000000"/>'
+             .format(w=PIX_W, h=PIX_H)]
+    for y in range(PIX_H):
+        x = 0
+        base = y * PIX_W
+        while x < PIX_W:
+            if g[base + x]:
+                x0 = x
+                while x < PIX_W and g[base + x]:
+                    x += 1
+                parts.append('<rect x="%d" y="%d" width="%d" height="1" '
+                             'fill="#ffffff"/>' % (x0, y, x - x0))
+            else:
+                x += 1
+    parts.append("</svg>")
+    with open(path, "w") as fh:
+        fh.write("\n".join(parts) + "\n")
+    return path
+
+
+def save_screenshot_ppm(machine: AceMachine, path: str) -> str:
+    """Plain PPM export of the 256x192 grey frame."""
+    px = frame_bytes(machine.bus)
+    body = bytearray()
+    for v in px:
+        body.extend((v, v, v))
+    with open(path, "wb") as fh:
+        fh.write(f"P6\n{PIX_W} {PIX_H}\n255\n".encode("ascii"))
+        fh.write(bytes(body))
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Machine worker thread
+# ---------------------------------------------------------------------------
+
+class MachineWorker(threading.Thread):
+    """Runs the Ace at 50 Hz (or unthrottled in turbo) off the UI thread.
+
+    Communication is deliberately one-directional and GIL-cheap:
+    the UI calls bus.key_down/key_up directly (byte stores, atomic
+    under the GIL); the worker publishes the latest frame through
+    ``frame_slot`` (a plain attribute swap, so the UI never sees a
+    torn buffer) and ``dirty`` (set when pixels changed).
+    """
+
+    def __init__(self, machine: AceMachine, scale_hz: float = FRAME_HZ):
+        super().__init__(daemon=True)
+        self.machine = machine
+        self.scale_hz = scale_hz
+        self.frame_slot = None          # latest frame_bytes, or None
+        self.dirty = False
+        self.paused = False
+        self.turbo = False
+        self.stop_flag = False
+        self.fps = 0.0
+        self._prev = None
+
+    def run(self) -> None:
+        frame_t = 1.0 / self.scale_hz
+        last = time.monotonic()
+        counted = 0
+        counted_at = last
+        while not self.stop_flag:
+            if not self.paused:
+                self.machine.run_frame()
+                px = frame_bytes(self.machine.bus)
+                if px != self._prev:
+                    self._prev = px
+                    self.frame_slot = px
+                    self.dirty = True
+                counted += 1
+            now = time.monotonic()
+            if not self.turbo and not self.paused:
+                delay = frame_t - (now - last)
+                if delay > 0:
+                    time.sleep(delay)
+                    now = time.monotonic()
+            if now - last >= frame_t:
+                last = now
+            if now - counted_at >= 1.0:
+                self.fps = counted / (now - counted_at)
+                counted = 0
+                counted_at = now
+
+
+# ---------------------------------------------------------------------------
+# GUI (tkinter imported lazily)
+# ---------------------------------------------------------------------------
+
+class AceTkApp:
+    """The emulator window.  All tkinter use lives below this line."""
+
+    def __init__(self, root, rom: bytes = None, scale: int = 2,
+                 ram_kb: int = 0) -> None:
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, simpledialog
+
+        self.tk, self.filedialog = tk, filedialog
+        self.messagebox, self.simpledialog = messagebox, simpledialog
+        self.root = root
+        self.scale = max(1, int(scale))
+        self.ram_kb = ram_kb if ram_kb in (0, 16, 32, 48) else 0
+        self.rom = rom
+        self.rom_digest = (hashlib.md5(rom).hexdigest()
+                           if rom is not None else None)
+        self.machine = None
+        self.worker = None
+        self.held = {}                 # host char -> list of Ace key names
+        self.record_events = None      # list while recording, else None
+        self.record_path = None
+        self._tape_name = None
+        self._tape_pulses = 0
+
+        root.title("Jupiter Ace")
+        self._build_menu()
+        self._build_display()
+        self._build_status()
+        self._bind_keys()
+
+        if rom is not None:
+            self._cold_boot()
+        self._tick()
+
+    # ---- construction ---------------------------------------------------
+    def _build_menu(self) -> None:
+        tk = self.tk
+        m = tk.Menu(self.root)
+        self.root.config(menu=m)
+
+        fm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="File", menu=fm)
+        fm.add_command(label="Open ROM...", command=self.on_open_rom)
+        fm.add_separator()
+        fm.add_command(label="Save screenshot (SVG)...",
+                       command=self.on_shot_svg)
+        fm.add_command(label="Save screenshot (PPM)...",
+                       command=self.on_shot_ppm)
+        fm.add_separator()
+        fm.add_command(label="Save state...", command=self.on_save_state)
+        fm.add_command(label="Load state...", command=self.on_load_state)
+        fm.add_separator()
+        fm.add_command(label="Quit", command=self.root.destroy)
+
+        mm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="Machine", menu=mm)
+        self.pause_var = tk.BooleanVar(value=False)
+        mm.add_checkbutton(label="Paused", variable=self.pause_var,
+                           command=self.on_pause)
+        self.turbo_var = tk.BooleanVar(value=False)
+        mm.add_checkbutton(label="Turbo (no throttle)",
+                           variable=self.turbo_var, command=self.on_turbo)
+        mm.add_separator()
+        self.ram_var = tk.IntVar(value=self.ram_kb)
+        for kb in (0, 16, 32, 48):
+            mm.add_radiobutton(label=f"RAM pack {kb} KB" if kb else
+                               "RAM pack: none (3 KB machine)",
+                               value=kb, variable=self.ram_var,
+                               command=self.on_ram_change)
+        mm.add_separator()
+        mm.add_command(label="Cold reset", command=self.on_reset)
+
+        tm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="Tape", menu=tm)
+        tm.add_command(label="Insert tape... (.tap/.wav)",
+                       command=self.on_insert_tape)
+        tm.add_command(label="Eject tape", command=self.on_eject_tape)
+        tm.add_separator()
+        tm.add_command(label="New blank tape...", command=self.on_blank_tape)
+        tm.add_command(label="Record SAVE to tape...",
+                       command=self.on_record)
+        tm.add_command(label="Stop recording", command=self.on_stop_record)
+
+        hm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="Help", menu=hm)
+        hm.add_command(label="About", command=self.on_about)
+
+    def _build_display(self) -> None:
+        tk = self.tk
+        self.photo = tk.PhotoImage(width=PIX_W, height=PIX_H)
+        _row = "{" + " ".join(["#000000"] * PIX_W) + "}"
+        self.photo.put(" ".join([_row] * PIX_H), to=(0, 0, PIX_W, PIX_H))
+        self.disp_photo = self.photo.zoom(self.scale)
+        self.canvas = tk.Canvas(self.root, width=PIX_W * self.scale,
+                                height=PIX_H * self.scale, bg="#404040",
+                                highlightthickness=0)
+        self.canvas_item = self.canvas.create_image(
+            0, 0, anchor="nw", image=self.disp_photo)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.focus_set()
+
+    def _build_status(self) -> None:
+        tk = self.tk
+        self.status = tk.Label(self.root, anchor="w",
+                               text="no ROM loaded - use File > Open ROM...",
+                               font=("TkFixedFont",))
+        self.status.pack(fill="x")
+
+    def _bind_keys(self) -> None:
+        w = self.canvas
+        w.bind("<KeyPress>", self.on_key_down)
+        w.bind("<KeyRelease>", self.on_key_up)
+        w.bind("<FocusOut>", self.on_focus_out)
+
+    # ---- machine lifecycle ----------------------------------------------
+    def _cold_boot(self) -> None:
+        if self.worker is not None:
+            self.worker.stop_flag = True
+            self.worker.join(timeout=1.0)
+        if self.machine is not None:
+            for keys in self.held.values():
+                for k in keys:
+                    self.machine.bus.key_up(k)
+        self.held = {}
+        self.machine = AceMachine(self.rom, ram_pack_kb=self.ram_kb)
+        if self.record_events is not None:
+            self.machine.bus.audio_sink = self._audio_sink
+        self.worker = MachineWorker(self.machine)
+        self.worker.start()
+        if self.rom_digest != ROM_MD5:
+            self.messagebox.showwarning(
+                "ROM check",
+                f"ROM md5 {self.rom_digest} is not the standard Ace set "
+                f"({ROM_MD5}); the machine may not boot.")
+
+    def _audio_sink(self, bus, port) -> None:
+        self.record_events.append((self.machine.total_tstates,
+                                   bus.tape_level))
+
+    # ---- keyboard --------------------------------------------------------
+    def on_key_down(self, event) -> None:
+        if self.machine is None or not event.char:
+            return
+        keys = translate(event.char)
+        if not keys or event.char in self.held:
+            return
+        for k in keys:
+            self.machine.bus.key_down(k)
+        self.held[event.char] = keys
+
+    def on_key_up(self, event) -> None:
+        if self.machine is None or not event.char:
+            return
+        keys = self.held.pop(event.char, None)
+        if keys:
+            for k in keys:
+                self.machine.bus.key_up(k)
+
+    def on_focus_out(self, _event) -> None:
+        if self.machine is None:
+            return
+        for keys in self.held.values():
+            for k in keys:
+                self.machine.bus.key_up(k)
+        self.held = {}
+
+    # ---- menu actions ------------------------------------------------------
+    def on_open_rom(self) -> None:
+        path = self.filedialog.askopenfilename(
+            title="Open 8 KB ROM image",
+            filetypes=[("ROM images", "*.rom *.bin"), ("All files", "*")])
+        if not path:
+            return
+        with open(path, "rb") as fh:
+            data = fh.read()
+        if len(data) != 8192:
+            self.messagebox.showerror(
+                "ROM", f"ROM image must be exactly 8192 bytes, "
+                f"got {len(data)}")
+            return
+        self.rom = data
+        self.rom_digest = hashlib.md5(data).hexdigest()
+        self._cold_boot()
+
+    def on_pause(self) -> None:
+        if self.worker:
+            self.worker.paused = self.pause_var.get()
+
+    def on_turbo(self) -> None:
+        if self.worker:
+            self.worker.turbo = self.turbo_var.get()
+
+    def on_ram_change(self) -> None:
+        kb = self.ram_var.get()
+        if kb == self.ram_kb:
+            return
+        self.ram_kb = kb
+        if self.machine is not None and self.messagebox.askyesno(
+                "RAM pack", f"Cold reset with a {kb} KB RAM pack?"):
+            self._cold_boot()
+        else:
+            self.ram_var.set(self.ram_kb)
+
+    def on_reset(self) -> None:
+        if self.machine is None:
+            return
+        self._cold_boot()
+
+    def on_insert_tape(self) -> None:
+        if self.machine is None:
+            self.messagebox.showinfo("Tape", "Load a ROM first.")
+            return
+        path = self.filedialog.askopenfilename(
+            title="Insert tape (.tap or .wav)",
+            filetypes=[("Ace tapes", "*.tap"), ("WAV recordings", "*.wav"),
+                       ("All files", "*")])
+        if not path:
+            return
+        try:
+            pulses = read_tape_file(path)
+        except Exception as exc:                     # noqa: BLE001
+            self.messagebox.showerror("Tape", f"Cannot read tape:\n{exc}")
+            return
+        self.machine.bus.set_tape_input(pulses)
+        self._tape_name = os.path.basename(path)
+        self._tape_pulses = len(pulses)
+
+    def on_eject_tape(self) -> None:
+        if self.machine is not None:
+            self.machine.bus.set_tape_input([])
+        self._tape_name = None
+        self._tape_pulses = 0
+
+    def on_blank_tape(self) -> None:
+        path = self.filedialog.asksaveasfilename(
+            title="Create blank tape", defaultextension=".tap",
+            filetypes=[("Ace tapes", "*.tap")], confirmoverwrite=True)
+        if not path:
+            return
+        try:
+            make_blank_tape(path)
+        except FileExistsError:
+            if not self.messagebox.askyesno(
+                    "Blank tape", f"{path} already exists - use it "
+                    "anyway (it will be appended to)?"):
+                return
+        self.messagebox.showinfo(
+            "Blank tape", f"Blank tape ready at {path}.\nUse Tape > "
+            "'Record SAVE to tape...' to record onto it, or Insert it "
+            "to play it back.")
+
+    def on_record(self) -> None:
+        if self.machine is None:
+            self.messagebox.showinfo("Record", "Load a ROM first.")
+            return
+        if self.record_events is not None:
+            self.messagebox.showinfo("Record", "Already recording.")
+            return
+        path = self.filedialog.asksaveasfilename(
+            title="Record SAVE to tape (.tap)",
+            defaultextension=".tap",
+            filetypes=[("Ace tapes", "*.tap")])
+        if not path:
+            return
+        if not os.path.exists(path):
+            with open(path, "wb"):
+                pass
+        self.record_path = path
+        self.record_events = []
+        self.machine.bus.audio_sink = self._audio_sink
+
+    def on_stop_record(self) -> None:
+        if self.record_events is None:
+            self.messagebox.showinfo("Record", "Not recording.")
+            return
+        events, self.record_events = self.record_events, None
+        self.machine.bus.audio_sink = None
+        tap_bytes = recording_to_tap_bytes(events)
+        if not tap_bytes:
+            self.messagebox.showwarning(
+                "Record", "No decodable blocks were captured (the SAVE "
+                "tone did not reach the recorder).")
+            return
+        with open(self.record_path, "ab") as fh:
+            fh.write(tap_bytes)
+        self.messagebox.showinfo(
+            "Record", f"Appended {len(tap_bytes)} bytes of tape data to "
+            f"{self.record_path}.\nInsert it to LOAD the saved "
+            "dictionary back.")
+
+    def on_shot_svg(self) -> None:
+        if self.machine is None:
+            return
+        path = self.filedialog.asksaveasfilename(
+            defaultextension=".svg",
+            filetypes=[("SVG", "*.svg")])
+        if path:
+            save_screenshot_svg(self.machine, path)
+
+    def on_shot_ppm(self) -> None:
+        if self.machine is None:
+            return
+        path = self.filedialog.asksaveasfilename(
+            defaultextension=".ppm",
+            filetypes=[("PPM", "*.ppm")])
+        if path:
+            save_screenshot_ppm(self.machine, path)
+
+    def on_save_state(self) -> None:
+        if self.machine is None:
+            return
+        path = self.filedialog.asksaveasfilename(
+            defaultextension=".acestate.json",
+            filetypes=[("Ace state", "*.acestate.json *.json")])
+        if path:
+            save_state(self.machine, path, ram_pack_kb=self.ram_kb)
+
+    def on_load_state(self) -> None:
+        if self.machine is None:
+            self.messagebox.showinfo("State", "Load a ROM first.")
+            return
+        path = self.filedialog.askopenfilename(
+            filetypes=[("Ace state", "*.acestate.json *.json")])
+        if not path:
+            return
+        try:
+            with open(path) as fh:
+                doc = json.load(fh)
+            if doc.get("ram_pack_kb") != self.ram_kb:
+                self.messagebox.showwarning(
+                    "State", "Snapshot was taken with a "
+                    f"{doc.get('ram_pack_kb')} KB RAM pack; expansion RAM "
+                    "will not be restored.")
+            load_state(self.machine, path)
+        except Exception as exc:                     # noqa: BLE001
+            self.messagebox.showerror("State", f"Cannot load state:\n{exc}")
+
+    def on_about(self) -> None:
+        digest = self.rom_digest or "(no ROM)"
+        ok = "standard Ace set" if self.rom_digest == ROM_MD5 \
+            else "NOT the standard set"
+        self.messagebox.showinfo(
+            "Jupiter Ace emulator",
+            f"Jupiter Cantab 1982 - Z80A 3.25 MHz, 50 Hz PAL.\n"
+            f"ROM md5: {digest} ({ok})\n"
+            f"RAM pack: {self.ram_kb} KB\n\n"
+            "BREAK = SPACE (Error 3, as the real machine).")
+
+    # ---- 50 Hz UI pump ---------------------------------------------------
+    def _tick(self) -> None:
+        worker = self.worker
+        if worker is not None:
+            if worker.dirty and worker.frame_slot is not None:
+                self._blit(worker.frame_slot)
+                worker.dirty = False
+            self.status.config(text=self._status_text(worker))
+        self.root.after(20, self._tick)
+
+    def _blit(self, px: bytes) -> None:
+        # Cell-granular update: compare against what we last put.
+        prev = getattr(self, "_blit_prev", None)
+        for r in range(SCREEN_ROWS):
+            base_row = r * 8
+            for c in range(SCREEN_COLS):
+                base = base_row * PIX_W + c * 8
+                if prev is not None:
+                    changed = False
+                    for y in range(8):
+                        off = base + y * PIX_W
+                        if px[off:off + 8] != prev[off:off + 8]:
+                            changed = True
+                            break
+                    if not changed:
+                        continue
+                rows = []
+                for y in range(8):
+                    off = base + y * PIX_W
+                    rows.append("{" + " ".join(
+                        "#ffffff" if px[off + i] else "#000000"
+                        for i in range(8)) + "}")
+                self.photo.put(" ".join(rows),
+                               to=(c * 8, base_row, c * 8 + 8, base_row + 8))
+        self._blit_prev = bytes(px)
+        self.disp_photo = self.photo.zoom(self.scale)
+        self.canvas.itemconfigure(self.canvas_item, image=self.disp_photo)
+
+    def _status_text(self, worker) -> str:
+        tape = (f"tape: {getattr(self, '_tape_name', None)}"
+                if getattr(self, "_tape_name", None) else "no tape")
+        rec = " [RECORDING]" if self.record_events is not None else ""
+        paused = " PAUSED" if worker.paused else ""
+        return (f"ROM {'ok' if self.rom_digest == ROM_MD5 else 'MISMATCH'}"
+                f"  RAM {self.ram_kb} KB  {worker.fps:4.1f} fps"
+                f"  frame {self.machine.frames}  {tape}{rec}{paused}")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Jupiter Ace (tkinter frontend)")
+    ap.add_argument("rom", nargs="?", help="8 KB ROM image (user-supplied)")
+    ap.add_argument("--scale", type=int, default=2)
+    ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48))
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.self_test:
+        return _self_test()
+
+    import tkinter as tk
+    root = tk.Tk()
+    rom = None
+    if args.rom:
+        with open(args.rom, "rb") as fh:
+            rom = fh.read()
+        if len(rom) != 8192:
+            print("error: ROM image must be exactly 8192 bytes",
+                  file=sys.stderr)
+            return 2
+    AceTkApp(root, rom=rom, scale=args.scale, ram_kb=args.ram)
+    root.mainloop()
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Headless self-test battery (no tkinter import on this path)
+# ---------------------------------------------------------------------------
+
+def _self_test() -> int:
+    results = []
+
+    def check(name, fn):
+        try:
+            fn()
+            results.append((name, True, ""))
+        except Exception as exc:                     # noqa: BLE001
+            results.append((name, False, str(exc)))
+
+    def t_translate():
+        assert translate("a") == ("A",)
+        assert translate("A") == ("SHIFT", "A")
+        assert translate("/") == ("SYMBOL", "V")
+        assert translate(" ") == ("SPACE",)
+
+    def t_blank_and_record_roundtrip():
+        # Simulate a SAVE: encode a dictionary file with the real
+        # codec, capture it as audio_sink events, stop-record into a
+        # .tap, then parse it back with tape.tap_blocks.
+        hdr = tape.header("TEST", 0, 4, 0x3C51)
+        data = bytes([1, 2, 3, 4])
+        pulses = (tape.encode_block(0x00, hdr)
+                   + tape.encode_block(0xFF, data,
+                                       pilot_pulses=tape.DATA_PILOT_PULSES))
+        # events form: level alternates with the pulse stream
+        events = []
+        t = 0
+        for dur, lv in pulses:
+            events.append((t, lv))
+            t += dur
+        tap_bytes = recording_to_tap_bytes(events)
+        assert tap_bytes, "no blocks decoded from the recording"
+        blocks = tape.tap_blocks(tap_bytes)
+        assert blocks[0][1] == hdr, "header round-trip mismatch"
+        assert blocks[1][1] == data, "data round-trip mismatch"
+
+    def t_tap_bytes_structure():
+        hdr = tape.header("X", 32, 2, 0x8000)
+        data = b"\xaa\x55"
+        raw = blocks_to_tap_bytes([(hdr, data)])
+        parsed = tape.tap_blocks(raw)
+        assert len(parsed) == 2
+        assert parsed[0][1] == hdr and parsed[1][1] == data
+
+    def t_state_roundtrip():
+        rom = bytes(range(256)) * 32          # any 8 KB image loads
+        m = AceMachine(rom, ram_pack_kb=16)
+        m.bus.screen[0] = 0x41
+        m.bus.userram[10] = 0x99
+        m.cpu.a = 0x5A
+        m.cpu.pc = 0x1234
+        m.run(3)
+        path = "/tmp/ace_selftest_state.json"
+        save_state(m, path, ram_pack_kb=16)
+        m2 = AceMachine(rom, ram_pack_kb=16)
+        load_state(m2, path)
+        assert m2.cpu.a == m.cpu.a and m2.cpu.pc == m.cpu.pc
+        assert bytes(m2.bus.screen) == bytes(m.bus.screen)
+        assert bytes(m2.bus.userram) == bytes(m.bus.userram)
+        assert bytes(m2.bus.expansion) == bytes(m.bus.expansion)
+        assert m2.total_tstates == m.total_tstates
+
+    def t_screenshot_svg():
+        rom = bytes(range(256)) * 32
+        m = AceMachine(rom)
+        m.bus.screen[0] = 0x01              # glyph 1, not inverse
+        m.bus.charram[8:16] = bytes([0xFF, 0x81, 0x81, 0x81,
+                                     0x81, 0x81, 0x81, 0xFF])
+        path = "/tmp/ace_selftest.svg"
+        save_screenshot_svg(m, path)
+        with open(path) as fh:
+            svg = fh.read()
+        assert svg.startswith('<svg xmlns=')
+        assert 'height="192" fill="#000000"' in svg   # black background
+        assert 'fill="#ffffff"' in svg                # white pixels
+        assert svg.count('fill="#000000"') == 1       # only the background
+
+    def t_worker_runs():
+        rom = bytes(range(256)) * 32
+        m = AceMachine(rom)
+        w = MachineWorker(m)
+        w.start()
+        time.sleep(0.2)
+        w.stop_flag = True
+        w.join(timeout=1.0)
+        assert m.frames > 0
+
+    check("translate-mapping", t_translate)
+    check("blank-tape-record-roundtrip", t_blank_and_record_roundtrip)
+    check("tap-bytes-structure", t_tap_bytes_structure)
+    check("state-save-load-roundtrip", t_state_roundtrip)
+    check("screenshot-svg-white-on-black", t_screenshot_svg)
+    check("worker-thread-runs", t_worker_runs)
+
+    passed = sum(1 for _n, ok, _e in results if ok)
+    failed = len(results) - passed
+    for name, ok, err in results:
+        print(("PASS " if ok else "FAIL ") + name +
+              (f": {err}" if err else ""))
+    print(f"PASS={passed} | FAIL={failed}")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
