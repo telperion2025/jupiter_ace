@@ -257,6 +257,7 @@ class MachineWorker(threading.Thread):
         self.stop_flag = False
         self.fps = 0.0
         self.tape_pct = 0             # tape playback position, 0-100
+        self.mounted_pulses = None    # inserted but not yet playing
         self._prev = None
 
     def run(self) -> None:
@@ -273,6 +274,12 @@ class MachineWorker(threading.Thread):
                     self.frame_slot = px
                     self.dirty = True
                 counted += 1
+                # A mounted tape starts playing the moment the ROM's
+                # loader actually reads the EAR line (LOAD entered).
+                if (self.mounted_pulses is not None
+                        and loader_calling(self.machine.cpu.pc)):
+                    self.machine.bus.set_tape_input(self.mounted_pulses)
+                    self.mounted_pulses = None
                 # Tape playback position (bus internals are read-only
                 # here; both stores are atomic under the GIL).
                 tp = self.machine.bus._tape_in
@@ -329,6 +336,17 @@ def keys_for_event(event):
         return KEYSYM_KEYS[ks]
     ch = getattr(event, "char", "")
     return translate(ch) if ch else None
+
+
+def loader_calling(pc: int) -> bool:
+    """True when the CPU is inside the ROM's tape loader.
+
+    The LOAD search loop ($1A76-$1AB2) and the tape-read edge loop
+    ($1915-$192C) are the only places the ROM reads the EAR line [C].
+    Used to auto-start a mounted tape exactly when the machine asks
+    for it, so inserting early no longer wastes the recording.
+    """
+    return 0x1915 <= pc <= 0x1AB2
 
 
 class AceTkApp:
@@ -416,6 +434,7 @@ class AceTkApp:
         m.add_cascade(label="Tape", menu=tm)
         tm.add_command(label="Insert tape... (.tap/.wav)",
                        command=self.on_insert_tape)
+        tm.add_command(label="Play tape now", command=self.on_play_tape)
         tm.add_command(label="Eject tape", command=self.on_eject_tape)
         tm.add_separator()
         tm.add_command(label="New blank tape...", command=self.on_blank_tape)
@@ -438,12 +457,20 @@ class AceTkApp:
             " ".join("{" + " ".join(["#000000"] * PIX_W * self.scale) + "}"
                      for _ in range(PIX_H * self.scale)),
             to=(0, 0, PIX_W * self.scale, PIX_H * self.scale))
-        self.canvas = tk.Canvas(self.root, width=PIX_W * self.scale,
+        # Centre the fixed-size display in whatever space the window
+        # gives, instead of the canvas expanding (which left a grey
+        # band on wide windows).
+        self.display_frame = tk.Frame(self.root, bg="#404040")
+        self.display_frame.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(self.display_frame,
+                                width=PIX_W * self.scale,
                                 height=PIX_H * self.scale, bg="#404040",
                                 highlightthickness=0)
         self.canvas_item = self.canvas.create_image(
             0, 0, anchor="nw", image=self.disp_photo)
-        self.canvas.pack(fill="both", expand=True)
+        self.canvas.pack(expand=True)
+        self.display_frame.bind(
+            "<Button-1>", lambda _e: self.canvas.focus_set())
         self.canvas.focus_set()
 
     def on_scale_change(self) -> None:
@@ -502,6 +529,10 @@ class AceTkApp:
         if self.record_events is not None:
             self.machine.bus.audio_sink = self._audio_sink
         self.worker = MachineWorker(self.machine)
+        # A mounted (or finished) tape survives the reset: it re-mounts
+        # so a fresh LOAD can call for it again.
+        self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
+                                             None)
         self.worker.start()
         if self.rom_digest != ROM_MD5:
             self.messagebox.showwarning(
@@ -632,7 +663,9 @@ class AceTkApp:
         except Exception as exc:                     # noqa: BLE001
             self.messagebox.showerror("Tape", f"Cannot read tape:\n{exc}")
             return
-        self.machine.bus.set_tape_input(pulses)
+        self.machine.bus.set_tape_input([])      # stop any playing tape
+        self.worker.mounted_pulses = pulses       # mount; play on LOAD
+        self._tape_pulses_data = pulses
         self._tape_name = os.path.basename(path)
         self._tape_pulses = len(pulses)
         # Show what the loader will find as it reads the tape headers.
@@ -641,11 +674,14 @@ class AceTkApp:
             listing = "\n".join(
                 f"  {name or '(no name)'}  [{kind}, {length} bytes]"
                 for name, kind, length in contents)
-            tip = ("\n\nThe Ace searches for the name you type with LOAD, "
-                   "printing each 'Dict:' header it passes.  If a "
-                   "dictionary is already resident, do Machine > Cold "
-                   "reset first - loading a second dictionary raises a "
-                   "genuine ROM Error 10 (no room).")
+            tip = ("\n\nThe tape is MOUNTED but not playing yet: playback "
+                   "starts automatically when a LOAD is running, or use "
+                   "Tape > Play tape now.  The Ace searches for the "
+                   "name you type with LOAD, printing each 'Dict:' "
+                   "header it passes.  If a dictionary is already "
+                   "resident, do Machine > Cold reset first - loading a "
+                   "second dictionary raises a genuine ROM Error 10 "
+                   "(no room).")
             self.messagebox.showinfo(
                 f"Inserted: {self._tape_name}",
                 "Programs on this tape:\n" + listing + tip)
@@ -655,9 +691,26 @@ class AceTkApp:
                 "Tape inserted (contents listing is only available for "
                 ".tap files).")
 
+    def on_play_tape(self) -> None:
+        """Start playback of the mounted (or last inserted) tape now."""
+        if self.machine is None:
+            self.messagebox.showinfo("Tape", "Load a ROM first.")
+            return
+        pulses = self.worker.mounted_pulses
+        if pulses is None:
+            pulses = getattr(self, "_tape_pulses_data", None)
+        if not pulses:
+            self.messagebox.showinfo("Tape", "No tape inserted.")
+            return
+        self.worker.mounted_pulses = None
+        self.machine.bus.set_tape_input(pulses)
+
     def on_eject_tape(self) -> None:
         if self.machine is not None:
             self.machine.bus.set_tape_input([])
+        if self.worker is not None:
+            self.worker.mounted_pulses = None
+        self._tape_pulses_data = None
         self._tape_name = None
         self._tape_pulses = 0
 
@@ -786,10 +839,14 @@ class AceTkApp:
             self.status.config(text=self._status_text(worker))
             # Tape progress: percentage + bar (hidden when no tape).
             if getattr(self, "_tape_name", None):
-                pct = worker.tape_pct
-                self.tape_pct_var.set(float(pct))
-                self.tape_pct_label.config(
-                    text=("end" if pct >= 100 else f"{pct}%"))
+                if worker.mounted_pulses is not None:
+                    self.tape_pct_var.set(0.0)
+                    self.tape_pct_label.config(text="mnt")
+                else:
+                    pct = worker.tape_pct
+                    self.tape_pct_var.set(float(pct))
+                    self.tape_pct_label.config(
+                        text=("end" if pct >= 100 else f"{pct}%"))
             else:
                 self.tape_pct_var.set(0.0)
                 self.tape_pct_label.config(text="")
@@ -830,9 +887,12 @@ class AceTkApp:
 
     def _status_text(self, worker) -> str:
         if getattr(self, "_tape_name", None):
-            pct = worker.tape_pct
-            state = "ended" if pct >= 100 else f"{pct:3d}%"
-            tape = f"tape: {self._tape_name} {state}"
+            if worker.mounted_pulses is not None:
+                tape = f"tape: {self._tape_name} MOUNTED (waiting for LOAD)"
+            else:
+                pct = worker.tape_pct
+                state = "ended" if pct >= 100 else f"{pct:3d}%"
+                tape = f"tape: {self._tape_name} {state}"
         else:
             tape = "no tape"
         rec = " [RECORDING]" if self.record_events is not None else ""
@@ -1022,6 +1082,66 @@ def _self_test() -> int:
         w.join(timeout=1.0)
         assert w.tape_pct == 100, f"tape progress {w.tape_pct}"
 
+    def t_loader_detection():
+        # The LOAD search loop and the tape-read edge loop are the
+        # only ROM ranges that read EAR [C]; BEEP ($0BAF-$0BC1) and
+        # the keyboard scanner must NOT trigger auto-play.
+        assert loader_calling(0x1915) and loader_calling(0x192C)
+        assert loader_calling(0x1A76) and loader_calling(0x1AB2)
+        assert not loader_calling(0x0BAF) and not loader_calling(0x0336)
+        assert not loader_calling(0x1AB3) and not loader_calling(0x1914)
+
+    def t_mount_autostarts_load():
+        # The regression behind Andrew's report: a tape inserted before
+        # LOAD must MOUNT, then auto-start only when the ROM's loader
+        # reads EAR.  Full path with the real ROM: record SAVE TEST,
+        # mount it on a fresh machine, type LOAD TEST, run the worker's
+        # per-frame detection loop, expect Dict: test OK.
+        rom_path = "/tmp/ace_selftest_rom.bin"
+        if not os.path.exists(rom_path):
+            return                      # no ROM here: covered by acceptance
+        ROM = open(rom_path, "rb").read()
+        from ace.frontend import translate as _tr
+
+        def type_line(m, text):
+            for ch in text:
+                keys = _tr(ch)
+                for k in keys:
+                    m.bus.key_down(k)
+                m.run(10)
+                for k in reversed(keys):
+                    m.bus.key_up(k)
+                m.run(8)
+
+        m1 = AceMachine(ROM)
+        m1.run(120)
+        type_line(m1, "VARIABLE MINE\r")
+        events = []
+        m1.bus.audio_sink = lambda bus, port: events.append(
+            (m1.total_tstates, bus.tape_level))
+        type_line(m1, "SAVE TEST\r")
+        m1.run(400)
+        with open("/tmp/ace_mount_test.tap", "wb") as fh:
+            fh.write(recording_to_tap_bytes(events))
+
+        m2 = AceMachine(ROM)
+        m2.run(120)
+        mounted = read_tape_file("/tmp/ace_mount_test.tap")
+        assert mounted, "nothing on the recorded tape"
+        type_line(m2, "LOAD TEST\r")
+        # exactly what MachineWorker.run does each frame:
+        played = False
+        for _ in range(1200):
+            if mounted is not None and loader_calling(m2.cpu.pc):
+                m2.bus.set_tape_input(mounted)
+                mounted = None
+                played = True
+            m2.run_frame()
+        assert played, "loader detection never fired"
+        text = bytes(m2.bus.screen_text()).lower()
+        assert b"test" in text and b"ok" in text, \
+            f"LOAD did not complete: {text[704:]!r}"
+
     check("translate-mapping", t_translate)
     check("keysym-key-map", t_keymap)
     check("backspace-deletes-on-real-rom", t_backspace_deletes_on_real_rom)
@@ -1029,6 +1149,8 @@ def _self_test() -> int:
     check("tap-bytes-structure", t_tap_bytes_structure)
     check("tape-contents-listing", t_tape_contents)
     check("worker-tape-progress", t_worker_tape_progress)
+    check("loader-auto-start-detection", t_loader_detection)
+    check("mount-autostarts-load", t_mount_autostarts_load)
     check("state-save-load-roundtrip", t_state_roundtrip)
     check("screenshot-svg-white-on-black", t_screenshot_svg)
     check("worker-thread-runs", t_worker_runs)
