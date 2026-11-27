@@ -46,6 +46,12 @@ Status:
   before testing — trap: bit 4 is the V key). Full
   SAVE→tape→LOAD round trip passes through the ROM's own routines
   (`acceptance_stage5.py`, needs a user-supplied ROM).
+- **Stage 5+ / preserved software:** .TAP container support
+  (tap_blocks / tap_to_pulses; marker folded away, re-inflated from block
+  parity; checksum covers all data). **Acceptance target 4 achieved:**
+  Bouncing Bill (1983) LOADs from the preserved .TAP through the
+  emulated EAR line and runs to its LEVEL 1 screen; every .tap in
+  resources/ parses with a valid checksum.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
