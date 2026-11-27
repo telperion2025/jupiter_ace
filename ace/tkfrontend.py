@@ -17,6 +17,10 @@ usability layer Andrew asked for:
     and PPM)
   * Pause, turbo (unthrottled), cold reset, status bar (frames, fps,
     ROM digest, tape/record state)
+  * Host speaker audio (Machine > Speaker audio): the buzzer plays
+    through pygame.mixer when installed - BEEP, key-clicks and the
+    faint 50 Hz machine buzz are all audible; without pygame the
+    emulator stays silent and stdlib-only
   * Machine > Monitor window: live answer to "what is the machine
     doing?" - activity classification (QUERY wait / BEEP / tape loader /
     running code / halted), CPU + registers, Ace system variables
@@ -47,9 +51,11 @@ import threading
 import time
 
 from ace.frontend import translate
+from ace.frontend import translate
 from ace.machine import FRAME_HZ, AceMachine
 from ace.video import (PIX_H, PIX_W, SCREEN_COLS, SCREEN_ROWS, frame_bytes)
 from ace import tape
+from ace.audio import RealtimeSpeaker
 
 ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
 
@@ -263,6 +269,7 @@ class MachineWorker(threading.Thread):
         self.fps = 0.0
         self.tape_pct = 0             # tape playback position, 0-100
         self.mounted_pulses = None    # inserted but not yet playing
+        self.speaker_pump = None      # per-frame audio pump, or None
         self._prev = None
 
     def run(self) -> None:
@@ -285,6 +292,8 @@ class MachineWorker(threading.Thread):
                         and loader_calling(self.machine.cpu.pc)):
                     self.machine.bus.set_tape_input(self.mounted_pulses)
                     self.mounted_pulses = None
+                if self.speaker_pump is not None:
+                    self.speaker_pump()
                 # Tape playback position (bus internals are read-only
                 # here; both stores are atomic under the GIL).
                 tp = self.machine.bus._tape_in
@@ -458,6 +467,8 @@ class AceTkApp:
         self.record_path = None
         self._tape_name = None
         self._tape_pulses = 0
+        self.speaker = None            # RealtimeSpeaker, or None
+        self.audio_on = True           # menu toggle for the speaker
 
         root.title("Jupiter Ace")
         self._build_menu()
@@ -506,6 +517,10 @@ class AceTkApp:
                                command=self.on_ram_change)
         mm.add_separator()
         mm.add_command(label="Cold reset", command=self.on_reset)
+        self.audio_var = tk.BooleanVar(value=True)
+        mm.add_checkbutton(label="Speaker audio",
+                           variable=self.audio_var,
+                           command=self.on_audio_toggle)
         mm.add_separator()
         mm.add_command(label="Monitor...", command=self.on_monitor)
 
@@ -617,6 +632,22 @@ class AceTkApp:
         if self.record_events is not None:
             self.machine.bus.audio_sink = self._audio_sink
         self.worker = MachineWorker(self.machine)
+        # Host speaker audio (pygame.mixer if present; silent no-op
+        # keeps the emulator stdlib-only).  Re-created per boot so the
+        # tap follows the new bus.
+        if self.audio_on:
+            try:
+                sp = RealtimeSpeaker(
+                    lambda: self.machine.total_tstates)
+                sp.attach(self.machine)
+                self.speaker = sp
+                self.worker.speaker_pump = sp.pump
+            except Exception:                    # noqa: BLE001
+                self.speaker = None
+                self.worker.speaker_pump = None
+        else:
+            self.speaker = None
+            self.worker.speaker_pump = None
         # A mounted (or finished) tape survives the reset: it re-mounts
         # so a fresh LOAD can call for it again.
         self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
@@ -735,6 +766,28 @@ class AceTkApp:
         if self.machine is None:
             return
         self._cold_boot()
+
+    def on_audio_toggle(self) -> None:
+        """Wire/unwire host speaker audio without a cold reset."""
+        self.audio_on = self.audio_var.get()
+        if self.machine is None:
+            return
+        if not self.audio_on:
+            self.machine.bus.speaker_sink = None
+            self.speaker = None
+            if self.worker is not None:
+                self.worker.speaker_pump = None
+            return
+        try:
+            sp = RealtimeSpeaker(lambda: self.machine.total_tstates)
+            sp.attach(self.machine)
+            self.speaker = sp
+            if self.worker is not None:
+                self.worker.speaker_pump = sp.pump
+        except Exception:                          # noqa: BLE001
+            self.speaker = None
+            if self.worker is not None:
+                self.worker.speaker_pump = None
 
     def on_insert_tape(self) -> None:
         if self.machine is None:
@@ -1294,6 +1347,41 @@ def _self_test() -> int:
             assert "WAITING FOR KEYBOARD INPUT" in monitor_text(m2), \
                 "booted machine should sit in the QUERY wait loop"
 
+    def t_speaker_render():
+        # The ROM's real BEEP through the render path: the median
+        # half-period must land on the m*8us law (~1302 T for m=100).
+        from ace.audio import SpeakerTap, render_samples, RealtimeSpeaker
+        import statistics
+        rom_path = "/tmp/ace_selftest_rom.bin"
+        if not os.path.exists(rom_path):
+            return                      # no ROM here: covered by acceptance
+        ROM = open(rom_path, "rb").read()
+        m = AceMachine(ROM)
+        m.run(120)
+        tap = SpeakerTap(lambda: m.total_tstates)
+        m.bus.speaker_sink = tap
+        for ch in "100 100 BEEP\r":
+            keys = {" ": "SPACE", "\r": "ENTER"}.get(ch, ch.upper())
+            m.bus.key_down(keys)
+            m.run(10)
+            m.bus.key_up(keys)
+            m.run(8)
+        m.run(40)
+        raw = render_samples(tap.drain(), 0)
+        n = len(raw) // 2
+        samples = [int.from_bytes(raw[i * 2:i * 2 + 2], "little",
+                                  signed=True) for i in range(n)]
+        crossings = [i for i in range(1, n)
+                     if (samples[i - 1] >= 0) != (samples[i] >= 0)]
+        assert len(crossings) > 100, "no beep waveform rendered"
+        half_s = statistics.median(b - a for a, b in
+                                   zip(crossings, crossings[1:]))
+        half_T = half_s * 3_250_000 / 44_100
+        assert 1000 <= half_T <= 1650, f"half-period {half_T} off-law"
+        sp = RealtimeSpeaker(lambda: 0)
+        sp.pump()                       # silent no-op must not raise
+        assert True
+
     check("translate-mapping", t_translate)
     check("keysym-key-map", t_keymap)
     check("backspace-deletes-on-real-rom", t_backspace_deletes_on_real_rom)
@@ -1304,6 +1392,7 @@ def _self_test() -> int:
     check("loader-auto-start-detection", t_loader_detection)
     check("mount-autostarts-load", t_mount_autostarts_load)
     check("monitor-snapshot", t_monitor)
+    check("speaker-render-law", t_speaker_render)
     check("state-save-load-roundtrip", t_state_roundtrip)
     check("screenshot-svg-white-on-black", t_screenshot_svg)
     check("worker-thread-runs", t_worker_runs)

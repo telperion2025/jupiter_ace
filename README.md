@@ -71,6 +71,8 @@ run_headless.py       Boot a ROM image headless, dump state/screen
 ace/tape.py           cassette codec: encode/decode, events->pulses, WAV bridge
 ace/video.py          32x24 -> 256x192 pixel renderer (inverse video)
 ace/frontend.py       pygame frontend (lazy import; testable loop)
+ace/audio.py          buzzer -> host audio (SpeakerTap render + pygame.mixer
+                      playback; silent no-op without pygame)
 ace/tkfrontend.py     tkinter front-end: RAM packs, tapes (.tap/.wav in,
                       blank-tape recording out), state snapshots,
                       screenshots, pause/turbo -- stdlib-only
