@@ -51,9 +51,12 @@ Status:
   parity; checksum covers all data). **Acceptance target 4 achieved:**
   Bouncing Bill (1983) LOADs from the preserved .TAP through the
   emulated EAR line and runs to its LEVEL 1 screen; every .tap in
-  resources/ parses with a valid checksum. All six preserved
-  game tapes load and run (12 programs, entry word uppercase P; SVG
-  captures in screenshots/).
+  resources/ parses with a valid checksum. All six preserved game tapes
+  load and run through their authentic sequences (12 programs: the
+  instruction-card program via INS then B, the game itself via uppercase
+  P, SPEED? prompts answered where asked; SPACE is BREAK, Error 3).
+  Screenshots in screenshots/ show instruction cards, gameplay, and
+  game-over screens for all six games; capture_tape.py regenerates them.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
@@ -73,8 +76,11 @@ acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
                       (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
 resources/            curated source archive
-screenshots/         pixel-exact SVG captures of the Bouncing Bill run
-make_screenshots.py   screenshot generator (needs user-supplied ROM + tape)
+screenshots/          pixel-exact SVG captures (Bouncing Bill acceptance set
+                      + all six preserved games: cards, gameplay, game-overs)
+make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
+run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
+capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 ```
 
 ## Running
