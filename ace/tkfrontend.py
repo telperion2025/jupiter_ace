@@ -15,8 +15,11 @@ usability layer Andrew asked for:
   * Save / load machine state snapshots (JSON)
   * Save screenshots (SVG, white-on-black like the real 32x24 display,
     and PPM)
-  * Pause, turbo (unthrottled), cold reset, status bar (frames, fps,
-    ROM digest, tape/record state)
+  * Machine > Monitor window: live answer to "what is the machine
+    doing?" - activity classification (QUERY wait / BEEP / tape loader /
+    running code / halted), CPU + registers, Ace system variables
+    (RAMTOP, CURSOR incl. row/col, ERR_NO, free bytes), timing, tape
+    state - updated 5x/second
   * Full Ace line editing from the host keyboard [C: xAce keyboard.c
     law]: BackSpace/Delete = delete character, arrows = cursor moves,
     F1 = delete line, F4 = inverse video, F9 = graphics, Escape = BREAK
@@ -349,6 +352,87 @@ def loader_calling(pc: int) -> bool:
     return 0x1915 <= pc <= 0x1AB2
 
 
+def classify_activity(pc: int, halted: bool) -> str:
+    """Human-readable answer to 'what is the machine doing right now?'
+
+    The ROM's distinctive tight loops are known [C: ROM listing]:
+      $0594-$05A4  QUERY's wait for a key (BIT 5,(HL); JR Z)
+      $0BAF-$0BC1  the BEEP loop
+      $1915-$1AB2  tape loader (EAR reading)
+    """
+    if halted:
+        return "CPU HALTED (execute HALT with interrupts off)"
+    if 0x0594 <= pc <= 0x05A4:
+        return ("WAITING FOR KEYBOARD INPUT "
+                "(Forth prompt / card waiting for ANY KEY)")
+    if 0x0BAF <= pc <= 0x0BC1:
+        return "BEEP PLAYING"
+    if loader_calling(pc):
+        return "TAPE LOADER ACTIVE (reading the EAR line)"
+    return f"RUNNING CODE at ${pc:04X}"
+
+
+# Ace system variables shown in the monitor [C: ROM listing addresses].
+_SYSVARS = (
+    ("RAMTOP", 0x3C18, 2),
+    ("CURSOR", 0x3C20, 2),
+    ("ENDBUF", 0x3C22, 2),
+    ("STATIN", 0x3C28, 1),
+    ("ERR_NO", 0x3C3D, 1),
+    ("free bytes", 0x230C, 2),
+)
+
+
+def monitor_text(machine: AceMachine, worker=None) -> str:
+    """A full status snapshot of the machine, one text block."""
+    m, cpu, bus = machine, machine.cpu, machine.bus
+    lines = ["JUPITER ACE MONITOR",
+             "=" * 40,
+             "Activity: " + classify_activity(cpu.pc, cpu.halted)]
+    lines.append(
+        f"CPU:      PC=${cpu.pc:04X} SP=${cpu.sp:04X} "
+        f"IFF1={int(bool(cpu.iff1))} IM={cpu.im} "
+        f"halted={'yes' if cpu.halted else 'no'}")
+    lines.append(
+        f"Regs:     A={cpu.a:02X} F={cpu.f:02X} BC={cpu.b:02X}{cpu.c:02X} "
+        f"DE={cpu.d:02X}{cpu.e:02X} HL={cpu.h:02X}{cpu.l:02X} "
+        f"IX=${cpu.ix:04X} IY=${cpu.iy:04X}")
+    # system variables + cursor position
+    sv = []
+    for name, addr, size in _SYSVARS:
+        val = 0
+        for i in range(size):
+            val |= bus.read(addr + i) << (8 * i)
+        sv.append(f"{name}=${val:04X}" if size == 2 else f"{name}={val:02X}")
+        if name == "CURSOR":
+            off = (val - 0x2000) & 0x3FF
+            sv.append(f"row {off // 32} col {off % 32}")
+    lines.append("System:   " + "  ".join(sv))
+    err = bus.read(0x3C3D)
+    if err:
+        lines.append(f"Errors:   last ROM error number {err} "
+                     f"(Error 3=BREAK, 10=no room)")
+    speed = ""
+    if worker is not None:
+        speed = (f"  fps {worker.fps:.1f}"
+                 f"  turbo {'on' if worker.turbo else 'off'}"
+                 f"  paused {'yes' if worker.paused else 'no'}")
+    lines.append(f"Timing:   frame {m.frames}  "
+                 f"T-states {m.total_tstates / 1e6:.1f}M{speed}")
+    # tape status
+    if worker is not None:
+        if worker.mounted_pulses is not None:
+            lines.append("Tape:     mounted, auto-plays when LOAD runs "
+                         "(or Tape > Play tape now)")
+        elif len(bus._tape_in) and bus._tape_in_i < len(bus._tape_in):
+            lines.append(f"Tape:     playing "
+                         f"({100 * bus._tape_in_i // len(bus._tape_in)}%)")
+        else:
+            lines.append("Tape:     none playing (mount one with "
+                         "Tape > Insert tape...)")
+    return "\n".join(lines)
+
+
 class AceTkApp:
     """The emulator window.  All tkinter use lives below this line."""
 
@@ -420,6 +504,8 @@ class AceTkApp:
                                command=self.on_ram_change)
         mm.add_separator()
         mm.add_command(label="Cold reset", command=self.on_reset)
+        mm.add_separator()
+        mm.add_command(label="Monitor...", command=self.on_monitor)
 
         vm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="View", menu=vm)
@@ -818,6 +904,43 @@ class AceTkApp:
         except Exception as exc:                     # noqa: BLE001
             self.messagebox.showerror("State", f"Cannot load state:\n{exc}")
 
+    # ---- monitor window ---------------------------------------------------
+    def on_monitor(self) -> None:
+        """Open (or raise) the live machine monitor."""
+        tk = self.tk
+        win = getattr(self, "_monitor_win", None)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            win.focus_set()
+            return
+        win = tk.Toplevel(self.root)
+        win.title("Jupiter Ace Monitor")
+        txt = tk.Text(win, font=("TkFixedFont",), width=64, height=16,
+                      state="disabled")
+        txt.pack(fill="both", expand=True)
+
+        def _close():
+            self._monitor_win = None
+            win.destroy()
+
+        win.protocol("WM_DELETE_WINDOW", _close)
+        self._monitor_win = win
+        self._monitor_text = txt
+        self._monitor_tick()
+
+    def _monitor_tick(self) -> None:
+        win = getattr(self, "_monitor_win", None)
+        if win is None or not win.winfo_exists():
+            return
+        if self.machine is not None:
+            txt = self._monitor_text
+            txt.config(state="normal")
+            txt.delete("1.0", "end")
+            txt.insert("1.0",
+                       monitor_text(self.machine, self.worker) + "\n")
+            txt.config(state="disabled")
+        win.after(200, self._monitor_tick)
+
     def on_about(self) -> None:
         digest = self.rom_digest or "(no ROM)"
         ok = "standard Ace set" if self.rom_digest == ROM_MD5 \
@@ -1142,6 +1265,33 @@ def _self_test() -> int:
         assert b"test" in text and b"ok" in text, \
             f"LOAD did not complete: {text[704:]!r}"
 
+    def t_monitor():
+        rom = bytes(range(256)) * 32
+        m = AceMachine(rom)
+        m.cpu.pc = 0x059B
+        assert "WAITING FOR KEYBOARD INPUT" in classify_activity(
+            m.cpu.pc, False)
+        assert "HALTED" in classify_activity(0x1234, True)
+        assert "TAPE LOADER" in classify_activity(0x1A76, False)
+        assert "BEEP" in classify_activity(0x0BB0, False)
+        assert "RUNNING CODE" in classify_activity(0x3000, False)
+        text = monitor_text(m)
+        assert "Activity:" in text and "PC=" in text and "Regs:" in text
+        assert "row" in text and "col" in text          # cursor position
+        w = MachineWorker(m)
+        w.mounted_pulses = [(65000, 1)]
+        text2 = monitor_text(m, w)
+        assert "mounted, auto-plays" in text2
+        assert "turbo" in text2
+        # against the real ROM: a booted machine must report the QUERY wait
+        rom_path = "/tmp/ace_selftest_rom.bin"
+        if os.path.exists(rom_path):
+            ROM = open(rom_path, "rb").read()
+            m2 = AceMachine(ROM)
+            m2.run(120)
+            assert "WAITING FOR KEYBOARD INPUT" in monitor_text(m2), \
+                "booted machine should sit in the QUERY wait loop"
+
     check("translate-mapping", t_translate)
     check("keysym-key-map", t_keymap)
     check("backspace-deletes-on-real-rom", t_backspace_deletes_on_real_rom)
@@ -1151,6 +1301,7 @@ def _self_test() -> int:
     check("worker-tape-progress", t_worker_tape_progress)
     check("loader-auto-start-detection", t_loader_detection)
     check("mount-autostarts-load", t_mount_autostarts_load)
+    check("monitor-snapshot", t_monitor)
     check("state-save-load-roundtrip", t_state_roundtrip)
     check("screenshot-svg-white-on-black", t_screenshot_svg)
     check("worker-thread-runs", t_worker_runs)
