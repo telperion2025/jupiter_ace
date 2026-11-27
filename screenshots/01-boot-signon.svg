@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" viewBox="0 0 256 192" shape-rendering="crispEdges">
-<rect width="256" height="192" fill="#ffffff"/>
-<rect x="8" y="188" width="4" height="1" fill="#000000"/>
-<rect x="8" y="189" width="4" height="1" fill="#000000"/>
-<rect x="8" y="190" width="4" height="1" fill="#000000"/>
-<rect x="8" y="191" width="4" height="1" fill="#000000"/>
-</svg>
+[{"type":"text","text":"successfully downloaded text file (SHA: 27077c83b89bf8f7b6b2704327bcb74dc0e2560a)"},{"type":"resource","resource":{"uri":"repo://telperion2025/jupiter_ace/sha/f337523e5a6c9ccca476cae0a93feb8551b1a721/contents/screenshots/01-boot-signon.svg","mimeType":"text/plain; charset=utf-8","text":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"768\" height=\"576\" viewBox=\"0 0 256 192\" shape-rendering=\"crispEdges\">\n<rect width=\"256\" height=\"192\" fill=\"#ffffff\"/>\n<rect x=\"8\" y=\"188\" width=\"4\" height=\"1\" fill=\"#000000\"/>\n<rect x=\"8\" y=\"189\" width=\"4\" height=\"1\" fill=\"#000000\"/>\n<rect x=\"8\" y=\"190\" width=\"4\" height=\"1\" fill=\"#000000\"/>\n<rect x=\"8\" y=\"191\" width=\"4\" height=\"1\" fill=\"#000000\"/>\n</svg>"}}]
