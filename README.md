@@ -51,7 +51,9 @@ Status:
   parity; checksum covers all data). **Acceptance target 4 achieved:**
   Bouncing Bill (1983) LOADs from the preserved .TAP through the
   emulated EAR line and runs to its LEVEL 1 screen; every .tap in
-  resources/ parses with a valid checksum.
+  resources/ parses with a valid checksum. All six preserved
+  game tapes load and run (12 programs, entry word uppercase P; SVG
+  captures in screenshots/).
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
