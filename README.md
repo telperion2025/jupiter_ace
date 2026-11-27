@@ -71,6 +71,8 @@ acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
                       (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
 resources/            curated source archive
+screenshots/         pixel-exact SVG captures of the Bouncing Bill run
+make_screenshots.py   screenshot generator (needs user-supplied ROM + tape)
 ```
 
 ## Running
