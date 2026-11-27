@@ -15,6 +15,8 @@ usability layer Andrew asked for:
   * Save / load machine state snapshots (JSON)
   * Save screenshots (SVG, white-on-black like the real 32x24 display,
     and PPM)
+  * Pause, turbo (unthrottled), cold reset, status bar (frames, fps,
+    ROM digest, tape/record state)
   * Machine > Monitor window: live answer to "what is the machine
     doing?" - activity classification (QUERY wait / BEEP / tape loader /
     running code / halted), CPU + registers, Ace system variables
