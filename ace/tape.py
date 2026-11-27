@@ -315,3 +315,59 @@ def fastload(bus, start: int, data: bytes) -> None:
     """Inject bytes straight into memory (the 'fastload' accelerator)."""
     for off, byte in enumerate(data):
         bus.write((start + off) & 0xFFFF, byte)
+
+
+# ---------------------------------------------------------------------------
+# .TAP container (preserved-software loading) [C empirical]
+# ---------------------------------------------------------------------------
+
+def tap_blocks(data: bytes):
+    """Parse a .TAP file into (marker, data) blocks.
+
+    Layout [C, verified against the preserved Ace software collection
+    in resources/]: each block is a little-endian 16-bit length
+    followed by that many bytes; the block payload is
+    [data][xor-checksum] with the checksum covering all the data
+    bytes - the on-tape marker byte is folded away (a header block's
+    data simply *starts* with the file type, which is $00 for
+    dictionary files, and data blocks carry no marker at all).  We
+    re-inflate the marker from block parity: even blocks are headers
+    ($00), odd blocks are data ($FF).  Raises on a checksum mismatch.
+    """
+    blocks = []
+    i = 0
+    while i + 2 <= len(data):
+        ln = int.from_bytes(data[i:i + 2], "little")
+        i += 2
+        if i + ln > len(data):
+            break                      # truncated tail: stop
+        body = data[i:i + ln]
+        i += ln
+        if len(body) < 2:
+            continue
+        payload, chk = body[:-1], body[-1]
+        if _xor_checksum(payload) != chk:
+            raise ValueError("checksum mismatch in .TAP block "
+                             f"{len(blocks)}")
+        blocks.append(payload)
+    return [(MARKER_HEADER if n % 2 == 0 else MARKER_DATA, payload)
+            for n, payload in enumerate(blocks)]
+
+
+def tap_to_pulses(data: bytes) -> List[Pulse]:
+    """Convert a .TAP file to the on-tape pulse timeline.
+
+    Re-inflates the markers and pilots the ROM's loader expects:
+    header blocks get the 8192-pulse leader, data blocks 1024.  Feed
+    the result to bus.set_tape_input and the ROM's LOAD reads it off
+    the emulated EAR line like a recording.
+    """
+    pulses: List[Pulse] = []
+    level = 1
+    for marker, payload in tap_blocks(data):
+        pilot = HEADER_PILOT_PULSES if marker == MARKER_HEADER \
+            else DATA_PILOT_PULSES
+        blk = encode_block(marker, payload, pilot, first_level=level)
+        pulses.extend(blk)
+        level = blk[-1][1] ^ 1          # blocks continue the level stream
+    return pulses
