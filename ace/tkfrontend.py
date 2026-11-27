@@ -7,7 +7,9 @@ usability layer Andrew asked for:
   * Open / verify ROM (standard-set md5 checked, warning if not)
   * RAM pack 0/16/32/48 KB (applied on the next cold reset)
   * Insert / eject tapes (.tap and .wav) - played through the emulated
-    EAR line, so the ROM's own LOAD reads them
+    EAR line, so the ROM's own LOAD reads them; on insert the tape's
+    program listing is shown (parsed from the .tap headers), and a
+    progress bar + percentage track playback in the status bar
   * Record SAVEs back to a .tap ("blank tape" workflow: create a new
     .tap, record, stop - the file then loads like any preserved tape)
   * Save / load machine state snapshots (JSON)
@@ -57,6 +59,31 @@ def read_tape_file(path: str):
     if path.lower().endswith(".wav"):
         return tape.wav_to_pulses(path)
     return tape.tap_to_pulses(data)
+
+
+def tape_contents(path: str):
+    """Describe the programs held on a .tap tape: [(name, kind, length)].
+
+    Reads only the block headers (the 25-byte tape header is the
+    payload of every even block [C: ace.tape.tap_blocks law]); .wav
+    tapes return an empty list rather than being decoded in full here.
+    """
+    if not path.lower().endswith(".tap"):
+        return []
+    with open(path, "rb") as fh:
+        data = fh.read()
+    try:
+        blocks = tape.tap_blocks(data)
+    except ValueError:
+        return []                       # unreadable tape: show no listing
+    contents = []
+    for n, (_marker, payload) in enumerate(blocks):
+        if n % 2 == 0 and len(payload) >= 25:
+            kind = "dict" if payload[0] == 0 else "bytes"
+            name = payload[1:11].decode("ascii", "replace").strip()
+            length = int.from_bytes(payload[11:13], "little")
+            contents.append((name, kind, length))
+    return contents
 
 
 def blocks_to_tap_bytes(files) -> bytes:
@@ -229,6 +256,7 @@ class MachineWorker(threading.Thread):
         self.turbo = False
         self.stop_flag = False
         self.fps = 0.0
+        self.tape_pct = 0             # tape playback position, 0-100
         self._prev = None
 
     def run(self) -> None:
@@ -245,6 +273,11 @@ class MachineWorker(threading.Thread):
                     self.frame_slot = px
                     self.dirty = True
                 counted += 1
+                # Tape playback position (bus internals are read-only
+                # here; both stores are atomic under the GIL).
+                tp = self.machine.bus._tape_in
+                self.tape_pct = (100 * self.machine.bus._tape_in_i
+                                 // len(tp)) if tp else 0
             now = time.monotonic()
             if not self.turbo and not self.paused:
                 delay = frame_t - (now - last)
@@ -434,10 +467,19 @@ class AceTkApp:
 
     def _build_status(self) -> None:
         tk = self.tk
-        self.status = tk.Label(self.root, anchor="w",
+        bar = tk.Frame(self.root)
+        bar.pack(fill="x", side="bottom")
+        self.status = tk.Label(bar, anchor="w",
                                text="no ROM loaded - use File > Open ROM...",
                                font=("TkFixedFont",))
-        self.status.pack(fill="x")
+        self.status.pack(side="left", fill="x", expand=True)
+        self.tape_pct_var = tk.DoubleVar(value=0.0)
+        self.tape_bar = tk.ttk.Progressbar(bar, variable=self.tape_pct_var,
+                                           maximum=100, length=140)
+        self.tape_bar.pack(side="right", padx=4, pady=2)
+        self.tape_pct_label = tk.Label(bar, text="", width=6,
+                                       font=("TkFixedFont",))
+        self.tape_pct_label.pack(side="right")
 
     def _bind_keys(self) -> None:
         w = self.canvas
@@ -592,6 +634,25 @@ class AceTkApp:
         self.machine.bus.set_tape_input(pulses)
         self._tape_name = os.path.basename(path)
         self._tape_pulses = len(pulses)
+        # Show what the loader will find as it reads the tape headers.
+        contents = tape_contents(path)
+        if contents:
+            listing = "\n".join(
+                f"  {name or '(no name)'}  [{kind}, {length} bytes]"
+                for name, kind, length in contents)
+            tip = ("\n\nThe Ace searches for the name you type with LOAD, "
+                   "printing each 'Dict:' header it passes.  If a "
+                   "dictionary is already resident, do Machine > Cold "
+                   "reset first - loading a second dictionary raises a "
+                   "genuine ROM Error 10 (no room).")
+            self.messagebox.showinfo(
+                f"Inserted: {self._tape_name}",
+                "Programs on this tape:\n" + listing + tip)
+        else:
+            self.messagebox.showinfo(
+                f"Inserted: {self._tape_name}",
+                "Tape inserted (contents listing is only available for "
+                ".tap files).")
 
     def on_eject_tape(self) -> None:
         if self.machine is not None:
@@ -722,6 +783,15 @@ class AceTkApp:
                 self._blit(worker.frame_slot)
                 worker.dirty = False
             self.status.config(text=self._status_text(worker))
+            # Tape progress: percentage + bar (hidden when no tape).
+            if getattr(self, "_tape_name", None):
+                pct = worker.tape_pct
+                self.tape_pct_var.set(float(pct))
+                self.tape_pct_label.config(
+                    text=("end" if pct >= 100 else f"{pct}%"))
+            else:
+                self.tape_pct_var.set(0.0)
+                self.tape_pct_label.config(text="")
         self.root.after(20, self._tick)
 
     def _blit(self, px: bytes) -> None:
@@ -758,8 +828,12 @@ class AceTkApp:
         self._last_px = self._blit_prev
 
     def _status_text(self, worker) -> str:
-        tape = (f"tape: {getattr(self, '_tape_name', None)}"
-                if getattr(self, "_tape_name", None) else "no tape")
+        if getattr(self, "_tape_name", None):
+            pct = worker.tape_pct
+            state = "ended" if pct >= 100 else f"{pct:3d}%"
+            tape = f"tape: {self._tape_name} {state}"
+        else:
+            tape = "no tape"
         rec = " [RECORDING]" if self.record_events is not None else ""
         paused = " PAUSED" if worker.paused else ""
         return (f"ROM {'ok' if self.rom_digest == ROM_MD5 else 'MISMATCH'}"
@@ -926,11 +1000,34 @@ def _self_test() -> int:
         assert low.startswith(b"abc") and b"abcd" not in low, \
             f"SHIFT+0 did not delete: {line!r}"
 
+    def t_tape_contents():
+        hdr = tape.header("FOO", 0, 4, 0x3C51)
+        hdr2 = tape.header("BAR", 32, 2, 0x8000)
+        raw = blocks_to_tap_bytes([(hdr, b"\x01" * 4),
+                                   (hdr2, b"\xaa\x55")])
+        with open("/tmp/ace_contents_test.tap", "wb") as fh:
+            fh.write(raw)
+        c = tape_contents("/tmp/ace_contents_test.tap")
+        assert c == [("FOO", "dict", 4), ("BAR", "bytes", 2)], c
+
+    def t_worker_tape_progress():
+        rom = bytes(range(256)) * 32
+        m = AceMachine(rom)
+        m.bus.set_tape_input([(65000, 1), (65000, 0), (65000, 1)])
+        w = MachineWorker(m)
+        w.start()
+        time.sleep(0.3)
+        w.stop_flag = True
+        w.join(timeout=1.0)
+        assert w.tape_pct == 100, f"tape progress {w.tape_pct}"
+
     check("translate-mapping", t_translate)
     check("keysym-key-map", t_keymap)
     check("backspace-deletes-on-real-rom", t_backspace_deletes_on_real_rom)
     check("blank-tape-record-roundtrip", t_blank_and_record_roundtrip)
     check("tap-bytes-structure", t_tap_bytes_structure)
+    check("tape-contents-listing", t_tape_contents)
+    check("worker-tape-progress", t_worker_tape_progress)
     check("state-save-load-roundtrip", t_state_roundtrip)
     check("screenshot-svg-white-on-black", t_screenshot_svg)
     check("worker-thread-runs", t_worker_runs)
