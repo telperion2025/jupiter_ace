@@ -1,0 +1,118 @@
+# Synthetic ROM — Milestone Map
+
+Companion to design-spec.md. Milestone numbering M0..M8; each has exit criteria and an
+acceptance rig command (headless where possible). Effort in "sessions" = one focused
+agent sitting like the emulator sessions of 2026-11-26..28.
+
+## M0 — Environment restore + contract extraction (Phase 0 of spec)
+
+Rebuild sandbox env (repo tarball + ROM from jupiter-ace.co.uk zip + tapes from
+resources/), then for each preserved tape: cold boot stock ROM, LOAD, walk the loaded
+dictionary, collect all ROM-address references (code fields, threaded literals that
+look like ROM addrs, CALL nn into ROM inside CODE bodies, and any ROM data pointers
+such as font 0x1D7A-0x1FFB).
+
+- **Exit:** contract table committed at docs/synthetic-rom/contract.md: address ->
+  stock word name -> referencing tapes; count of distinct addresses N; conservative
+  vs confirmed-scan columns.
+- **Acceptance:** extractor script `probes/synthetic-rom/m0_contract.py` runs clean
+  over all 12 programs; spot-check 5 addresses by hand against the annotated listing.
+- **Effort:** 1 session (dictionary walk for CODE bodies is the risk; conservative
+  scan + manual review).
+- **Decision gate:** N <= ~120 → T2 viable via pinning; N large → re-scope T2 to
+  per-tape trampoline ROMs or drop to T1-only.
+
+## M1 — In-repo Z80 assembler
+
+Table-driven, stdlib-only, subset that grows with need; label/equs; emits binary +
+optional annotated listing. Golden tests: assemble known byte sequences from the
+annotated ROM listing (address map only, per clean-room discipline).
+
+- **Exit:** `tools/asm.py` + `tests/test_asm.py`; assembles a self-test blob to exact
+  bytes.
+- **Effort:** 1 session. Can overlap M0.
+
+## M2 — Blank ROM skeleton + minimal boot
+
+Hardware init (stack, RAMTOP 0x3C18 law, sysvar block, char store copy of font),
+IM1 interrupt stub, keyboard scan, screen RAM, editor basics, QUERY wait loop.
+
+- **Exit:** synthetic.rom boots the emulator to cursor; echoes typed chars.
+- **Acceptance:** `probes/synthetic-rom/m2_boot.py`: boot 120 frames, type "hi",
+  screen contains "hi"; stock-look parity (blank screen, cursor block).
+- **Effort:** 1 session.
+
+## M3 — Forth kernel
+
+NEXT/inner interpreter, param + return stacks, dictionary headers + name search,
+number parsing, core stack/arith/comparison words, : ; (, error handling to prompt.
+
+- **Exit:** define and run words; 1 2 + . prints 3; errors return to ok, not crash.
+- **Acceptance:** kernel conformance script of ~40 Forth one-liners.
+- **Effort:** 2 sessions.
+
+## M4 — Editor + I/O words
+
+Line editor control codes (delete char/line, cursor moves per xAce law), char
+redefinition, PLOT/UNPLOT, BEEP, EXPAND, INKEY/keyboard capture.
+
+- **Exit:** redefine a glyph, PLOT a pixel, BEEP period law 8*m µs holds.
+- **Acceptance:** `probes/synthetic-rom/m4_io.py`.
+- **Effort:** 1 session.
+
+## M5 — Tape words (synthetic-native)
+
+SAVE/LOAD using our established tape laws (pilot/sync/bit law [C], 25-byte header,
+our own CURRENT/VOCLNK layout). Round-trip our own definitions.
+
+- **Exit:** SAVE under synthetic ROM → cold boot → LOAD → word answers.
+- **Acceptance:** `probes/synthetic-rom/m5_tape.py`; .tap container interop via
+  ace/tape.py helpers.
+- **Effort:** 1 session.
+- **T1 COMPLETE here.**
+
+## M6 — Contract pinning
+
+Relocate/pin the M0 contract words to stock addresses (assembler ADDRESS pins +
+trampolines), fill gaps with kernel/util words, keep a build-time link map.
+
+- **Exit:** every contract address behaves as the stock word; link map committed.
+- **Acceptance:** M0 extractor re-run in *audit mode*: same tapes, verify referenced
+  addresses dispatch to pinned implementations.
+- **Effort:** 2-3 sessions (sized by M0's N; risk: pinned neighbours crowd the 8 KB).
+
+## M7 — Per-tape game acceptance
+
+Each preserved program: cold boot synthetic ROM → LOAD → entry word → plays like the
+stock-ROM run (compare against the existing 43 SVG screenshots as oracles).
+
+- **Exit:** all 12 programs load and run; screenshot diffs vs stock runs pass.
+- **Acceptance:** `probes/synthetic-rom/m7_games.py` batch runner.
+- **Effort:** 1-2 sessions (expect per-game debugging).
+
+## M8 — Conformance, packaging, hardware notes
+
+ROM md5 recorded, clean-room authorship header, docs pass, README, optional
+real-hardware flash notes (EPROM/flash cart).
+
+- **Exit:** docs current; repo fresh-clone: build_rom.py → emulator boots it.
+- **Effort:** 1 session.
+
+## Dependency graph
+
+```
+M0 ─┬─> M6 (contract sized)
+    │
+M1 ─┴─> M2 -> M3 -> M4 -> M5 (T1 done)
+                              └─> M6 -> M7 -> M8 (T2 done)
+```
+
+M0/M1 parallel; M6 needs both M0 and M3-M5 kernels to pin.
+
+## Session technique carry-overs
+
+- ROM/tape restore recipe; never commit ROM or tapes' binaries via github_app
+  (UTF-8 corruption law).
+- type_line key-hold laws (debounce, 2-frame holds, SHIFT layers).
+- ERR_NO write-hook + PC ring-buffer debugging recipe.
+- Commit early: env resets lose uncommitted work.
