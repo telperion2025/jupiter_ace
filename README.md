@@ -72,7 +72,8 @@ Status:
   LOADs all 20 dictionary files from the preserved tapes, walks the loaded
   dictionaries and traces their entry words: **88 confirmed ROM code-field
   references** (74 named + 14 internal) against a 120-address gate, so T2 via
-  pinning is viable. See `docs/synthetic-rom/contract.md`.
+  pinning is viable. The 39 review candidates were triaged out (none real), so
+  the contract has no open review items. See `docs/synthetic-rom/contract.md`.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout

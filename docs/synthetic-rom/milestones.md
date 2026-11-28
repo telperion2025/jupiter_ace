@@ -32,8 +32,10 @@ scans CODE words, then traces each program's entry. Results in
 
 - 74 named ROM code-field addresses + 14 internal words confirmed against the
   listing's own code-field references = **N = 88** (gate PASS, limit 120).
-- 39 internal candidates remain unconfirmed (manual review); 118 apparent
-  references were rejected as inline literal/branch/string data.
+- 39 internal candidates were triaged against the listing and all rejected
+  (instruction operands, name/header bytes, threaded body cells, font data);
+  118 apparent references were rejected as inline literal/branch/string data.
+  The review set is empty and N stays 88.
 - 5-address spot check passed (PLOT $0B4A, BEEP $0B98, DUP $086B, INKEY $0BDB,
   AT $0B19); RST vectors recorded separately (only the demo's `jupiter` uses
   RST $08/$18/$38 outside the interpreter).

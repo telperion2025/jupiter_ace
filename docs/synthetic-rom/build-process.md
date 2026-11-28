@@ -182,7 +182,8 @@ references behave like the stock word at that address. M0 enumerates that set.
    - *internal-confirmed* — not named, `mem16(addr)` is ROM code (`$0092 <= v <
      $2000`), and the address appears in the listing's own `DEFW` references.
    - *internal-unconfirmed* — passes the code-pointer test but is not in the
-     listing's references: manual review.
+     listing's references: manual review. After the 2026-11-29 triage this set
+     is empty; every such candidate was rejected with a recorded reason.
    - *rejected* — fails the code-pointer test: inline data.
 
 ### 5.3 Command
@@ -207,7 +208,8 @@ Recorded 2026-11-29, all 9 tapes / 20 dictionary files / 206 words:
 | --- | --- |
 | named | 74 |
 | internal-confirmed | 14 |
-| internal-unconfirmed (review) | 39 |
+| internal triaged out (operand/name/body/font) | 39 |
+| internal unconfirmed remaining | 0 |
 | rejected inline data | 118 |
 | **confirmed total (gate N)** | **88** |
 
@@ -218,8 +220,10 @@ PLOT `$0B4A`, BEEP `$0B98`, DUP `$086B`, INKEY `$0BDB`, AT `$0B19` — 5/5.
 
 ### 5.5 What M0 deliberately does not settle
 
-- The 39 review candidates (mostly inline data, but each needs a listing
-  cross-check by hand).
+- ~~The 39 review candidates~~ **Resolved 2026-11-29.** Each was checked against
+  the listing and rejected: instruction operands, name/header bytes, threaded
+  body cells, or font data. The per-address findings are in the "Triage of
+  internal candidates" table in `contract.md`. The review set is empty.
 - Whether any tape CALLs low-ROM utilities or the RST block directly (the RST
   table is recorded; CALL targets are scanned only inside CODE words).
 - Font/data pointers into `$1D7A–$1FFB` (the extractor records ROM-range
@@ -360,7 +364,8 @@ the `.tap` container round-trips. **T1 is complete here.**
 
 ## 11. Stage M6 — contract pinning (T2) **[planned]**
 
-**Input.** `contract.json` (88 confirmed + review set), and the M3–M5 kernel.
+**Input.** `contract.json` (88 confirmed; review set empty after the M0
+triage), and the M3–M5 kernel.
 
 **Method.**
 - For each confirmed address, implement the stock word's semantics in our own
@@ -436,9 +441,9 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 
 ## 15. Open risks
 
-1. **39 unconfirmed internals.** Triage before M6; each is either inline data
-   or a real headerless word. Worst case N rises slightly above 120 and the
-   pin set needs trampolines.
+1. ~~39 unconfirmed internals~~ **Triaged 2026-11-29.** None are real; all are
+   instruction operands, name/header bytes, body cells or font data. N stays 88
+   and the pin set needs no extra trampolines for them.
 2. **Sysvar layout.** T2 keeps the stock block verbatim (addresses, not code).
    Confirm no tape writes outside it.
 3. **Stock 1 KB.** T1 must fit ~900 bytes of dictionary; if it does not, the
@@ -458,3 +463,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | Date | Change |
 | --- | --- |
 | 2026-11-29 | M0 complete: contract extracted from 20 dictionary files; N=88 (74 named + 14 internal), 39 review, 118 rejects; gate PASS; 5/5 spot check. |
+| 2026-11-29 | M0 triage: all 39 review candidates rejected as operands/name bytes/body cells/font data; review set empty, N=88 unchanged. |

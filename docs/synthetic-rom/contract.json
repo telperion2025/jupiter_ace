@@ -26,6 +26,7 @@
   "$0005": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 2,
     "DeathRide-089.tap:RIDE": 1,
@@ -38,6 +39,7 @@
   "$0007": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 1,
     "DeathRide-089.tap:RIDE": 1,
@@ -48,6 +50,7 @@
   "$0009": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -61,6 +64,7 @@
   "$000B": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "AceDemoTape-001.tap:lunar": 1
@@ -70,6 +74,7 @@
   "$000C": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "wrd.TAP:wrd": 1
@@ -79,6 +84,7 @@
   "$0010": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:worms": 2,
@@ -93,6 +99,7 @@
   "$0011": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -101,6 +108,7 @@
   "$0017": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -109,6 +117,7 @@
   "$0019": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:worms": 1,
@@ -119,6 +128,7 @@
   "$001A": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -127,6 +137,7 @@
   "$001B": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1
    },
@@ -135,6 +146,7 @@
   "$001D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:ONE": 1
    },
@@ -143,6 +155,7 @@
   "$001E": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -151,6 +164,7 @@
   "$001F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "BouncingBill-086.tap:BILL": 1,
@@ -162,6 +176,7 @@
   "$0021": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1
    },
@@ -170,6 +185,7 @@
   "$0023": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1
    },
@@ -178,6 +194,7 @@
   "$0025": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -186,6 +203,7 @@
   "$0026": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1,
     "FireOne-091.tap:ONE": 1
@@ -195,6 +213,7 @@
   "$002B": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -203,6 +222,7 @@
   "$002D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -211,6 +231,7 @@
   "$002F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "RoadToad-092.tap:ROAD": 1
    },
@@ -219,6 +240,7 @@
   "$0031": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -227,6 +249,7 @@
   "$0033": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1
    },
@@ -235,6 +258,7 @@
   "$0037": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1,
     "RoadToad-092.tap:TOAD": 1
@@ -244,6 +268,7 @@
   "$003E": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1
    },
@@ -252,6 +277,7 @@
   "$003F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 1
    },
@@ -260,6 +286,7 @@
   "$0042": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:DEATH": 1
    },
@@ -268,6 +295,7 @@
   "$0046": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:DEATH": 1
    },
@@ -276,6 +304,7 @@
   "$0047": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1
    },
@@ -284,6 +313,7 @@
   "$0055": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "RoadToad-092.tap:TOAD": 1
    },
@@ -292,6 +322,7 @@
   "$0057": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 1
    },
@@ -300,6 +331,7 @@
   "$005C": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -308,6 +340,7 @@
   "$005D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -316,6 +349,7 @@
   "$006D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 3
    },
@@ -324,6 +358,7 @@
   "$0073": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1
    },
@@ -332,6 +367,7 @@
   "$0075": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "RoadToad-092.tap:TOAD": 1
    },
@@ -340,6 +376,7 @@
   "$007F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
     "DeathRide-089.tap:DEATH": 1
@@ -349,6 +386,7 @@
   "$0085": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:DEATH": 1
    },
@@ -357,6 +395,7 @@
   "$009E": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1
    },
@@ -364,7 +403,8 @@
   },
   "$00A1": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the START/SP path",
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 1
    },
@@ -372,7 +412,8 @@
   },
   "$00A9": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inside the ABORT name field",
    "static": {
     "FireOne-091.tap:FIRE": 1
    },
@@ -381,6 +422,7 @@
   "$00AB": {
    "name": "ABORT",
    "class": "named",
+   "triage": null,
    "static": {
     "FireOne-091.tap:ONE": 1,
     "ShellShock-093.tap:SHOCK": 1
@@ -390,6 +432,7 @@
   "$00AD": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1
    },
@@ -398,6 +441,7 @@
   "$00BB": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1
    },
@@ -406,6 +450,7 @@
   "$00BF": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1
    },
@@ -414,6 +459,7 @@
   "$0110": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 3,
     "BouncingBill-086.tap:BILL": 1
@@ -423,6 +469,7 @@
   "$0113": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -431,6 +478,7 @@
   "$0202": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 5
    },
@@ -439,6 +487,7 @@
   "$0210": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "ShellShock-093.tap:SHELL": 1
@@ -448,6 +497,7 @@
   "$0212": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -456,6 +506,7 @@
   "$0213": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -464,6 +515,7 @@
   "$0300": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 1
    },
@@ -472,6 +524,7 @@
   "$0310": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -485,6 +538,7 @@
   "$0313": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -493,6 +547,7 @@
   "$0320": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "DrunkDdriver-088.tap:DRIVER": 1
@@ -502,6 +557,7 @@
   "$033D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 3
    },
@@ -509,7 +565,8 @@
   },
   "$0410": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the print routine",
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -520,7 +577,8 @@
   },
   "$0413": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the print routine",
    "static": {
     "AceDemoTape-001.tap:lunar": 4,
     "wrd.TAP:wrd": 6
@@ -530,6 +588,7 @@
   "$0460": {
    "name": "HERE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -538,6 +597,7 @@
   "$048A": {
    "name": "BASE",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -546,6 +606,7 @@
   "$0500": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -554,6 +615,7 @@
   "$0506": {
    "name": "LINE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -562,6 +624,7 @@
   "$0510": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "BouncingBill-086.tap:BOUNCING": 1,
@@ -572,7 +635,8 @@
   },
   "$0512": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inline branch offset in LINE's thread",
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:worms": 1,
@@ -584,6 +648,7 @@
   "$0513": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "wrd.TAP:wrd": 1
@@ -593,6 +658,7 @@
   "$058C": {
    "name": "QUERY",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -610,7 +676,8 @@
   },
   "$0602": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction in WORD",
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -618,7 +685,8 @@
   },
   "$0605": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction in WORD",
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 1,
     "DeathRide-089.tap:RIDE": 1,
@@ -629,6 +697,7 @@
   "$0610": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "BouncingBill-086.tap:BILL": 1
@@ -638,6 +707,7 @@
   "$0613": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 2
    },
@@ -646,6 +716,7 @@
   "$062D": {
    "name": "VLIST",
    "class": "named",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHELL": 1
    },
@@ -654,6 +725,7 @@
   "$063D": {
    "name": "FIND",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "wrd.TAP:wrd": 1
@@ -671,6 +743,7 @@
   "$06A9": {
    "name": "NUMBER",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "BouncingBill-086.tap:BOUNCING",
@@ -685,6 +758,7 @@
   "$0706": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -692,7 +766,8 @@
   },
   "$0710": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction (LD DE,nn)",
    "static": {
     "DeathRide-089.tap:DEATH": 2,
     "DeathRide-089.tap:RIDE": 1,
@@ -705,7 +780,8 @@
   },
   "$0712": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "instruction operand",
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -714,6 +790,7 @@
   "$0713": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
     "ShellShock-093.tap:SHOCK": 1
@@ -723,6 +800,7 @@
   "$0810": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:lunar": 1
@@ -732,6 +810,7 @@
   "$0813": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:FIRE": 1
    },
@@ -740,6 +819,7 @@
   "$0828": {
    "name": "INVIS",
    "class": "named",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -756,6 +836,7 @@
   "$0837": {
    "name": "FAST",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:banner": 1,
@@ -771,6 +852,7 @@
   "$0846": {
    "name": "SLOW",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 2,
     "AceDemoTape-001.tap:worms": 2
@@ -780,6 +862,7 @@
   "$086B": {
    "name": "DUP",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 7,
     "AceDemoTape-001.tap:jupiter": 7,
@@ -814,6 +897,7 @@
   "$0879": {
    "name": "DROP",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 3,
     "AceDemoTape-001.tap:banner": 2,
@@ -845,6 +929,7 @@
   "$0885": {
    "name": "SWAP",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "AceDemoTape-001.tap:banner": 1,
@@ -877,6 +962,7 @@
   "$0896": {
    "name": "C@",
    "class": "named",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 3,
     "ClaustroPhobia-087.tap:PHOBIA": 2,
@@ -899,6 +985,7 @@
   "$08A5": {
    "name": "C!",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2,
     "AceDemoTape-001.tap:worms": 3,
@@ -929,6 +1016,7 @@
   "$08B3": {
    "name": "@",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 4,
     "AceDemoTape-001.tap:jupiter": 2,
@@ -954,6 +1042,7 @@
   "$08C1": {
    "name": "!",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 2,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -978,6 +1067,7 @@
   "$08D2": {
    "name": ">R",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:jupiter",
@@ -998,6 +1088,7 @@
   "$08DF": {
    "name": "R>",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:jupiter",
@@ -1018,6 +1109,7 @@
   "$08EE": {
    "name": "?DUP",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2,
     "DeathRide-089.tap:RIDE": 1,
@@ -1036,6 +1128,7 @@
   "$08FF": {
    "name": "ROT",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "RoadToad-092.tap:TOAD": 1
@@ -1044,7 +1137,8 @@
   },
   "$0910": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inside the OVER name field",
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "DeathRide-089.tap:RIDE": 1,
@@ -1057,6 +1151,7 @@
   "$0912": {
    "name": "OVER",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 4,
     "AceDemoTape-001.tap:jupiter": 2,
@@ -1076,6 +1171,7 @@
   "$0913": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "DrunkDdriver-088.tap:DRIVER": 1,
@@ -1087,6 +1183,7 @@
   "$0920": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1095,6 +1192,7 @@
   "$0925": {
    "name": "PICK",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:lunar": 7,
@@ -1110,6 +1208,7 @@
   "$0933": {
    "name": "ROLL",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 4
    },
@@ -1120,6 +1219,7 @@
   "$096E": {
    "name": "TYPE",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 2
    },
@@ -1134,6 +1234,7 @@
   "$098D": {
    "name": "<#",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1148,6 +1249,7 @@
   "$099C": {
    "name": "#>",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1162,6 +1264,7 @@
   "$09B3": {
    "name": ".",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 2,
     "AceDemoTape-001.tap:worms": 1,
@@ -1176,7 +1279,8 @@
   },
   "$09CE": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inside the U. header",
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -1185,6 +1289,7 @@
   "$09E1": {
    "name": "#S",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1193,6 +1298,7 @@
   "$09F7": {
    "name": "#",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 3
    },
@@ -1201,6 +1307,7 @@
   "$0A10": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
     "ClaustroPhobia-087.tap:PHOBIA": 1,
@@ -1216,6 +1323,7 @@
   "$0A13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 1
    },
@@ -1224,6 +1332,7 @@
   "$0A1D": {
    "name": "CLS",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:banner": 2,
@@ -1259,6 +1368,7 @@
   "$0A4A": {
    "name": "SIGN",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:lunar",
@@ -1271,6 +1381,7 @@
   "$0A5C": {
    "name": "HOLD",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:lunar",
@@ -1283,6 +1394,7 @@
   "$0A73": {
    "name": "SPACE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 2,
     "ShellShock-093.tap:SHOCK": 3,
@@ -1299,6 +1411,7 @@
   "$0A83": {
    "name": "SPACES",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:banner": 1,
@@ -1321,6 +1434,7 @@
   "$0A95": {
    "name": "CR",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 3,
     "BouncingBill-086.tap:BOUNCING": 8,
@@ -1348,6 +1462,7 @@
   "$0AA3": {
    "name": "EMIT",
    "class": "named",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 5,
     "ClaustroPhobia-087.tap:PHOBIA": 6,
@@ -1366,6 +1481,7 @@
   "$0B10": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:FIRE": 1,
     "RoadToad-092.tap:ROAD": 1
@@ -1375,6 +1491,7 @@
   "$0B12": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 1
    },
@@ -1383,6 +1500,7 @@
   "$0B19": {
    "name": "AT",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 2,
     "AceDemoTape-001.tap:banner": 4,
@@ -1415,6 +1533,7 @@
   "$0B20": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -1423,6 +1542,7 @@
   "$0B98": {
    "name": "BEEP",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -1446,6 +1566,7 @@
   "$0BDB": {
    "name": "INKEY",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 4,
     "AceDemoTape-001.tap:banner": 1,
@@ -1469,6 +1590,7 @@
   "$0C0D": {
    "name": "ABS",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "BouncingBill-086.tap:BILL": 2,
@@ -1480,6 +1602,7 @@
   "$0C10": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -1491,6 +1614,7 @@
   "$0C12": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1498,7 +1622,8 @@
   },
   "$0C13": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -1507,6 +1632,7 @@
   "$0C1A": {
    "name": "0=",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "AceDemoTape-001.tap:banner": 1,
@@ -1531,6 +1657,7 @@
   "$0C2E": {
    "name": "0<",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:jupiter",
@@ -1551,6 +1678,7 @@
   "$0C4A": {
    "name": "=",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2,
     "AceDemoTape-001.tap:worms": 3,
@@ -1567,6 +1695,7 @@
   "$0C56": {
    "name": ">",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 2,
     "AceDemoTape-001.tap:worms": 1,
@@ -1590,6 +1719,7 @@
   "$0C65": {
    "name": "<",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "AceDemoTape-001.tap:lunar": 2,
@@ -1603,6 +1733,7 @@
   "$0C72": {
    "name": "U<",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:worms": 1,
@@ -1617,6 +1748,7 @@
   "$0CA8": {
    "name": "U*",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 2,
     "AceDemoTape-001.tap:worms": 2,
@@ -1643,6 +1775,7 @@
   "$0D00": {
    "name": "/MOD",
    "class": "named",
+   "triage": null,
    "static": {
     "FireOne-091.tap:ONE": 1,
     "ShellShock-093.tap:SHOCK": 1
@@ -1651,7 +1784,8 @@
   },
   "$0D0D": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell (label on a DEFW)",
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -1660,6 +1794,7 @@
   "$0D12": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1667,7 +1802,8 @@
   },
   "$0D13": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:banner": 2,
@@ -1678,6 +1814,7 @@
   "$0D51": {
    "name": "/",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 2,
     "BouncingBill-086.tap:BILL": 3,
@@ -1688,6 +1825,7 @@
   "$0D61": {
    "name": "MOD",
    "class": "named",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 2,
     "ClaustroPhobia-087.tap:PHOBIA": 1,
@@ -1700,6 +1838,7 @@
   "$0D6D": {
    "name": "*",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 2,
     "AceDemoTape-001.tap:banner": 1,
@@ -1715,6 +1854,7 @@
   "$0DA9": {
    "name": "NEGATE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "DeathRide-089.tap:RIDE": 1
@@ -1733,6 +1873,7 @@
   "$0DD2": {
    "name": "+",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 4,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -1761,6 +1902,7 @@
   "$0DE1": {
    "name": "-",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 3,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -1781,6 +1923,7 @@
   "$0DEE": {
    "name": "D+",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:worms": 1,
@@ -1795,6 +1938,7 @@
   "$0E09": {
    "name": "1+",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 2,
@@ -1816,6 +1960,7 @@
   "$0E0C": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -1824,6 +1969,7 @@
   "$0E12": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1832,6 +1978,7 @@
   "$0E13": {
    "name": "2+",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2,
     "AceDemoTape-001.tap:worms": 2,
@@ -1848,6 +1995,7 @@
   "$0E1F": {
    "name": "1-",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 2,
     "AceDemoTape-001.tap:worms": 2,
@@ -1870,6 +2018,7 @@
   "$0E29": {
    "name": "2-",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "wrd.TAP:wrd": 2
@@ -1879,6 +2028,7 @@
   "$0E36": {
    "name": "OR",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "BouncingBill-086.tap:BILL": 1,
@@ -1897,6 +2047,7 @@
   "$0E4B": {
    "name": "AND",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -1912,6 +2063,7 @@
   "$0E60": {
    "name": "XOR",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1
    },
@@ -1934,6 +2086,7 @@
   "$0E75": {
    "name": "MAX",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "ClaustroPhobia-087.tap:PHOBIA": 1,
@@ -1945,6 +2098,7 @@
   "$0E87": {
    "name": "MIN",
    "class": "named",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 2
    },
@@ -1953,6 +2107,7 @@
   "$0EA3": {
    "name": "DECIMAL",
    "class": "named",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 3
    },
@@ -1960,7 +2115,8 @@
   },
   "$0F10": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "operand of CALL L0F8C",
    "static": {
     "BouncingBill-086.tap:BOUNCING": 2
    },
@@ -1969,6 +2125,7 @@
   "$0F13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:FIRE": 1
    },
@@ -1977,6 +2134,7 @@
   "$0FC1": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -1985,6 +2143,7 @@
   "$0FF0": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 3,
     "BouncingBill-086.tap:BILL": 1,
@@ -1995,6 +2154,7 @@
   "$100F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -2003,6 +2163,7 @@
   "$1012": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "wrd.TAP:wrd": 1
    },
@@ -2011,6 +2172,7 @@
   "$104B": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2,
     "AceDemoTape-001.tap:banner": 1,
@@ -2021,6 +2183,7 @@
   "$10A7": {
    "name": "CALL",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "BouncingBill-086.tap:BILL",
@@ -2029,7 +2192,8 @@
   },
   "$1100": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "marker/data byte after L10FF",
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "AceDemoTape-001.tap:lunar": 4,
@@ -2046,6 +2210,7 @@
   "$1101": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "BouncingBill-086.tap:BILL": 1,
@@ -2062,6 +2227,7 @@
   "$1103": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 1
    },
@@ -2070,6 +2236,7 @@
   "$1105": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:PHOBIA": 1,
     "DeathRide-089.tap:RIDE": 1,
@@ -2080,6 +2247,7 @@
   "$1107": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1,
     "DrunkDdriver-088.tap:DRIVER": 1
@@ -2089,6 +2257,7 @@
   "$1108": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 2,
@@ -2106,6 +2275,7 @@
   "$1109": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 2,
     "AceDemoTape-001.tap:lunar": 2,
@@ -2119,6 +2289,7 @@
   "$110A": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -2133,6 +2304,7 @@
   "$110B": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "BouncingBill-086.tap:BOUNCING": 2,
@@ -2150,7 +2322,8 @@
   },
   "$110C": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction (BIT (IX+d))",
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -2159,6 +2332,7 @@
   "$110D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "BouncingBill-086.tap:BOUNCING": 1,
@@ -2174,7 +2348,8 @@
   },
   "$110E": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction (BIT (IX+d))",
    "static": {
     "FireOne-091.tap:ONE": 1
    },
@@ -2183,6 +2358,7 @@
   "$1112": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:lunar": 2,
@@ -2201,7 +2377,8 @@
   },
   "$1113": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code after CALL L0FF0",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2210,6 +2387,7 @@
   "$1120": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 2,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -2223,7 +2401,8 @@
   },
   "$1129": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2231,7 +2410,8 @@
   },
   "$113C": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "data block inside L1127",
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "FireOne-091.tap:ONE": 1,
@@ -2242,6 +2422,7 @@
   "$113D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -2250,6 +2431,7 @@
   "$113E": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "AceDemoTape-001.tap:lunar": 1,
@@ -2261,6 +2443,7 @@
   "$1144": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHELL": 1
    },
@@ -2268,7 +2451,8 @@
   },
   "$1152": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "JP opcode whose two bytes read back as $0EC3",
    "static": {
     "RoadToad-092.tap:TOAD": 1
    },
@@ -2277,6 +2461,7 @@
   "$115F": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -2285,6 +2470,7 @@
   "$1179": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -2293,6 +2479,7 @@
   "$11C5": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "DeathRide-089.tap:DEATH": 1,
@@ -2304,7 +2491,8 @@
   },
   "$11CB": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell (EXIT)",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2312,7 +2500,8 @@
   },
   "$11D2": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inside the WHILE name field",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2321,6 +2510,7 @@
   "$11D4": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -2329,6 +2519,7 @@
   "$11EC": {
    "name": "ELSE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -2337,6 +2528,7 @@
   "$11FF": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1,
     "ShellShock-093.tap:SHOCK": 1
@@ -2346,6 +2538,7 @@
   "$1200": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "RoadToad-092.tap:TOAD": 1
    },
@@ -2353,7 +2546,8 @@
   },
   "$120B": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -2361,7 +2555,8 @@
   },
   "$120C": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body data",
    "static": {
     "AceDemoTape-001.tap:worms": 1
    },
@@ -2370,6 +2565,7 @@
   "$120D": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1
    },
@@ -2378,6 +2574,7 @@
   "$1211": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -2385,7 +2582,8 @@
   },
   "$123C": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -2394,6 +2592,7 @@
   "$1271": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -2411,6 +2610,7 @@
   "$1288": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 2
    },
@@ -2419,6 +2619,7 @@
   "$128D": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 3,
@@ -2435,6 +2636,7 @@
   "$129F": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 5,
@@ -2452,6 +2654,7 @@
   "$12A4": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 3,
     "AceDemoTape-001.tap:banner": 3,
@@ -2471,6 +2674,7 @@
   "$12E9": {
    "name": "I",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 2,
     "AceDemoTape-001.tap:jupiter": 2,
@@ -2510,6 +2714,7 @@
   "$1310": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1
    },
@@ -2517,7 +2722,8 @@
   },
   "$1312": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "inside the LEAVE name field",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2526,6 +2732,7 @@
   "$1316": {
    "name": "LEAVE",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1,
     "AceDemoTape-001.tap:worms": 2,
@@ -2538,6 +2745,7 @@
   "$1323": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -2563,6 +2771,7 @@
   "$1332": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "AceDemoTape-001.tap:worms": 2,
@@ -2583,6 +2792,7 @@
   "$133C": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:jupiter": 1,
@@ -2602,6 +2812,7 @@
   "$13F0": {
    "name": "EXIT",
    "class": "named",
+   "triage": null,
    "static": {},
    "dynamic": [
     "AceDemoTape-001.tap:jupiter",
@@ -2623,6 +2834,7 @@
   "$1410": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 2,
     "BouncingBill-086.tap:BILL": 1,
@@ -2634,6 +2846,7 @@
   "$1413": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1,
     "DeathRide-089.tap:DEATH": 1,
@@ -2643,7 +2856,8 @@
   },
   "$1510": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the U/MOD loop",
    "static": {
     "ShellShock-093.tap:SHOCK": 2
    },
@@ -2652,6 +2866,7 @@
   "$1512": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1,
     "AceDemoTape-001.tap:lunar": 1
@@ -2660,7 +2875,8 @@
   },
   "$1513": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the U/MOD loop",
    "static": {
     "ShellShock-093.tap:SHELL": 1
    },
@@ -2669,6 +2885,7 @@
   "$1610": {
    "name": null,
    "class": "internal-confirmed",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:lunar": 1,
     "ShellShock-093.tap:SHELL": 2
@@ -2678,6 +2895,7 @@
   "$1613": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
     "DeathRide-089.tap:DEATH": 1
@@ -2686,7 +2904,8 @@
   },
   "$1713": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-instruction (LD A,(BC))",
    "static": {
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
     "DrunkDdriver-088.tap:DRUNK": 1,
@@ -2697,6 +2916,7 @@
   "$17CE": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1
    },
@@ -2705,6 +2925,7 @@
   "$1812": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:banner": 1
    },
@@ -2713,6 +2934,7 @@
   "$1813": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "DeathRide-089.tap:DEATH": 1,
@@ -2722,7 +2944,8 @@
   },
   "$1900": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the tape edge loop",
    "static": {
     "AceDemoTape-001.tap:lunar": 3,
     "DeathRide-089.tap:RIDE": 1,
@@ -2736,6 +2959,7 @@
   "$1908": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1
    },
@@ -2744,6 +2968,7 @@
   "$1910": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -2751,7 +2976,8 @@
   },
   "$1912": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "operand of CALL L1915",
    "static": {
     "ShellShock-093.tap:SHOCK": 1
    },
@@ -2760,6 +2986,7 @@
   "$1913": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1,
     "ShellShock-093.tap:SHELL": 1,
@@ -2770,6 +2997,7 @@
   "$1954": {
    "name": "BLOAD",
    "class": "named",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:stackdemo": 1,
     "AceDemoTape-001.tap:banner": 1,
@@ -2779,7 +3007,8 @@
   },
   "$1A12": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "threaded body cell",
    "static": {
     "AceDemoTape-001.tap:jupiter": 1
    },
@@ -2787,7 +3016,8 @@
   },
   "$1A13": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "misaligned body data",
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1,
     "ShellShock-093.tap:SHELL": 2
@@ -2797,6 +3027,7 @@
   "$1B10": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRIVER": 2
    },
@@ -2804,7 +3035,8 @@
   },
   "$1B13": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "mid-code in the FP workspace clear",
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "DrunkDdriver-088.tap:DRUNK": 1
@@ -2814,6 +3046,7 @@
   "$1BB1": {
    "name": "F+",
    "class": "named",
+   "triage": null,
    "static": {
     "DeathRide-089.tap:RIDE": 1
    },
@@ -2822,6 +3055,7 @@
   "$1C13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHELL": 1
    },
@@ -2830,6 +3064,7 @@
   "$1D08": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "ShellShock-093.tap:SHOCK": 2
    },
@@ -2838,6 +3073,7 @@
   "$1D0B": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BILL": 1
    },
@@ -2846,6 +3082,7 @@
   "$1D13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "RoadToad-092.tap:ROAD": 1
@@ -2855,6 +3092,7 @@
   "$1DFF": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "BouncingBill-086.tap:BOUNCING": 1,
     "ClaustroPhobia-087.tap:CLAUSTRO": 1,
@@ -2868,6 +3106,7 @@
   "$1E08": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "AceDemoTape-001.tap:worms": 1
    },
@@ -2875,7 +3114,8 @@
   },
   "$1E10": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "font data ($1D7A-$1FFB image)",
    "static": {
     "FireOne-091.tap:ONE": 3
    },
@@ -2884,6 +3124,7 @@
   "$1E13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "DrunkDdriver-088.tap:DRUNK": 1
    },
@@ -2891,7 +3132,8 @@
   },
   "$1F00": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "font data ($1D7A-$1FFB image)",
    "static": {
     "AceDemoTape-001.tap:worms": 1
    },
@@ -2899,7 +3141,8 @@
   },
   "$1F12": {
    "name": null,
-   "class": "internal-unconfirmed",
+   "class": "rejected",
+   "triage": "font data ($1D7A-$1FFB image)",
    "static": {
     "FireOne-091.tap:ONE": 1
    },
@@ -2908,6 +3151,7 @@
   "$1F13": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:FIRE": 1,
     "ShellShock-093.tap:SHELL": 1
@@ -2917,6 +3161,7 @@
   "$1F3C": {
    "name": null,
    "class": "rejected",
+   "triage": null,
    "static": {
     "FireOne-091.tap:ONE": 1
    },

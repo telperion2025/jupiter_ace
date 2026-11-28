@@ -43,6 +43,52 @@ RES = os.path.join(ROOT, "resources")
 DOCS = os.path.join(ROOT, "docs", "synthetic-rom")
 GATE_N = 120
 
+# Triage of the 39 M0 review candidates (2026-11-29).  Each was checked
+# against the listing as an address map: a code field must be a word entry
+# (a DEFW at a header end), never an instruction operand, a name/header
+# byte, a threaded body cell or font data.  None survived.
+TRIAGE_REJECT = {
+    0x00A1: "mid-code in the START/SP path",
+    0x00A9: "inside the ABORT name field",
+    0x0410: "mid-code in the print routine",
+    0x0413: "mid-code in the print routine",
+    0x0512: "inline branch offset in LINE's thread",
+    0x0602: "mid-instruction in WORD",
+    0x0605: "mid-instruction in WORD",
+    0x0710: "mid-instruction (LD DE,nn)",
+    0x0712: "instruction operand",
+    0x0910: "inside the OVER name field",
+    0x09CE: "inside the U. header",
+    0x0C13: "threaded body cell",
+    0x0D0D: "threaded body cell (label on a DEFW)",
+    0x0D13: "threaded body cell",
+    0x0F10: "operand of CALL L0F8C",
+    0x1100: "marker/data byte after L10FF",
+    0x110C: "mid-instruction (BIT (IX+d))",
+    0x110E: "mid-instruction (BIT (IX+d))",
+    0x1113: "mid-code after CALL L0FF0",
+    0x1129: "threaded body cell",
+    0x113C: "data block inside L1127",
+    0x1152: "JP opcode whose two bytes read back as $0EC3",
+    0x11CB: "threaded body cell (EXIT)",
+    0x11D2: "inside the WHILE name field",
+    0x120B: "threaded body cell",
+    0x120C: "threaded body data",
+    0x123C: "threaded body cell",
+    0x1312: "inside the LEAVE name field",
+    0x1510: "mid-code in the U/MOD loop",
+    0x1513: "mid-code in the U/MOD loop",
+    0x1713: "mid-instruction (LD A,(BC))",
+    0x1900: "mid-code in the tape edge loop",
+    0x1912: "operand of CALL L1915",
+    0x1A12: "threaded body cell",
+    0x1A13: "misaligned body data",
+    0x1B13: "mid-code in the FP workspace clear",
+    0x1E10: "font data ($1D7A-$1FFB image)",
+    0x1F00: "font data ($1D7A-$1FFB image)",
+    0x1F12: "font data ($1D7A-$1FFB image)",
+}
+
 # Thread words with inline operands (code-field addresses).
 LITERAL = 0x1011
 BRANCH = 0x1276
@@ -306,13 +352,16 @@ def main():
                 if a not in rom_refs and plausible(a)]
     internal_ok = [a for a in internal
                    if a in listing_refs or a - 1 in listing_refs]
-    internal_unconfirmed = [a for a in internal if a not in internal_ok]
+    triaged = [a for a in internal if a in TRIAGE_REJECT]
+    internal_unconfirmed = [a for a in internal
+                            if a not in internal_ok and a not in TRIAGE_REJECT]
     rejected = [a for a in all_addrs
                 if a not in rom_refs and not plausible(a)]
     confirmed = named + internal_ok
     print(f"\nreferenced ROM code-field addresses: {len(all_addrs)}")
     print(f"  named:                {len(named)}")
     print(f"  internal confirmed:   {len(internal_ok)}")
+    print(f"  internal triaged out: {len(triaged)}")
     print(f"  internal unconfirmed: {len(internal_unconfirmed)} (review)")
     print(f"  rejected inline data: {len(rejected)}")
     print(f"gate: N_confirmed={len(confirmed)} <= {GATE_N} -> "
@@ -326,9 +375,10 @@ def main():
              f"- Confirmed referenced ROM code-field addresses: "
              f"**{len(confirmed)}** ({len(named)} named + "
              f"{len(internal_ok)} internal)",
-             f"- Unconfirmed internal candidates (manual review): "
-             f"{len(internal_unconfirmed)}; inline-data rejects: "
-             f"{len(rejected)}",
+             f"- Internal review candidates triaged out: {len(triaged)}; "
+             f"inline-data rejects: {len(rejected)}",
+             f"- Unconfirmed internal candidates remaining: "
+             f"{len(internal_unconfirmed)}",
              f"- Confirmed internal words: "
              f"{', '.join(f'${a:04X}' for a in internal_ok) or '(none)'}",
              f"- M0 gate (N <= {GATE_N}): "
@@ -350,6 +400,18 @@ def main():
         tapes = sorted(set(refs) | dynamic.get(a, set()))
         lines.append(f"| ${a:04X} | {nm} | {st} | {dyn} | "
                      f"{', '.join(tapes)} |")
+
+    if triaged:
+        lines += ["", "## Triage of internal candidates", "",
+                  "A code field must be a word entry (a `DEFW` at a header "
+                  "end), not an instruction operand, a name/header byte, a "
+                  "threaded body cell or font data. Each candidate below was "
+                  "checked against the listing as an address map and rejected.",
+                  "", "| Address | Code value | Finding |",
+                  "| --- | --- | --- |"]
+        for a in sorted(triaged):
+            code = rom[a] | (rom[a + 1] << 8)
+            lines.append(f"| ${a:04X} | ${code:04X} | {TRIAGE_REJECT[a]} |")
 
     if rst_used:
         lines += ["", "## RST vectors referenced", "",
@@ -374,8 +436,9 @@ def main():
                     "name": rom_refs.get(a),
                     "class": ("named" if a in named else
                               "internal-confirmed" if a in internal_ok else
-                              "internal-unconfirmed" if a in internal
+                              "internal-unconfirmed" if a in internal_unconfirmed
                               else "rejected"),
+                    "triage": TRIAGE_REJECT.get(a),
                     "static": static.get(a, {}),
                     "dynamic": sorted(dynamic.get(a, set())),
                 } for a in all_addrs},
