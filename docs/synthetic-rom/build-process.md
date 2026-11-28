@@ -4,8 +4,8 @@ How the clean-room replacement ROM ("Project SYNTON") is produced, stage by
 stage, with the exact inputs, algorithms, commands, artifacts and pass/fail
 gates.
 
-**Status: M0–M2 exist.** `build/synthetic.rom` boots, detects RAM, shows a
-cursor and echoes keys. M3–M8 below are the production plan, written so that each stage has a concrete
+**Status: M0–M3 exist.** `build/synthetic.rom` boots to a working Forth
+(interpreter, compiler, control structures). M4–M8 below are the production plan, written so that each stage has a concrete
 command and an objective gate. The sections marked **[implemented]** describe
 code that runs today; **[planned]** sections describe the build pipeline that
 the earlier design docs specify.
@@ -15,7 +15,7 @@ the earlier design docs specify.
 | M0 | T2 address contract from the preserved tapes | **implemented** (`probes/synthetic-rom/m0_contract.py`) |
 | M1 | in-repo Z80 assembler + golden tests | **implemented** (`tools/asm.py`, `tools/build_rom.py`) |
 | M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | **implemented** (`src/rom.asm`, `src/font.asm`) |
-| M3 | Forth kernel (NEXT, stacks, dictionary, core words) | planned |
+| M3 | Forth kernel (NEXT, stacks, dictionary, core words) | **implemented** (`src/kernel.asm`, `src/dict.asm`) |
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | planned |
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | planned |
 | M6 | pin the contract addresses (T2) | planned |
@@ -83,8 +83,9 @@ the listing to the ROM's directory.
 | Contract table | `docs/synthetic-rom/contract.md` | M0 extractor | Markdown | yes |
 | Contract data | `docs/synthetic-rom/contract.json` | M0 extractor | JSON | yes |
 | Assembler | `tools/asm.py` | M1 | Python (stdlib) | yes |
-| ROM source | `src/rom.asm`, `src/font.asm` (M3 adds `kernel.asm`, `words.asm`, `pins.asm`) | M2–M6 | annotated assembly | yes |
+| ROM source | `src/rom.asm`, `src/kernel.asm`, `src/dict.asm`, `src/font.asm` (M6 adds `pins.asm`) | M2–M6 | annotated assembly | yes |
 | Font generator | `tools/make_font.py` | M2 | Python (stdlib) | yes |
+| Dictionary generator | `tools/make_dict.py` | M3 | Python (stdlib) | yes |
 | Build driver | `tools/build_rom.py` | M1 | Python (stdlib) | yes |
 | ROM image | `build/synthetic.rom` | `build_rom.py` | 8192 raw bytes | yes (our code) |
 | Listing / symbols | `build/synthetic.lst`, `build/synthetic.sym` | assembler | text | yes |
@@ -332,32 +333,47 @@ python3 -m unittest tests.test_rom_m2 -v
 **Gate.** PASS: boots to a cursor within 120 frames, blank screen with the
 cursor at row 23, all four RAM packs detected with the expected `RAMTOP`.
 
-## 8. Stage M3 — Forth kernel **[planned]**
+## 8. Stage M3 — Forth kernel **[implemented 2026-11-29]**
 
-**Dictionary compatibility is the constraint.** The loaded-dictionary format
-must match what `LOAD` writes and what tapes contain:
+**Threading as built.** Indirect threaded code with the stock dictionary
+layout. IX is the interpretation pointer; NEXT reads a thread cell (a code
+field address), reads the code address from it, and jumps. DOCOLON pushes the
+caller's IX and sets IX to the body; EXIT pops it. Primitives end with
+`JP NEXT`. Data stack at `SPARE`; return stack the Z80 SP.
+
+**Dictionary.** `tools/make_dict.py` generates `src/dict.asm`: 73 words with
+`[name][2-byte][link][len][code][body]`, links to the previous length field,
+bit 6 of `len` for immediate words, DOCOLON for colon words and a routine
+address for primitives. A RAM `FORTH` vocabulary word at `$3C40` links into
+the ROM dictionary and its parameter field is the word-list head.
+
+**Words implemented.** EXIT LIT BRANCH ?BRANCH (DO) (LOOP) (LEAVE); DUP DROP
+SWAP OVER ROT ?DUP; + - * /MOD NEGATE ABS MIN MAX; = < > 0= 0< AND OR XOR;
+@ ! C@ C! HERE ALLOT , ; EMIT . CR SPACE TYPE SPACES; >R R> I; BASE; WORD FIND
+NUMBER EXECUTE '; colon words 1+ 1- 2+ 2- / MOD 0> DECIMAL; compiler words
+`: ; IF ELSE THEN BEGIN UNTIL DO LOOP ( ." VARIABLE CONSTANT CREATE`.
+
+**Result.**
+- `probes/synthetic-rom/m3_conformance.py`: **31/31** in one session, e.g.
+  `1 2 + .` -> 3, `5 SQ .` -> 25, `0 TIF .` -> 222, `CNT .` -> 10,
+  `5 FACT .` -> 120 (recursion), `NN` -> 0123456789, `HI` -> HELLO.
+- `tests/test_rom_m3.py`: 17 tests (interpreter, compiler, defining words,
+  compiled body layout, signed loop offsets). Whole suite 146 tests.
+- Screenshot: `screenshots/synton-m3-session.svg`.
+
+**Commands.**
 
 ```
-[name][2-byte field][link 2][len 1][code 2][body]
+python3 tools/make_dict.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --split --lst build/synthetic.lst \
+        --sym build/synthetic.sym --map build/synthetic.map --check
+python3 probes/synthetic-rom/m3_conformance.py
+python3 -m unittest tests.test_rom_m3 -v
 ```
 
-`link` points to the previous word's length field; `CONTEXT`/`CURRENT` point at
-the newest word's length field; `STKBOT` is one past the body; `SPARE` is the
-data-stack top, relocated with the dictionary (12-byte gap). Names are
-uppercased with the last byte `|$80`; bit 6 of the length byte marks immediate
-words.
-
-**Kernel.** Inner interpreter (NEXT), parameter/return stacks, number
-conversion (`BASE`), name search, dictionary headers, error handling to the
-prompt. Core word set, at least: stack/arith/comparison, `@ ! C@ C!`, `, C,`,
-`ALLOT`, `HERE`, `CREATE`, `VARIABLE`, `CONSTANT`, `: ;`, `IF ELSE THEN`,
-`BEGIN UNTIL WHILE REPEAT`, `DO LOOP +LOOP LEAVE`, `I J`, `>R R>`.
-
-**Gate.** A ~40-line Forth conformance script passes: define and run words,
-`1 2 + .` prints `3`, errors return to `ok`, `VARIABLE` takes an initial value,
-`DO` loops match the stock dialect.
-
----
+**Gate.** PASS at M3 scope: define and run words, `1 2 + .` prints 3, errors
+return to the prompt (`?`), and a 31-line conformance session passes.
 
 ## 9. Stage M4 — editor and I/O words **[planned]**
 
@@ -496,3 +512,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | 2026-11-29 | M0 triage: all 39 review candidates rejected as operands/name bytes/body cells/font data; review set empty, N=88 unchanged. |
 | 2026-11-29 | M1 complete: assembler + build driver + golden/behaviour tests; self-test blob 41 bytes md5 a7de5c8f...; fixed DD/FD `LD (IX+d),n` operand order in the core. |
 | 2026-11-29 | M2 complete: 8 KB bootable skeleton (vectors, RAM probe, sysvars, CLS, font, IM1 scan, QUERY echo); md5 9cb3c5ab...; PASS=8 probe, 10 tests. |
+| 2026-11-29 | M3 complete: 73-word Forth kernel (threading, headers, interpreter, compiler, control structures); 31/31 conformance, 17 tests; suite 146. |

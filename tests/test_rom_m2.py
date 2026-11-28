@@ -90,14 +90,15 @@ class TestSyntheticRomM2(unittest.TestCase):
         self.assertEqual(m.bus.screen[0x2E0], ord("A"))
         self.assertEqual(m.bus.screen[0x2E1], ord("A"))
 
-    def test_enter_moves_to_a_new_line(self):
+    def test_enter_starts_a_new_line(self):
+        # M3 replaced the M2 echo loop with the Forth editor: ENTER scrolls
+        # the line up and starts a fresh prompt at row 23.
         m = boot(0)
         press(m, "A")
         press(m, "ENTER")
-        self.assertEqual(m.bus.screen[0x2E0], ord("A"))
-        # CRLF from row 23 wraps to the top line
-        self.assertEqual(r16(m, SCRPOS), 0x2400)
-        self.assertEqual(m.bus.screen[0x000], 0xA0)
+        m.run(20)
+        self.assertEqual(r16(m, SCRPOS), CURSOR)
+        self.assertEqual(m.bus.screen[0x2E0], 0xA0)
 
     def test_frame_counter(self):
         m = boot(0, frames=120)

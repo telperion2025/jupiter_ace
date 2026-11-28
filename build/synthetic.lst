@@ -35,19 +35,19 @@
 0000  F3                     DI
 0001  C3 40 00               JP boot
                 ORG $0008
-0008  C3 AB 00               JP emit                 ; print A at SCRPOS
+0008  C3 AE 00               JP emit                 ; print A at SCRPOS
                 ORG $0010
-0010  C3 E5 00               JP pushde
+0010  C3 E8 00               JP pushde
                 ORG $0018
-0018  C3 F0 00               JP popde
+0018  C3 F3 00               JP popde
                 ORG $0020
-0020  C3 FB 00               JP error
+0020  C3 FE 00               JP error
                 ORG $0028
 0028  C9                     RET
                 ORG $0030
 0030  C9                     RET
                 ORG $0038
-0038  C3 26 01               JP intr
+0038  C3 06 01               JP intr
         
         ; ---------------------------------------------------------------------------
         ; Boot
@@ -67,7 +67,7 @@
 004C  7C                     LD A,H
 004D  32 17 3C               LD ($3C17),A            ; stash the first non-RAM page
                 ; sysvar block
-0050  21 82 01               LD HL,SYSINIT
+0050  21 7D 01               LD HL,SYSINIT
 0053  11 18 3C               LD DE,RAMTOP
 0056  01 28 00               LD BC,40
 0059  ED B0                  LDIR
@@ -77,175 +77,155 @@
 0062  32 18 3C               LD (RAMTOP),A
 0065  ED 7B 18 3C            LD SP,(RAMTOP)
                 ; screen + font
-0069  CD 75 00               CALL cls
-006C  CD 9F 00               CALL fontcopy
-006F  ED 56                  IM 1
-0071  FB                     EI
-0072  C3 06 01               JP query
+0069  CD 78 00               CALL cls
+006C  CD A2 00               CALL fontcopy
+006F  CD A5 01               CALL init_forth
+0072  ED 56                  IM 1
+0074  FB                     EI
+0075  C3 90 08               JP forth
         
         ; ---------------------------------------------------------------------------
         ; Screen
         ; ---------------------------------------------------------------------------
         cls:
-0075  21 00 24               LD HL,$2400
-0078  11 01 24               LD DE,$2401
-007B  01 FF 02               LD BC,$02FF
-007E  36 20                  LD (HL),$20
-0080  ED B0                  LDIR
-0082  AF                     XOR A
-0083  32 00 27               LD ($2700),A
-0086  21 E0 26               LD HL,$26E0              ; prompt row (23)
-0089  22 1C 3C               LD (SCRPOS),HL
-008C  22 1E 3C               LD (INSCRN),HL
-008F  22 20 3C               LD (CURSOR),HL
-0092  22 22 3C               LD (ENDBUF),HL
-0095  22 24 3C               LD (LHALF),HL
-0098  32 2F 3C               LD (XCOORD),A
-009B  32 30 3C               LD (YCOORD),A
-009E  C9                     RET
+0078  21 00 24               LD HL,$2400
+007B  11 01 24               LD DE,$2401
+007E  01 FF 02               LD BC,$02FF
+0081  36 20                  LD (HL),$20
+0083  ED B0                  LDIR
+0085  AF                     XOR A
+0086  32 00 27               LD ($2700),A
+0089  21 E0 26               LD HL,$26E0              ; prompt row (23)
+008C  22 1C 3C               LD (SCRPOS),HL
+008F  22 1E 3C               LD (INSCRN),HL
+0092  22 20 3C               LD (CURSOR),HL
+0095  22 22 3C               LD (ENDBUF),HL
+0098  22 24 3C               LD (LHALF),HL
+009B  32 2F 3C               LD (XCOORD),A
+009E  32 30 3C               LD (YCOORD),A
+00A1  C9                     RET
         
         fontcopy:
-009F  21 00 1C               LD HL,FONT
-00A2  11 00 2C               LD DE,$2C00
-00A5  01 00 04               LD BC,1024
-00A8  ED B0                  LDIR
-00AA  C9                     RET
+00A2  21 00 1C               LD HL,FONT
+00A5  11 00 2C               LD DE,$2C00
+00A8  01 00 04               LD BC,1024
+00AB  ED B0                  LDIR
+00AD  C9                     RET
         
         ; EMIT: A -> (SCRPOS), advance, wrap at the bottom of the screen.
         emit:
-00AB  E5                     PUSH HL
-00AC  2A 1C 3C               LD HL,(SCRPOS)
-00AF  77                     LD (HL),A
-00B0  23                     INC HL
-00B1  7C                     LD A,H
-00B2  FE 27                  CP $27
-00B4  20 03                  JR NZ, emit_ok
-00B6  21 00 24               LD HL,$2400
+00AE  E5                     PUSH HL
+00AF  2A 1C 3C               LD HL,(SCRPOS)
+00B2  77                     LD (HL),A
+00B3  23                     INC HL
+00B4  7C                     LD A,H
+00B5  FE 27                  CP $27
+00B7  20 03                  JR NZ, emit_ok
+00B9  21 00 24               LD HL,$2400
         emit_ok:
-00B9  22 1C 3C               LD (SCRPOS),HL
-00BC  E1                     POP HL
-00BD  C9                     RET
+00BC  22 1C 3C               LD (SCRPOS),HL
+00BF  E1                     POP HL
+00C0  C9                     RET
         
         cursor_on:
-00BE  E5                     PUSH HL
-00BF  2A 1C 3C               LD HL,(SCRPOS)
-00C2  36 A0                  LD (HL),$A0
-00C4  E1                     POP HL
-00C5  C9                     RET
+00C1  E5                     PUSH HL
+00C2  2A 1C 3C               LD HL,(SCRPOS)
+00C5  36 A0                  LD (HL),$A0
+00C7  E1                     POP HL
+00C8  C9                     RET
         
         cursor_off:
-00C6  E5                     PUSH HL
-00C7  2A 1C 3C               LD HL,(SCRPOS)
-00CA  36 20                  LD (HL),$20
-00CC  E1                     POP HL
-00CD  C9                     RET
+00C9  E5                     PUSH HL
+00CA  2A 1C 3C               LD HL,(SCRPOS)
+00CD  36 20                  LD (HL),$20
+00CF  E1                     POP HL
+00D0  C9                     RET
         
         crlf:
-00CE  2A 1C 3C               LD HL,(SCRPOS)
-00D1  7D                     LD A,L
-00D2  E6 E0                  AND $E0
-00D4  6F                     LD L,A
-00D5  11 20 00               LD DE,32
-00D8  19                     ADD HL,DE
-00D9  7C                     LD A,H
-00DA  FE 27                  CP $27
-00DC  38 03                  JR C, crlf_ok
-00DE  21 00 24               LD HL,$2400
+00D1  2A 1C 3C               LD HL,(SCRPOS)
+00D4  7D                     LD A,L
+00D5  E6 E0                  AND $E0
+00D7  6F                     LD L,A
+00D8  11 20 00               LD DE,32
+00DB  19                     ADD HL,DE
+00DC  7C                     LD A,H
+00DD  FE 27                  CP $27
+00DF  38 03                  JR C, crlf_ok
+00E1  21 00 24               LD HL,$2400
         crlf_ok:
-00E1  22 1C 3C               LD (SCRPOS),HL
-00E4  C9                     RET
+00E4  22 1C 3C               LD (SCRPOS),HL
+00E7  C9                     RET
         
         ; ---------------------------------------------------------------------------
         ; Data stack restarts (used by the kernel from M3)
         ; ---------------------------------------------------------------------------
         pushde:
-00E5  2A 3B 3C               LD HL,(SPARE)
-00E8  73                     LD (HL),E
-00E9  23                     INC HL
-00EA  72                     LD (HL),D
-00EB  23                     INC HL
-00EC  22 3B 3C               LD (SPARE),HL
-00EF  C9                     RET
+00E8  2A 3B 3C               LD HL,(SPARE)
+00EB  73                     LD (HL),E
+00EC  23                     INC HL
+00ED  72                     LD (HL),D
+00EE  23                     INC HL
+00EF  22 3B 3C               LD (SPARE),HL
+00F2  C9                     RET
         
         popde:
-00F0  2A 3B 3C               LD HL,(SPARE)
-00F3  2B                     DEC HL
-00F4  56                     LD D,(HL)
-00F5  2B                     DEC HL
-00F6  5E                     LD E,(HL)
-00F7  22 3B 3C               LD (SPARE),HL
-00FA  C9                     RET
+00F3  2A 3B 3C               LD HL,(SPARE)
+00F6  2B                     DEC HL
+00F7  56                     LD D,(HL)
+00F8  2B                     DEC HL
+00F9  5E                     LD E,(HL)
+00FA  22 3B 3C               LD (SPARE),HL
+00FD  C9                     RET
         
         ; ---------------------------------------------------------------------------
         ; Error restart: A = code in the byte after the RST.
         ; ---------------------------------------------------------------------------
         error:
-00FB  E1                     POP HL
-00FC  7E                     LD A,(HL)
-00FD  32 3D 3C               LD (ERRNO),A
-0100  CD 75 00               CALL cls
-0103  C3 06 01               JP query
-        
-        ; ---------------------------------------------------------------------------
-        ; QUERY: wait for a key, echo it, ENTER starts a new line.
-        ; ---------------------------------------------------------------------------
-        query:
-0106  CD BE 00               CALL cursor_on
-        qwait:
-0109  21 28 3C               LD HL,STATIN
-010C  CB 46                  BIT 0,(HL)
-010E  28 F9                  JR Z, qwait
-0110  CB 86                  RES 0,(HL)
-0112  CD C6 00               CALL cursor_off
-0115  3A 26 3C               LD A,(KEYCOD)
-0118  FE 0D                  CP 13
-011A  28 05                  JR Z, qnl
-011C  CD AB 00               CALL emit
-011F  18 E5                  JR query
-        qnl:
-0121  CD CE 00               CALL crlf
-0124  18 E0                  JR query
+00FE  E1                     POP HL
+00FF  7E                     LD A,(HL)
+0100  32 3D 3C               LD (ERRNO),A
+0103  C3 90 08               JP forth
         
         ; ---------------------------------------------------------------------------
         ; 50 Hz interrupt: frame counter + keyboard scan.
         ; ---------------------------------------------------------------------------
         intr:
-0126  F5                     PUSH AF
-0127  C5                     PUSH BC
-0128  D5                     PUSH DE
-0129  E5                     PUSH HL
-012A  21 2B 3C               LD HL,FRAMES
-012D  34                     INC (HL)
-012E  20 0A                  JR NZ, int_scan
-0130  23                     INC HL
-0131  34                     INC (HL)
-0132  20 06                  JR NZ, int_scan
-0134  23                     INC HL
-0135  34                     INC (HL)
-0136  20 02                  JR NZ, int_scan
-0138  23                     INC HL
-0139  34                     INC (HL)
+0106  F5                     PUSH AF
+0107  C5                     PUSH BC
+0108  D5                     PUSH DE
+0109  E5                     PUSH HL
+010A  21 2B 3C               LD HL,FRAMES
+010D  34                     INC (HL)
+010E  20 0A                  JR NZ, int_scan
+0110  23                     INC HL
+0111  34                     INC (HL)
+0112  20 06                  JR NZ, int_scan
+0114  23                     INC HL
+0115  34                     INC (HL)
+0116  20 02                  JR NZ, int_scan
+0118  23                     INC HL
+0119  34                     INC (HL)
         int_scan:
-013A  CD 58 01               CALL keyscan
-013D  B7                     OR A
-013E  28 0E                  JR Z, int_release
-0140  21 26 3C               LD HL,KEYCOD
-0143  BE                     CP (HL)
-0144  28 0C                  JR Z, int_done
-0146  77                     LD (HL),A
-0147  21 28 3C               LD HL,STATIN
-014A  CB C6                  SET 0,(HL)
-014C  18 04                  JR int_done
+011A  CD 38 01               CALL keyscan
+011D  B7                     OR A
+011E  28 0E                  JR Z, int_release
+0120  21 26 3C               LD HL,KEYCOD
+0123  BE                     CP (HL)
+0124  28 0C                  JR Z, int_done
+0126  77                     LD (HL),A
+0127  21 28 3C               LD HL,STATIN
+012A  CB C6                  SET 0,(HL)
+012C  18 04                  JR int_done
         int_release:
-014E  AF                     XOR A
-014F  32 26 3C               LD (KEYCOD),A
+012E  AF                     XOR A
+012F  32 26 3C               LD (KEYCOD),A
         int_done:
-0152  E1                     POP HL
-0153  D1                     POP DE
-0154  C1                     POP BC
-0155  F1                     POP AF
-0156  FB                     EI
-0157  C9                     RET
+0132  E1                     POP HL
+0133  D1                     POP DE
+0134  C1                     POP BC
+0135  F1                     POP AF
+0136  FB                     EI
+0137  C9                     RET
         
         ; ---------------------------------------------------------------------------
         ; Keyboard scan: returns the ASCII code in A, 0 if none.
@@ -253,66 +233,104 @@
         ; bits 0-4 carry the five keys, pressed = low.  Plain layer only for M2.
         ; ---------------------------------------------------------------------------
         keyscan:
-0158  21 AA 01               LD HL,KEYTAB
-015B  06 FE                  LD B,$FE
-015D  0E FE                  LD C,$FE
-015F  1E 08                  LD E,8
+0138  01 FE FE               LD BC,$FEFE
+013B  ED 78                  IN A,(C)
+013D  32 11 3C               LD ($3C11),A
+0140  21 EF 01               LD HL,SYMTAB
+0143  CB 4F                  BIT 1,A
+0145  28 03                  JR Z, ks_go
+0147  21 C7 01               LD HL,KEYTAB
+        ks_go:
+014A  06 FE                  LD B,$FE
+014C  0E FE                  LD C,$FE
+014E  1E 08                  LD E,8
         ks_row:
-0161  ED 78                  IN A,(C)
-0163  2F                     CPL
-0164  E6 1F                  AND $1F
-0166  20 0C                  JR NZ, ks_pressed
-0168  23                     INC HL
-0169  23                     INC HL
-016A  23                     INC HL
-016B  23                     INC HL
-016C  23                     INC HL
-016D  CB 00                  RLC B
-016F  1D                     DEC E
-0170  20 EF                  JR NZ, ks_row
-0172  AF                     XOR A
-0173  C9                     RET
+0150  ED 78                  IN A,(C)
+0152  57                     LD D,A
+0153  78                     LD A,B
+0154  FE FE                  CP $FE
+0156  20 05                  JR NZ, ks_noshift
+0158  7A                     LD A,D
+0159  F6 03                  OR $03                 ; ignore SHIFT / SYMBOL as keys
+015B  18 01                  JR ks_mask_done
+        ks_noshift:
+015D  7A                     LD A,D
+        ks_mask_done:
+015E  2F                     CPL
+015F  E6 1F                  AND $1F
+0161  20 0C                  JR NZ, ks_pressed
+0163  23                     INC HL
+0164  23                     INC HL
+0165  23                     INC HL
+0166  23                     INC HL
+0167  23                     INC HL
+0168  CB 00                  RLC B
+016A  1D                     DEC E
+016B  20 E3                  JR NZ, ks_row
+016D  AF                     XOR A
+016E  C9                     RET
         ks_pressed:
-0174  16 00                  LD D,0
+016F  16 00                  LD D,0
         ks_bit:
-0176  0F                     RRCA
-0177  38 03                  JR C, ks_got
-0179  14                     INC D
-017A  18 FA                  JR ks_bit
+0171  0F                     RRCA
+0172  38 03                  JR C, ks_got
+0174  14                     INC D
+0175  18 FA                  JR ks_bit
         ks_got:
-017C  5A                     LD E,D
-017D  16 00                  LD D,0
-017F  19                     ADD HL,DE
-0180  7E                     LD A,(HL)
-0181  C9                     RET
+0177  5A                     LD E,D
+0178  16 00                  LD D,0
+017A  19                     ADD HL,DE
+017B  7E                     LD A,(HL)
+017C  C9                     RET
         
         ; ---------------------------------------------------------------------------
         ; Sysvar initial block (40 bytes, $3C18-$3C3F)
         ; ---------------------------------------------------------------------------
         SYSINIT:
-0182  00 40                  DW $4000                ; RAMTOP (recomputed at boot)
-0184  00 00                  DW 0                    ; reserved
-0186  E0 26                  DW $26E0                ; SCRPOS
-0188  E0 26                  DW $26E0                ; INSCRN
-018A  E0 26                  DW $26E0                ; CURSOR
-018C  E0 26                  DW $26E0                ; ENDBUF
-018E  E0 26                  DW $26E0                ; L_HALF
-0190  00                     DB 0                    ; KEYCOD
-0191  00                     DB 0                    ; KEYCNT
-0192  00                     DB 0                    ; STATIN
-0193  00 00                  DW 0                    ; EXWRCH
-0195  00 00 00 00            DB 0,0,0,0              ; FRAMES
-0199  00                     DB 0                    ; XCOORD
-019A  00                     DB 0                    ; YCOORD
-019B  4C 3C                  DW $3C4C                ; CURRENT  (M3 fills the FORTH header)
-019D  4C 3C                  DW $3C4C                ; CONTEXT
-019F  4F 3C                  DW $3C4F                ; VOCLNK
-01A1  51 3C                  DW $3C51                ; STKBOT
-01A3  45 3C                  DW $3C45                ; DICT
-01A5  5D 3C                  DW $3C5D                ; SPARE
-01A7  FF                     DB $FF                  ; ERR_NO
-01A8  00                     DB 0                    ; FLAGS
-01A9  0A                     DB 10                   ; BASE
+017D  00 40                  DW $4000                ; RAMTOP (recomputed at boot)
+017F  00 00                  DW 0                    ; reserved
+0181  E0 26                  DW $26E0                ; SCRPOS
+0183  E0 26                  DW $26E0                ; INSCRN
+0185  E0 26                  DW $26E0                ; CURSOR
+0187  E0 26                  DW $26E0                ; ENDBUF
+0189  E0 26                  DW $26E0                ; L_HALF
+018B  00                     DB 0                    ; KEYCOD
+018C  00                     DB 0                    ; KEYCNT
+018D  00                     DB 0                    ; STATIN
+018E  00 00                  DW 0                    ; EXWRCH
+0190  00 00 00 00            DB 0,0,0,0              ; FRAMES
+0194  00                     DB 0                    ; XCOORD
+0195  00                     DB 0                    ; YCOORD
+0196  4C 3C                  DW $3C4C                ; CURRENT  (M3 fills the FORTH header)
+0198  4C 3C                  DW $3C4C                ; CONTEXT
+019A  4F 3C                  DW $3C4F                ; VOCLNK
+019C  51 3C                  DW $3C51                ; STKBOT
+019E  45 3C                  DW $3C45                ; DICT
+01A0  5D 3C                  DW $3C5D                ; SPARE
+01A2  FF                     DB $FF                  ; ERR_NO
+01A3  00                     DB 0                    ; FLAGS
+01A4  0A                     DB 10                   ; BASE
+        
+        ; ---------------------------------------------------------------------------
+        ; RAM vocabulary word: name FORTH, link to the ROM dictionary, param = self
+        ; ---------------------------------------------------------------------------
+        init_forth:
+01A5  21 B7 01               LD HL,FORTH_HDR
+01A8  11 40 3C               LD DE,$3C40
+01AB  01 10 00               LD BC,16
+01AE  ED B0                  LDIR
+01B0  21 80 27               LD HL,$2780            ; compiler control stack
+01B3  22 0E 3C               LD ($3C0E),HL
+01B6  C9                     RET
+        
+        FORTH_HDR:
+01B7  46 4F 52 54 C8         DB $46,$4F,$52,$54,$C8        ; "FORTH"
+01BC  00 00                  DEFW 0
+01BE  2B 17                  DEFW ROM_LAST_LEN
+01C0  05                     DEFB 5
+01C1  28 07                  DEFW P_VOC
+01C3  49 3C                  DEFW $3C49
+01C5  00 00                  DEFW 0
         
         ; ---------------------------------------------------------------------------
         ; Key table: 8 rows x 5 bits, plain layer.
@@ -320,14 +338,2113 @@
         ; SHIFT/SYMBOL are 0 for now; ENTER = 13, SPACE = 32.
         ; ---------------------------------------------------------------------------
         KEYTAB:
-01AA  00 00 5A 58 43         DB 0,0,"Z","X","C"
-01AF  41 53 44 46 47         DB "A","S","D","F","G"
-01B4  51 57 45 52 54         DB "Q","W","E","R","T"
-01B9  31 32 33 34 35         DB "1","2","3","4","5"
-01BE  30 39 38 37 36         DB "0","9","8","7","6"
-01C3  50 4F 49 55 59         DB "P","O","I","U","Y"
-01C8  0D 4C 4B 4A 48         DB 13,"L","K","J","H"
-01CD  20 4D 4E 42 56         DB 32,"M","N","B","V"
+01C7  00 00 5A 58 43         DB 0,0,"Z","X","C"
+01CC  41 53 44 46 47         DB "A","S","D","F","G"
+01D1  51 57 45 52 54         DB "Q","W","E","R","T"
+01D6  31 32 33 34 35         DB "1","2","3","4","5"
+01DB  30 39 38 37 36         DB "0","9","8","7","6"
+01E0  50 4F 49 55 59         DB "P","O","I","U","Y"
+01E5  0D 4C 4B 4A 48         DB 13,"L","K","J","H"
+01EA  20 4D 4E 42 56         DB 32,"M","N","B","V"
+        
+        SYMTAB:
+01EF  00 00 3A 60 3F         DB $00,$00,$3A,$60,$3F
+01F4  7E 7C 5C 7B 7D         DB $7E,$7C,$5C,$7B,$7D
+01F9  00 00 00 3C 3E         DB $00,$00,$00,$3C,$3E
+01FE  21 40 23 24 25         DB $21,$40,$23,$24,$25
+0203  5F 29 28 27 26         DB $5F,$29,$28,$27,$26
+0208  22 3B A9 5D 5B         DB $22,$3B,$A9,$5D,$5B
+020D  00 3D 2B 2D 5E         DB $00,$3D,$2B,$2D,$5E
+0212  00 2E 2C 2A 2F         DB $00,$2E,$2C,$2A,$2F
+        
+        ; ---------------------------------------------------------------------------
+        ; Forth kernel and dictionary
+        ; ---------------------------------------------------------------------------
+        ; SYNTON M3 - Forth kernel
+        ; Clean-room: our own code, executed by our own NEXT/docolon.
+        ;
+        ; Register model
+        ;   IX  interpretation pointer (IP)
+        ;   DE  on entry to a word: its body address (code field + 2)
+        ;   HL  the code address during dispatch
+        ;   data stack   at SPARE, grows up
+        ;   return stack the Z80 SP, grows down
+        ;
+        ; Thread cells hold code-field addresses; mem16(cfa) is DOCOLON for colon
+        ; words or a primitive routine.
+        
+        T0      EQU $3C00
+        T1      EQU $3C01
+        T2      EQU $3C02
+        T3      EQU $3C03
+        T4      EQU $3C04
+        T5      EQU $3C05
+        T6      EQU $3C06
+        T7      EQU $3C07
+        CODE_TMP EQU $3C04             ; 2 bytes
+        VAL_TMP  EQU $3C06             ; 2 bytes
+        LEN_TMP  EQU $3C03             ; 1 byte
+        SRCH_PAD EQU $3C01             ; 2 bytes
+        TEMP    EQU $3C08              ; 4-byte temporary thread
+        INPTR   EQU $3C0C
+        CTRLSP  EQU $3C0E
+        PAGE    EQU $3C17
+        CTRLSTK EQU $2780
+        PAD     EQU $2700
+        
+        ; ---------------------------------------------------------------------------
+                ORG $0300
+        NEXT:
+0300  DD 5E 00               LD E,(IX+0)
+0303  DD 56 01               LD D,(IX+1)
+0306  DD 23                  INC IX
+0308  DD 23                  INC IX
+030A  1A                     LD A,(DE)
+030B  13                     INC DE
+030C  6F                     LD L,A
+030D  1A                     LD A,(DE)
+030E  13                     INC DE
+030F  67                     LD H,A
+0310  E9                     JP (HL)
+        
+        DOCOLON:
+0311  DD E5                  PUSH IX
+0313  D5                     PUSH DE
+0314  DD E1                  POP IX
+0316  C3 00 03               JP NEXT
+        
+        P_EXIT:
+0319  DD E1                  POP IX
+031B  C3 00 03               JP NEXT
+        
+        P_STOP:
+031E  C3 03 09               JP EXEC_DONE
+        
+        ; ---------------------------------------------------------------------------
+        ; data-stack helpers
+        ; ---------------------------------------------------------------------------
+        popbc:
+0321  2A 3B 3C               LD HL,(SPARE)
+0324  2B                     DEC HL
+0325  46                     LD B,(HL)
+0326  2B                     DEC HL
+0327  4E                     LD C,(HL)
+0328  22 3B 3C               LD (SPARE),HL
+032B  C9                     RET
+        
+        pushbc:
+032C  2A 3B 3C               LD HL,(SPARE)
+032F  71                     LD (HL),C
+0330  23                     INC HL
+0331  70                     LD (HL),B
+0332  23                     INC HL
+0333  22 3B 3C               LD (SPARE),HL
+0336  C9                     RET
+        
+        pophl:
+0337  2A 3B 3C               LD HL,(SPARE)
+033A  2B                     DEC HL
+033B  46                     LD B,(HL)
+033C  2B                     DEC HL
+033D  4E                     LD C,(HL)
+033E  22 3B 3C               LD (SPARE),HL
+0341  60                     LD H,B
+0342  69                     LD L,C
+0343  C9                     RET
+        
+        pushhl:
+0344  ED 4B 3B 3C            LD BC,(SPARE)
+0348  7D                     LD A,L
+0349  02                     LD (BC),A
+034A  03                     INC BC
+034B  7C                     LD A,H
+034C  02                     LD (BC),A
+034D  03                     INC BC
+034E  ED 43 3B 3C            LD (SPARE),BC
+0352  C9                     RET
+        
+        ; signed compare: BC < DE ? carry set.  Preserves BC, DE.
+        SCMP:
+0353  C5                     PUSH BC
+0354  D5                     PUSH DE
+0355  78                     LD A,B
+0356  EE 80                  XOR $80
+0358  67                     LD H,A
+0359  79                     LD A,C
+035A  6F                     LD L,A
+035B  D1                     POP DE
+035C  D5                     PUSH DE
+035D  7A                     LD A,D
+035E  EE 80                  XOR $80
+0360  47                     LD B,A
+0361  7B                     LD A,E
+0362  4F                     LD C,A
+0363  7C                     LD A,H
+0364  B8                     CP B
+0365  20 02                  JR NZ, scmp1
+0367  7D                     LD A,L
+0368  B9                     CP C
+        scmp1:
+0369  D1                     POP DE
+036A  C1                     POP BC
+036B  C9                     RET
+        
+        ; HL = HL * DE (low 16 bits)
+        MUL16:
+036C  44                     LD B,H
+036D  4D                     LD C,L
+036E  21 00 00               LD HL,0
+0371  3E 10                  LD A,16
+        m16_loop:
+0373  CB 43                  BIT 0,E
+0375  28 01                  JR Z, m16_skip
+0377  09                     ADD HL,BC
+        m16_skip:
+0378  CB 21                  SLA C
+037A  CB 10                  RL B
+037C  CB 3A                  SRL D
+037E  CB 1B                  RR E
+0380  3D                     DEC A
+0381  20 F0                  JR NZ, m16_loop
+0383  C9                     RET
+        
+        ; unsigned divide: HL / DE -> HL quotient, DE remainder
+        UDIV:
+0384  01 00 00               LD BC,0
+0387  3E 10                  LD A,16
+        ud_loop:
+0389  CB 25                  SLA L
+038B  CB 14                  RL H
+038D  CB 11                  RL C
+038F  CB 10                  RL B
+0391  E5                     PUSH HL
+0392  60                     LD H,B
+0393  69                     LD L,C
+0394  B7                     OR A
+0395  ED 52                  SBC HL,DE
+0397  38 06                  JR C, ud_nosub
+0399  44                     LD B,H
+039A  4D                     LD C,L
+039B  E1                     POP HL
+039C  2C                     INC L
+039D  18 01                  JR ud_next
+        ud_nosub:
+039F  E1                     POP HL
+        ud_next:
+03A0  3D                     DEC A
+03A1  20 E6                  JR NZ, ud_loop
+03A3  50                     LD D,B
+03A4  59                     LD E,C
+03A5  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; stack primitives
+        ; ---------------------------------------------------------------------------
+        P_DUP:
+03A6  DF                     RST $18
+03A7  D7                     RST $10
+03A8  D7                     RST $10
+03A9  C3 00 03               JP NEXT
+        
+        P_DROP:
+03AC  DF                     RST $18
+03AD  C3 00 03               JP NEXT
+        
+        P_SWAP:
+03B0  DF                     RST $18
+03B1  CD 21 03               CALL popbc
+03B4  D7                     RST $10
+03B5  50                     LD D,B
+03B6  59                     LD E,C
+03B7  D7                     RST $10
+03B8  C3 00 03               JP NEXT
+        
+        P_OVER:
+03BB  DF                     RST $18
+03BC  CD 21 03               CALL popbc
+03BF  CD 2C 03               CALL pushbc
+03C2  D7                     RST $10
+03C3  CD 2C 03               CALL pushbc
+03C6  C3 00 03               JP NEXT
+        
+        P_ROT:
+03C9  DF                     RST $18
+03CA  CD 21 03               CALL popbc
+03CD  C5                     PUSH BC
+03CE  D5                     PUSH DE
+03CF  CD 37 03               CALL pophl
+03D2  E5                     PUSH HL
+03D3  C1                     POP BC
+03D4  CD 2C 03               CALL pushbc
+03D7  D1                     POP DE
+03D8  D7                     RST $10
+03D9  E1                     POP HL
+03DA  CD 44 03               CALL pushhl
+03DD  C3 00 03               JP NEXT
+        
+        P_QDUP:
+03E0  DF                     RST $18
+03E1  7A                     LD A,D
+03E2  B3                     OR E
+03E3  CA 00 03               JP Z, NEXT
+03E6  D7                     RST $10
+03E7  D7                     RST $10
+03E8  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; arithmetic / logic
+        ; ---------------------------------------------------------------------------
+        P_ADD:
+03EB  DF                     RST $18
+03EC  CD 21 03               CALL popbc
+03EF  60                     LD H,B
+03F0  69                     LD L,C
+03F1  19                     ADD HL,DE
+03F2  CD 44 03               CALL pushhl
+03F5  C3 00 03               JP NEXT
+        
+        P_SUB:
+03F8  DF                     RST $18
+03F9  CD 21 03               CALL popbc
+03FC  60                     LD H,B
+03FD  69                     LD L,C
+03FE  B7                     OR A
+03FF  ED 52                  SBC HL,DE
+0401  CD 44 03               CALL pushhl
+0404  C3 00 03               JP NEXT
+        
+        P_MUL:
+0407  DF                     RST $18
+0408  CD 21 03               CALL popbc
+040B  60                     LD H,B
+040C  69                     LD L,C
+040D  CD 6C 03               CALL MUL16
+0410  CD 44 03               CALL pushhl
+0413  C3 00 03               JP NEXT
+        
+        P_NEGATE:
+0416  DF                     RST $18
+0417  26 00                  LD H,0
+0419  2E 00                  LD L,0
+041B  B7                     OR A
+041C  ED 52                  SBC HL,DE
+041E  CD 44 03               CALL pushhl
+0421  C3 00 03               JP NEXT
+        
+        P_ABS:
+0424  DF                     RST $18
+0425  CB 7A                  BIT 7,D
+0427  28 07                  JR Z, abs_pos
+0429  7A                     LD A,D
+042A  2F                     CPL
+042B  57                     LD D,A
+042C  7B                     LD A,E
+042D  2F                     CPL
+042E  5F                     LD E,A
+042F  13                     INC DE
+        abs_pos:
+0430  D7                     RST $10
+0431  C3 00 03               JP NEXT
+        
+        P_MIN:
+0434  DF                     RST $18
+0435  CD 21 03               CALL popbc
+0438  CD 53 03               CALL SCMP
+043B  38 04                  JR C, min_a
+043D  D7                     RST $10
+043E  C3 00 03               JP NEXT
+        min_a:
+0441  CD 2C 03               CALL pushbc
+0444  C3 00 03               JP NEXT
+        
+        P_MAX:
+0447  DF                     RST $18
+0448  CD 21 03               CALL popbc
+044B  CD 53 03               CALL SCMP
+044E  38 06                  JR C, max_b
+0450  CD 2C 03               CALL pushbc
+0453  C3 00 03               JP NEXT
+        max_b:
+0456  D7                     RST $10
+0457  C3 00 03               JP NEXT
+        
+        P_EQ:
+045A  DF                     RST $18
+045B  CD 21 03               CALL popbc
+045E  78                     LD A,B
+045F  BA                     CP D
+0460  20 0B                  JR NZ, eq_no
+0462  79                     LD A,C
+0463  BB                     CP E
+0464  20 07                  JR NZ, eq_no
+0466  11 01 00               LD DE,1
+0469  D7                     RST $10
+046A  C3 00 03               JP NEXT
+        eq_no:
+046D  11 00 00               LD DE,0
+0470  D7                     RST $10
+0471  C3 00 03               JP NEXT
+        
+        P_LT:
+0474  DF                     RST $18
+0475  CD 21 03               CALL popbc
+0478  CD 53 03               CALL SCMP
+047B  38 07                  JR C, lt_yes
+047D  11 00 00               LD DE,0
+0480  D7                     RST $10
+0481  C3 00 03               JP NEXT
+        lt_yes:
+0484  11 01 00               LD DE,1
+0487  D7                     RST $10
+0488  C3 00 03               JP NEXT
+        
+        P_GT:
+048B  DF                     RST $18
+048C  CD 21 03               CALL popbc
+048F  60                     LD H,B
+0490  69                     LD L,C
+0491  42                     LD B,D
+0492  4B                     LD C,E
+0493  54                     LD D,H
+0494  5D                     LD E,L
+0495  CD 53 03               CALL SCMP
+0498  38 07                  JR C, gt_yes
+049A  11 00 00               LD DE,0
+049D  D7                     RST $10
+049E  C3 00 03               JP NEXT
+        gt_yes:
+04A1  11 01 00               LD DE,1
+04A4  D7                     RST $10
+04A5  C3 00 03               JP NEXT
+        
+        P_ZEQ:
+04A8  DF                     RST $18
+04A9  7A                     LD A,D
+04AA  B3                     OR E
+04AB  28 07                  JR Z, zeq_yes
+04AD  11 00 00               LD DE,0
+04B0  D7                     RST $10
+04B1  C3 00 03               JP NEXT
+        zeq_yes:
+04B4  11 01 00               LD DE,1
+04B7  D7                     RST $10
+04B8  C3 00 03               JP NEXT
+        
+        P_ZLT:
+04BB  DF                     RST $18
+04BC  CB 7A                  BIT 7,D
+04BE  20 07                  JR NZ, zlt_yes
+04C0  11 00 00               LD DE,0
+04C3  D7                     RST $10
+04C4  C3 00 03               JP NEXT
+        zlt_yes:
+04C7  11 01 00               LD DE,1
+04CA  D7                     RST $10
+04CB  C3 00 03               JP NEXT
+        
+        P_AND:
+04CE  DF                     RST $18
+04CF  CD 21 03               CALL popbc
+04D2  78                     LD A,B
+04D3  A2                     AND D
+04D4  67                     LD H,A
+04D5  79                     LD A,C
+04D6  A3                     AND E
+04D7  6F                     LD L,A
+04D8  CD 44 03               CALL pushhl
+04DB  C3 00 03               JP NEXT
+        
+        P_OR:
+04DE  DF                     RST $18
+04DF  CD 21 03               CALL popbc
+04E2  78                     LD A,B
+04E3  B2                     OR D
+04E4  67                     LD H,A
+04E5  79                     LD A,C
+04E6  B3                     OR E
+04E7  6F                     LD L,A
+04E8  CD 44 03               CALL pushhl
+04EB  C3 00 03               JP NEXT
+        
+        P_XOR:
+04EE  DF                     RST $18
+04EF  CD 21 03               CALL popbc
+04F2  78                     LD A,B
+04F3  AA                     XOR D
+04F4  67                     LD H,A
+04F5  79                     LD A,C
+04F6  AB                     XOR E
+04F7  6F                     LD L,A
+04F8  CD 44 03               CALL pushhl
+04FB  C3 00 03               JP NEXT
+        
+        P_DIVMOD:
+04FE  DF                     RST $18
+04FF  CD 21 03               CALL popbc
+                ; sign of quotient in T0, sign of dividend in T1
+0502  78                     LD A,B
+0503  AA                     XOR D
+0504  E6 80                  AND $80
+0506  32 00 3C               LD (T0),A
+0509  78                     LD A,B
+050A  E6 80                  AND $80
+050C  32 01 3C               LD (T1),A
+                ; abs dividend -> HL
+050F  60                     LD H,B
+0510  69                     LD L,C
+0511  CB 7C                  BIT 7,H
+0513  28 07                  JR Z, dm_a_pos
+0515  7C                     LD A,H
+0516  2F                     CPL
+0517  67                     LD H,A
+0518  7D                     LD A,L
+0519  2F                     CPL
+051A  6F                     LD L,A
+051B  23                     INC HL
+        dm_a_pos:
+                ; abs divisor -> DE
+051C  CB 7A                  BIT 7,D
+051E  28 07                  JR Z, dm_b_pos
+0520  7A                     LD A,D
+0521  2F                     CPL
+0522  57                     LD D,A
+0523  7B                     LD A,E
+0524  2F                     CPL
+0525  5F                     LD E,A
+0526  13                     INC DE
+        dm_b_pos:
+0527  CD 84 03               CALL UDIV              ; HL=quot, DE=rem
+                ; apply remainder sign (dividend)
+052A  E5                     PUSH HL
+052B  3A 01 3C               LD A,(T1)
+052E  B7                     OR A
+052F  28 07                  JR Z, dm_rem_pos
+0531  7A                     LD A,D
+0532  2F                     CPL
+0533  57                     LD D,A
+0534  7B                     LD A,E
+0535  2F                     CPL
+0536  5F                     LD E,A
+0537  13                     INC DE
+        dm_rem_pos:
+0538  E1                     POP HL
+                ; apply quotient sign
+0539  D5                     PUSH DE                ; save remainder
+053A  3A 00 3C               LD A,(T0)
+053D  B7                     OR A
+053E  28 07                  JR Z, dm_quot_pos
+0540  7C                     LD A,H
+0541  2F                     CPL
+0542  67                     LD H,A
+0543  7D                     LD A,L
+0544  2F                     CPL
+0545  6F                     LD L,A
+0546  23                     INC HL
+        dm_quot_pos:
+0547  D1                     POP DE                 ; DE=remainder
+0548  E5                     PUSH HL                ; save quotient (RST $10 clobbers HL)
+0549  D7                     RST $10                ; push remainder
+054A  E1                     POP HL
+054B  54                     LD D,H
+054C  5D                     LD E,L
+054D  D7                     RST $10                ; push quotient
+054E  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; memory
+        ; ---------------------------------------------------------------------------
+        P_FETCH:
+0551  DF                     RST $18
+0552  1A                     LD A,(DE)
+0553  13                     INC DE
+0554  6F                     LD L,A
+0555  1A                     LD A,(DE)
+0556  67                     LD H,A
+0557  CD 44 03               CALL pushhl
+055A  C3 00 03               JP NEXT
+        
+        P_STORE:
+055D  DF                     RST $18
+055E  CD 21 03               CALL popbc
+0561  79                     LD A,C
+0562  12                     LD (DE),A
+0563  13                     INC DE
+0564  78                     LD A,B
+0565  12                     LD (DE),A
+0566  C3 00 03               JP NEXT
+        
+        P_CFETCH:
+0569  DF                     RST $18
+056A  1A                     LD A,(DE)
+056B  5F                     LD E,A
+056C  16 00                  LD D,0
+056E  D7                     RST $10
+056F  C3 00 03               JP NEXT
+        
+        P_CSTORE:
+0572  DF                     RST $18
+0573  CD 21 03               CALL popbc
+0576  79                     LD A,C
+0577  12                     LD (DE),A
+0578  C3 00 03               JP NEXT
+        
+        P_HERE:
+057B  2A 37 3C               LD HL,(STKBOT)
+057E  CD 44 03               CALL pushhl
+0581  C3 00 03               JP NEXT
+        
+        P_ALLOT:
+0584  DF                     RST $18
+0585  2A 37 3C               LD HL,(STKBOT)
+0588  19                     ADD HL,DE
+0589  22 37 3C               LD (STKBOT),HL
+058C  CD A3 05               CALL ADJUST_SPARE
+058F  C3 00 03               JP NEXT
+        
+        P_COMMA:
+0592  DF                     RST $18
+0593  2A 37 3C               LD HL,(STKBOT)
+0596  73                     LD (HL),E
+0597  23                     INC HL
+0598  72                     LD (HL),D
+0599  23                     INC HL
+059A  22 37 3C               LD (STKBOT),HL
+059D  CD A3 05               CALL ADJUST_SPARE
+05A0  C3 00 03               JP NEXT
+        
+        ADJUST_SPARE:
+05A3  2A 37 3C               LD HL,(STKBOT)
+05A6  11 0C 00               LD DE,12
+05A9  19                     ADD HL,DE
+05AA  22 3B 3C               LD (SPARE),HL
+05AD  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; output
+        ; ---------------------------------------------------------------------------
+        P_EMIT:
+05AE  DF                     RST $18
+05AF  7B                     LD A,E
+05B0  CD AE 00               CALL emit
+05B3  C3 00 03               JP NEXT
+        
+        P_CR:
+05B6  CD D1 00               CALL crlf
+05B9  C3 00 03               JP NEXT
+        
+        P_SPACE:
+05BC  3E 20                  LD A,32
+05BE  CD AE 00               CALL emit
+05C1  C3 00 03               JP NEXT
+        
+        P_TYPE:
+05C4  DF                     RST $18
+05C5  CD 21 03               CALL popbc
+        type_loop:
+05C8  78                     LD A,B
+05C9  B1                     OR C
+05CA  28 08                  JR Z, type_done
+05CC  1A                     LD A,(DE)
+05CD  CD AE 00               CALL emit
+05D0  13                     INC DE
+05D1  0B                     DEC BC
+05D2  18 F4                  JR type_loop
+        type_done:
+05D4  C3 00 03               JP NEXT
+        
+        P_SPACES:
+05D7  DF                     RST $18
+        sp_loop:
+05D8  7A                     LD A,D
+05D9  B3                     OR E
+05DA  28 08                  JR Z, sp_done
+05DC  3E 20                  LD A,32
+05DE  CD AE 00               CALL emit
+05E1  1B                     DEC DE
+05E2  18 F4                  JR sp_loop
+        sp_done:
+05E4  C3 00 03               JP NEXT
+        
+        P_DOT:
+05E7  DF                     RST $18
+05E8  CD EE 05               CALL print_num
+05EB  C3 00 03               JP NEXT
+        
+        ; print DE as signed decimal
+        print_num:
+05EE  3E 00                  LD A,0
+05F0  32 06 3C               LD (T6),A              ; started flag
+05F3  CB 7A                  BIT 7,D
+05F5  28 0C                  JR Z, pn_1
+05F7  3E 2D                  LD A,'-'
+05F9  CD AE 00               CALL emit
+05FC  7A                     LD A,D
+05FD  2F                     CPL
+05FE  57                     LD D,A
+05FF  7B                     LD A,E
+0600  2F                     CPL
+0601  5F                     LD E,A
+0602  13                     INC DE
+        pn_1:
+0603  01 10 27               LD BC,10000
+0606  CD 22 06               CALL pdigit
+0609  01 E8 03               LD BC,1000
+060C  CD 22 06               CALL pdigit
+060F  01 64 00               LD BC,100
+0612  CD 22 06               CALL pdigit
+0615  01 0A 00               LD BC,10
+0618  CD 22 06               CALL pdigit
+061B  01 01 00               LD BC,1
+061E  CD 22 06               CALL pdigit
+0621  C9                     RET
+        
+        pdigit:
+0622  3E 00                  LD A,0
+        pd_loop:
+0624  E5                     PUSH HL
+0625  62                     LD H,D
+0626  6B                     LD L,E
+0627  B7                     OR A
+0628  ED 42                  SBC HL,BC
+062A  38 06                  JR C, pd_less
+062C  54                     LD D,H
+062D  5D                     LD E,L
+062E  E1                     POP HL
+062F  3C                     INC A
+0630  18 F2                  JR pd_loop
+        pd_less:
+0632  E1                     POP HL
+0633  32 07 3C               LD (T7),A              ; digit
+0636  B7                     OR A
+0637  20 0C                  JR NZ, pd_show
+0639  3A 06 3C               LD A,(T6)
+063C  B7                     OR A
+063D  20 06                  JR NZ, pd_show
+063F  78                     LD A,B
+0640  B1                     OR C
+0641  FE 01                  CP 1
+0643  20 0D                  JR NZ, pd_ret
+        pd_show:
+0645  3E 01                  LD A,1
+0647  32 06 3C               LD (T6),A
+064A  3A 07 3C               LD A,(T7)
+064D  C6 30                  ADD A,'0'
+064F  CD AE 00               CALL emit
+        pd_ret:
+0652  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; return stack / loops
+        ; ---------------------------------------------------------------------------
+        P_TOR:
+0653  DF                     RST $18
+0654  D5                     PUSH DE
+0655  C3 00 03               JP NEXT
+        
+        P_FROMR:
+0658  D1                     POP DE
+0659  D7                     RST $10
+065A  C3 00 03               JP NEXT
+        
+        P_I:
+065D  21 00 00               LD HL,0
+0660  39                     ADD HL,SP
+0661  5E                     LD E,(HL)
+0662  23                     INC HL
+0663  56                     LD D,(HL)
+0664  D7                     RST $10
+0665  C3 00 03               JP NEXT
+        
+        P_DO:
+0668  DF                     RST $18
+0669  CD 21 03               CALL popbc
+066C  C5                     PUSH BC
+066D  D5                     PUSH DE
+066E  78                     LD A,B
+066F  BA                     CP D
+0670  20 12                  JR NZ, do_cont
+0672  79                     LD A,C
+0673  BB                     CP E
+0674  20 0E                  JR NZ, do_cont
+0676  C1                     POP BC
+0677  C1                     POP BC
+0678  DD 5E 00               LD E,(IX+0)
+067B  DD 56 01               LD D,(IX+1)
+067E  DD 23                  INC IX
+0680  DD 23                  INC IX
+0682  DD 19                  ADD IX,DE
+        do_cont:
+0684  DD 23                  INC IX
+0686  DD 23                  INC IX
+0688  C3 00 03               JP NEXT
+        
+        P_LOOP:
+068B  21 00 00               LD HL,0
+068E  39                     ADD HL,SP
+068F  5E                     LD E,(HL)
+0690  23                     INC HL
+0691  56                     LD D,(HL)
+0692  13                     INC DE
+0693  72                     LD (HL),D
+0694  2B                     DEC HL
+0695  73                     LD (HL),E
+0696  21 00 00               LD HL,0
+0699  39                     ADD HL,SP
+069A  23                     INC HL
+069B  23                     INC HL
+069C  7E                     LD A,(HL)
+069D  BB                     CP E
+069E  20 0E                  JR NZ, loop_cont
+06A0  23                     INC HL
+06A1  7E                     LD A,(HL)
+06A2  BA                     CP D
+06A3  20 09                  JR NZ, loop_cont
+06A5  C1                     POP BC
+06A6  C1                     POP BC
+06A7  DD 23                  INC IX
+06A9  DD 23                  INC IX
+06AB  C3 00 03               JP NEXT
+        loop_cont:
+06AE  DD 5E 00               LD E,(IX+0)
+06B1  DD 56 01               LD D,(IX+1)
+06B4  DD 23                  INC IX
+06B6  DD 23                  INC IX
+06B8  DD 19                  ADD IX,DE
+06BA  C3 00 03               JP NEXT
+        
+        P_LEAVE:
+06BD  C1                     POP BC
+06BE  C1                     POP BC
+06BF  DD 5E 00               LD E,(IX+0)
+06C2  DD 56 01               LD D,(IX+1)
+06C5  DD 23                  INC IX
+06C7  DD 23                  INC IX
+06C9  DD 19                  ADD IX,DE
+06CB  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; literals / branches
+        ; ---------------------------------------------------------------------------
+        P_LIT:
+06CE  DD 5E 00               LD E,(IX+0)
+06D1  DD 56 01               LD D,(IX+1)
+06D4  DD 23                  INC IX
+06D6  DD 23                  INC IX
+06D8  D7                     RST $10
+06D9  C3 00 03               JP NEXT
+        
+        P_BRANCH:
+06DC  DD 5E 00               LD E,(IX+0)
+06DF  DD 56 01               LD D,(IX+1)
+06E2  DD 23                  INC IX
+06E4  DD 23                  INC IX
+06E6  DD 19                  ADD IX,DE
+06E8  C3 00 03               JP NEXT
+        
+        P_QBRANCH:
+06EB  DF                     RST $18
+06EC  7A                     LD A,D
+06ED  B3                     OR E
+06EE  20 0F                  JR NZ, qb_skip
+06F0  DD 5E 00               LD E,(IX+0)
+06F3  DD 56 01               LD D,(IX+1)
+06F6  DD 23                  INC IX
+06F8  DD 23                  INC IX
+06FA  DD 19                  ADD IX,DE
+06FC  C3 00 03               JP NEXT
+        qb_skip:
+06FF  DD 23                  INC IX
+0701  DD 23                  INC IX
+0703  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; string output: DE points at the inline length + text
+        ; ---------------------------------------------------------------------------
+        P_DOTQ:
+0706  DD 7E 00               LD A,(IX+0)
+0709  47                     LD B,A
+070A  DD 23                  INC IX
+        pdotq_loop:
+070C  DD 7E 00               LD A,(IX+0)
+070F  CD AE 00               CALL emit
+0712  DD 23                  INC IX
+0714  10 F6                  DJNZ pdotq_loop
+0716  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; body-address / constant words
+        ; ---------------------------------------------------------------------------
+        P_DOBODY:
+0719  D7                     RST $10
+071A  C3 00 03               JP NEXT
+        
+        P_DOCONST:
+071D  1A                     LD A,(DE)
+071E  13                     INC DE
+071F  6F                     LD L,A
+0720  1A                     LD A,(DE)
+0721  67                     LD H,A
+0722  CD 44 03               CALL pushhl
+0725  C3 00 03               JP NEXT
+        
+        P_VOC:
+0728  C3 00 03               JP NEXT
+        
+        P_BASE:
+072B  11 3F 3C               LD DE,$3C3F
+072E  D7                     RST $10
+072F  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; WORD / FIND / NUMBER
+        ; ---------------------------------------------------------------------------
+        P_WORD:
+0732  CD 39 07               CALL word
+0735  D7                     RST $10
+0736  C3 00 03               JP NEXT
+        
+        word:
+0739  2A 0C 3C               LD HL,(INPTR)
+073C  ED 4B 22 3C            LD BC,(ENDBUF)
+        w_skip:
+0740  7C                     LD A,H
+0741  B8                     CP B
+0742  20 04                  JR NZ, w_chk
+0744  7D                     LD A,L
+0745  B9                     CP C
+0746  28 08                  JR Z, w_none
+        w_chk:
+0748  7E                     LD A,(HL)
+0749  FE 20                  CP 32
+074B  20 0A                  JR NZ, w_start
+074D  23                     INC HL
+074E  18 F0                  JR w_skip
+        w_none:
+0750  22 0C 3C               LD (INPTR),HL
+0753  11 00 00               LD DE,0
+0756  C9                     RET
+        w_start:
+0757  22 0C 3C               LD (INPTR),HL
+075A  11 00 27               LD DE,PAD
+075D  AF                     XOR A
+075E  12                     LD (DE),A
+075F  13                     INC DE
+        w_copy:
+0760  7C                     LD A,H
+0761  B8                     CP B
+0762  20 04                  JR NZ, w_c1
+0764  7D                     LD A,L
+0765  B9                     CP C
+0766  28 11                  JR Z, w_done
+        w_c1:
+0768  7E                     LD A,(HL)
+0769  FE 20                  CP 32
+076B  28 0C                  JR Z, w_done
+076D  12                     LD (DE),A
+076E  13                     INC DE
+076F  23                     INC HL
+0770  3A 00 27               LD A,(PAD)
+0773  3C                     INC A
+0774  32 00 27               LD (PAD),A
+0777  18 E7                  JR w_copy
+        w_done:
+0779  22 0C 3C               LD (INPTR),HL
+077C  11 00 27               LD DE,PAD
+077F  C9                     RET
+        
+        ; DE = PAD -> DE = cfa or 0
+        P_FIND:
+0780  DF                     RST $18
+0781  CD 88 07               CALL search
+0784  D7                     RST $10
+0785  C3 00 03               JP NEXT
+        
+        search:
+0788  1A                     LD A,(DE)
+0789  32 00 3C               LD (T0),A
+078C  ED 53 01 3C            LD (SRCH_PAD),DE
+0790  B7                     OR A
+0791  28 46                  JR Z, s_none
+0793  D5                     PUSH DE
+0794  2A 33 3C               LD HL,(CONTEXT)
+0797  7E                     LD A,(HL)
+0798  23                     INC HL
+0799  66                     LD H,(HL)
+079A  6F                     LD L,A
+        s_loop:
+079B  7C                     LD A,H
+079C  B5                     OR L
+079D  28 39                  JR Z, s_none_pop
+079F  7E                     LD A,(HL)
+07A0  E6 3F                  AND $3F
+07A2  47                     LD B,A
+07A3  3A 00 3C               LD A,(T0)
+07A6  B8                     CP B
+07A7  20 27                  JR NZ, s_next
+07A9  E5                     PUSH HL
+07AA  3A 00 3C               LD A,(T0)
+07AD  47                     LD B,A
+07AE  5F                     LD E,A
+07AF  16 00                  LD D,0
+07B1  B7                     OR A
+07B2  ED 52                  SBC HL,DE
+07B4  2B                     DEC HL
+07B5  2B                     DEC HL
+07B6  2B                     DEC HL
+07B7  2B                     DEC HL
+07B8  ED 5B 01 3C            LD DE,(SRCH_PAD)
+07BC  13                     INC DE
+        s_cmp:
+07BD  1A                     LD A,(DE)
+07BE  4F                     LD C,A
+07BF  7E                     LD A,(HL)
+07C0  E6 7F                  AND $7F
+07C2  B9                     CP C
+07C3  20 0A                  JR NZ, s_mismatch
+07C5  13                     INC DE
+07C6  23                     INC HL
+07C7  05                     DEC B
+07C8  20 F3                  JR NZ, s_cmp
+07CA  E1                     POP HL
+07CB  23                     INC HL
+07CC  EB                     EX DE,HL
+07CD  E1                     POP HL
+07CE  C9                     RET
+        s_mismatch:
+07CF  E1                     POP HL
+        s_next:
+07D0  2B                     DEC HL
+07D1  2B                     DEC HL
+07D2  7E                     LD A,(HL)
+07D3  23                     INC HL
+07D4  66                     LD H,(HL)
+07D5  6F                     LD L,A
+07D6  18 C3                  JR s_loop
+        s_none_pop:
+07D8  E1                     POP HL
+        s_none:
+07D9  11 00 00               LD DE,0
+07DC  C9                     RET
+        
+        ; DE = PAD -> A=1, DE=value | A=0
+        P_NUMBER:
+07DD  DF                     RST $18
+07DE  CD E7 07               CALL number
+07E1  F5                     PUSH AF
+07E2  D7                     RST $10
+07E3  F1                     POP AF
+07E4  C3 00 03               JP NEXT
+        
+        number:
+07E7  1A                     LD A,(DE)
+07E8  32 00 3C               LD (T0),A
+07EB  B7                     OR A
+07EC  28 6E                  JR Z, num_fail
+07EE  13                     INC DE
+07EF  21 00 00               LD HL,0
+07F2  AF                     XOR A
+07F3  32 01 3C               LD (T1),A
+07F6  1A                     LD A,(DE)
+07F7  FE 2D                  CP '-'
+07F9  20 10                  JR NZ, num_start
+07FB  3E 01                  LD A,1
+07FD  32 01 3C               LD (T1),A
+0800  13                     INC DE
+0801  3A 00 3C               LD A,(T0)
+0804  3D                     DEC A
+0805  32 00 3C               LD (T0),A
+0808  B7                     OR A
+0809  28 51                  JR Z, num_fail
+        num_start:
+080B  3A 3F 3C               LD A,(BASE)
+080E  32 03 3C               LD (T3),A
+        num_loop:
+0811  1A                     LD A,(DE)
+0812  D6 30                  SUB '0'
+0814  FE 0A                  CP 10
+0816  38 09                  JR C, num_dig
+0818  1A                     LD A,(DE)
+0819  D6 41                  SUB 'A'
+081B  FE 1A                  CP 26
+081D  30 3D                  JR NC, num_fail
+081F  C6 0A                  ADD A,10
+        num_dig:
+0821  32 02 3C               LD (T2),A
+0824  3A 03 3C               LD A,(T3)
+0827  47                     LD B,A
+0828  3A 02 3C               LD A,(T2)
+082B  B8                     CP B
+082C  30 2E                  JR NC, num_fail
+082E  D5                     PUSH DE
+082F  16 00                  LD D,0
+0831  3A 03 3C               LD A,(T3)
+0834  5F                     LD E,A
+0835  CD 6C 03               CALL MUL16
+0838  D1                     POP DE
+0839  3A 02 3C               LD A,(T2)
+083C  4F                     LD C,A
+083D  06 00                  LD B,0
+083F  09                     ADD HL,BC
+0840  13                     INC DE
+0841  3A 00 3C               LD A,(T0)
+0844  3D                     DEC A
+0845  32 00 3C               LD (T0),A
+0848  20 C7                  JR NZ, num_loop
+084A  3A 01 3C               LD A,(T1)
+084D  B7                     OR A
+084E  28 07                  JR Z, num_ok
+0850  7C                     LD A,H
+0851  2F                     CPL
+0852  67                     LD H,A
+0853  7D                     LD A,L
+0854  2F                     CPL
+0855  6F                     LD L,A
+0856  23                     INC HL
+        num_ok:
+0857  54                     LD D,H
+0858  5D                     LD E,L
+0859  3E 01                  LD A,1
+085B  C9                     RET
+        num_fail:
+085C  AF                     XOR A
+085D  11 00 00               LD DE,0
+0860  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; EXECUTE: run a cfa and return to the current thread
+        ; ---------------------------------------------------------------------------
+        P_EXECUTE:
+0861  DF                     RST $18
+0862  DD E5                  PUSH IX
+0864  21 08 3C               LD HL,TEMP
+0867  73                     LD (HL),E
+0868  23                     INC HL
+0869  72                     LD (HL),D
+086A  23                     INC HL
+086B  01 09 14               LD BC,W_EXIT+1
+086E  71                     LD (HL),C
+086F  23                     INC HL
+0870  70                     LD (HL),B
+0871  DD 21 08 3C            LD IX,TEMP
+0875  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; tick: parse a name and push its cfa
+        ; ---------------------------------------------------------------------------
+        P_TICK:
+0878  CD 39 07               CALL word
+087B  7B                     LD A,E
+087C  B2                     OR D
+087D  28 0B                  JR Z, tick_none
+087F  CD 88 07               CALL search
+0882  7B                     LD A,E
+0883  B2                     OR D
+0884  28 04                  JR Z, tick_none
+0886  D7                     RST $10
+0887  C3 00 03               JP NEXT
+        tick_none:
+088A  CD 3A 09               CALL print_q
+088D  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; interpreter
+        ; ---------------------------------------------------------------------------
+        forth:
+0890  CD 9A 0B               CALL newline
+        prompt:
+0893  CD C1 00               CALL cursor_on
+        wait_key:
+0896  21 28 3C               LD HL,STATIN
+0899  CB 46                  BIT 0,(HL)
+089B  28 F9                  JR Z, wait_key
+089D  CB 86                  RES 0,(HL)
+089F  CD C9 00               CALL cursor_off
+08A2  3A 26 3C               LD A,(KEYCOD)
+08A5  FE 0D                  CP 13
+08A7  28 21                  JR Z, do_enter
+08A9  FE 08                  CP 8
+08AB  28 06                  JR Z, do_bs
+08AD  CD AE 00               CALL emit
+08B0  C3 93 08               JP prompt
+        do_bs:
+08B3  2A 1C 3C               LD HL,(SCRPOS)
+08B6  11 E0 26               LD DE,$26E0
+08B9  B7                     OR A
+08BA  ED 52                  SBC HL,DE
+08BC  28 D5                  JR Z, prompt
+08BE  2A 1C 3C               LD HL,(SCRPOS)
+08C1  2B                     DEC HL
+08C2  22 1C 3C               LD (SCRPOS),HL
+08C5  36 20                  LD (HL),32
+08C7  C3 93 08               JP prompt
+        do_enter:
+08CA  2A 1C 3C               LD HL,(SCRPOS)
+08CD  22 22 3C               LD (ENDBUF),HL
+08D0  21 E0 26               LD HL,$26E0
+08D3  22 0C 3C               LD (INPTR),HL
+08D6  CD DF 08               CALL interpret
+08D9  CD B1 0B               CALL scroll
+08DC  C3 90 08               JP forth
+        
+        interpret:
+08DF  CD 39 07               CALL word
+08E2  7B                     LD A,E
+08E3  B2                     OR D
+08E4  C8                     RET Z
+08E5  CD 88 07               CALL search
+08E8  7B                     LD A,E
+08E9  B2                     OR D
+08EA  28 1A                  JR Z, not_found
+08EC  3A 3E 3C               LD A,(FLAGS)
+08EF  E6 40                  AND $40
+08F1  28 0D                  JR Z, do_exec
+08F3  1B                     DEC DE
+08F4  1A                     LD A,(DE)
+08F5  13                     INC DE
+08F6  E6 40                  AND $40
+08F8  20 06                  JR NZ, do_exec
+08FA  CD 40 09               CALL compile_cell
+08FD  C3 DF 08               JP interpret
+        do_exec:
+0900  C3 24 09               JP EXEC_WORD
+        EXEC_DONE:
+0903  C3 DF 08               JP interpret
+        not_found:
+0906  11 00 27               LD DE,PAD
+0909  CD E7 07               CALL number
+090C  B7                     OR A
+090D  28 11                  JR Z, bad_word
+090F  3A 3E 3C               LD A,(FLAGS)
+0912  E6 40                  AND $40
+0914  28 06                  JR Z, push_num
+0916  CD 4E 09               CALL compile_lit
+0919  C3 DF 08               JP interpret
+        push_num:
+091C  D7                     RST $10
+091D  C3 DF 08               JP interpret
+        bad_word:
+0920  CD 3A 09               CALL print_q
+0923  C9                     RET
+        
+        ; DE = cfa; run it and come back to EXEC_DONE
+        EXEC_WORD:
+0924  21 08 3C               LD HL,TEMP
+0927  73                     LD (HL),E
+0928  23                     INC HL
+0929  72                     LD (HL),D
+092A  23                     INC HL
+092B  01 38 09               LD BC,STOP_CF
+092E  71                     LD (HL),C
+092F  23                     INC HL
+0930  70                     LD (HL),B
+0931  DD 21 08 3C            LD IX,TEMP
+0935  C3 00 03               JP NEXT
+        STOP_CF:
+0938  1E 03                  DEFW P_STOP
+        
+        print_q:
+093A  3E 3F                  LD A,'?'
+093C  CD AE 00               CALL emit
+093F  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; compiler support
+        ; ---------------------------------------------------------------------------
+        compile_cell:
+0940  2A 37 3C               LD HL,(STKBOT)
+0943  73                     LD (HL),E
+0944  23                     INC HL
+0945  72                     LD (HL),D
+0946  23                     INC HL
+0947  22 37 3C               LD (STKBOT),HL
+094A  CD A3 05               CALL ADJUST_SPARE
+094D  C9                     RET
+        
+        compile_lit:
+094E  D5                     PUSH DE
+094F  11 13 14               LD DE,W_LIT+1
+0952  CD 40 09               CALL compile_cell
+0955  D1                     POP DE
+0956  CD 40 09               CALL compile_cell
+0959  C9                     RET
+        
+        cpush:
+095A  ED 4B 0E 3C            LD BC,(CTRLSP)
+095E  7D                     LD A,L
+095F  02                     LD (BC),A
+0960  03                     INC BC
+0961  7C                     LD A,H
+0962  02                     LD (BC),A
+0963  03                     INC BC
+0964  ED 43 0E 3C            LD (CTRLSP),BC
+0968  C9                     RET
+        
+        cpop:
+0969  ED 4B 0E 3C            LD BC,(CTRLSP)
+096D  0B                     DEC BC
+096E  0A                     LD A,(BC)
+096F  67                     LD H,A
+0970  0B                     DEC BC
+0971  0A                     LD A,(BC)
+0972  6F                     LD L,A
+0973  ED 43 0E 3C            LD (CTRLSP),BC
+0977  C9                     RET
+        
+        ; BC = offset address, DE = target
+        patch:
+0978  D5                     PUSH DE
+0979  03                     INC BC
+097A  03                     INC BC
+097B  60                     LD H,B
+097C  69                     LD L,C
+097D  B7                     OR A
+097E  ED 52                  SBC HL,DE
+0980  7C                     LD A,H
+0981  2F                     CPL
+0982  67                     LD H,A
+0983  7D                     LD A,L
+0984  2F                     CPL
+0985  6F                     LD L,A
+0986  23                     INC HL
+0987  D1                     POP DE
+0988  0B                     DEC BC
+0989  0B                     DEC BC
+098A  7D                     LD A,L
+098B  02                     LD (BC),A
+098C  03                     INC BC
+098D  7C                     LD A,H
+098E  02                     LD (BC),A
+098F  C9                     RET
+        
+        ; ---------------------------------------------------------------------------
+        ; defining words
+        ; ---------------------------------------------------------------------------
+        C_COLON:
+0990  CD 39 07               CALL word
+0993  7B                     LD A,E
+0994  B2                     OR D
+0995  28 11                  JR Z, c_colon_done
+0997  11 11 03               LD DE,DOCOLON
+099A  CD ED 0A               CALL create_header
+099D  22 37 3C               LD (STKBOT),HL
+09A0  CD A3 05               CALL ADJUST_SPARE
+09A3  21 3E 3C               LD HL,FLAGS
+09A6  CB F6                  SET 6,(HL)
+        c_colon_done:
+09A8  C3 00 03               JP NEXT
+        
+        C_SEMI:
+09AB  11 09 14               LD DE,W_EXIT+1
+09AE  CD 40 09               CALL compile_cell
+09B1  21 3E 3C               LD HL,FLAGS
+09B4  CB B6                  RES 6,(HL)
+09B6  11 D8 0B               LD DE,MSG_OK
+09B9  01 03 00               LD BC,3
+09BC  CD CD 0B               CALL print_type
+09BF  C3 00 03               JP NEXT
+        
+        C_IF:
+09C2  11 2E 14               LD DE,W_QBRANCH+1
+09C5  CD 40 09               CALL compile_cell
+09C8  2A 37 3C               LD HL,(STKBOT)
+09CB  CD 5A 09               CALL cpush
+09CE  23                     INC HL
+09CF  23                     INC HL
+09D0  22 37 3C               LD (STKBOT),HL
+09D3  CD A3 05               CALL ADJUST_SPARE
+09D6  C3 00 03               JP NEXT
+        
+        C_THEN:
+09D9  CD 69 09               CALL cpop
+09DC  E5                     PUSH HL
+09DD  ED 5B 37 3C            LD DE,(STKBOT)
+09E1  C1                     POP BC
+09E2  CD 78 09               CALL patch
+09E5  C3 00 03               JP NEXT
+        
+        C_ELSE:
+09E8  11 20 14               LD DE,W_BRANCH+1
+09EB  CD 40 09               CALL compile_cell
+09EE  2A 37 3C               LD HL,(STKBOT)
+09F1  E5                     PUSH HL
+09F2  23                     INC HL
+09F3  23                     INC HL
+09F4  22 37 3C               LD (STKBOT),HL
+09F7  CD A3 05               CALL ADJUST_SPARE
+09FA  CD 69 09               CALL cpop
+09FD  E5                     PUSH HL
+09FE  C1                     POP BC
+09FF  D1                     POP DE
+0A00  13                     INC DE
+0A01  13                     INC DE
+0A02  CD 78 09               CALL patch
+0A05  2A 37 3C               LD HL,(STKBOT)
+0A08  2B                     DEC HL
+0A09  2B                     DEC HL
+0A0A  CD 5A 09               CALL cpush
+0A0D  C3 00 03               JP NEXT
+        
+        C_BEGIN:
+0A10  2A 37 3C               LD HL,(STKBOT)
+0A13  CD 5A 09               CALL cpush
+0A16  C3 00 03               JP NEXT
+        
+        C_UNTIL:
+0A19  11 2E 14               LD DE,W_QBRANCH+1
+0A1C  CD 40 09               CALL compile_cell
+0A1F  ED 4B 37 3C            LD BC,(STKBOT)
+0A23  C5                     PUSH BC
+0A24  CD 69 09               CALL cpop
+0A27  54                     LD D,H
+0A28  5D                     LD E,L
+0A29  C1                     POP BC
+0A2A  CD 78 09               CALL patch
+0A2D  2A 37 3C               LD HL,(STKBOT)
+0A30  23                     INC HL
+0A31  23                     INC HL
+0A32  22 37 3C               LD (STKBOT),HL
+0A35  CD A3 05               CALL ADJUST_SPARE
+0A38  C3 00 03               JP NEXT
+        
+        C_DO:
+0A3B  11 39 14               LD DE,W_PARENDO+1
+0A3E  CD 40 09               CALL compile_cell
+0A41  2A 37 3C               LD HL,(STKBOT)
+0A44  CD 5A 09               CALL cpush
+0A47  23                     INC HL
+0A48  23                     INC HL
+0A49  22 37 3C               LD (STKBOT),HL
+0A4C  CD A3 05               CALL ADJUST_SPARE
+0A4F  2A 37 3C               LD HL,(STKBOT)
+0A52  CD 5A 09               CALL cpush
+0A55  C3 00 03               JP NEXT
+        
+        C_LOOP:
+0A58  11 46 14               LD DE,W_PARENLOOP+1
+0A5B  CD 40 09               CALL compile_cell
+0A5E  ED 4B 37 3C            LD BC,(STKBOT)
+0A62  C5                     PUSH BC
+0A63  CD 69 09               CALL cpop
+0A66  54                     LD D,H
+0A67  5D                     LD E,L
+0A68  C1                     POP BC
+0A69  CD 78 09               CALL patch
+0A6C  2A 37 3C               LD HL,(STKBOT)
+0A6F  23                     INC HL
+0A70  23                     INC HL
+0A71  22 37 3C               LD (STKBOT),HL
+0A74  CD A3 05               CALL ADJUST_SPARE
+0A77  CD 69 09               CALL cpop
+0A7A  E5                     PUSH HL
+0A7B  C1                     POP BC
+0A7C  ED 5B 37 3C            LD DE,(STKBOT)
+0A80  CD 78 09               CALL patch
+0A83  C3 00 03               JP NEXT
+        
+        C_LPAREN:
+0A86  2A 0C 3C               LD HL,(INPTR)
+0A89  ED 4B 22 3C            LD BC,(ENDBUF)
+        lp_loop:
+0A8D  7C                     LD A,H
+0A8E  B8                     CP B
+0A8F  20 04                  JR NZ, lp_chk
+0A91  7D                     LD A,L
+0A92  B9                     CP C
+0A93  28 06                  JR Z, lp_done
+        lp_chk:
+0A95  7E                     LD A,(HL)
+0A96  23                     INC HL
+0A97  FE 29                  CP ')'
+0A99  20 F2                  JR NZ, lp_loop
+        lp_done:
+0A9B  22 0C 3C               LD (INPTR),HL
+0A9E  C3 00 03               JP NEXT
+        
+        C_DOTQ:
+0AA1  11 EB 0A               LD DE,DOTQ_CF
+0AA4  CD 40 09               CALL compile_cell
+0AA7  2A 37 3C               LD HL,(STKBOT)
+0AAA  36 00                  LD (HL),0
+0AAC  23                     INC HL
+0AAD  E5                     PUSH HL
+0AAE  AF                     XOR A
+0AAF  32 06 3C               LD (T6),A
+0AB2  ED 5B 0C 3C            LD DE,(INPTR)
+0AB6  ED 4B 22 3C            LD BC,(ENDBUF)
+        dq_loop:
+0ABA  7A                     LD A,D
+0ABB  B8                     CP B
+0ABC  20 04                  JR NZ, dq_chk
+0ABE  7B                     LD A,E
+0ABF  B9                     CP C
+0AC0  28 11                  JR Z, dq_done
+        dq_chk:
+0AC2  1A                     LD A,(DE)
+0AC3  13                     INC DE
+0AC4  FE 22                  CP '"'
+0AC6  28 0B                  JR Z, dq_done
+0AC8  77                     LD (HL),A
+0AC9  23                     INC HL
+0ACA  3A 06 3C               LD A,(T6)
+0ACD  3C                     INC A
+0ACE  32 06 3C               LD (T6),A
+0AD1  18 E7                  JR dq_loop
+        dq_done:
+0AD3  ED 53 0C 3C            LD (INPTR),DE
+0AD7  E1                     POP HL
+0AD8  2B                     DEC HL
+0AD9  3A 06 3C               LD A,(T6)
+0ADC  77                     LD (HL),A
+0ADD  23                     INC HL
+0ADE  5F                     LD E,A
+0ADF  16 00                  LD D,0
+0AE1  19                     ADD HL,DE
+0AE2  22 37 3C               LD (STKBOT),HL
+0AE5  CD A3 05               CALL ADJUST_SPARE
+0AE8  C3 00 03               JP NEXT
+        DOTQ_CF:
+0AEB  06 07                  DEFW P_DOTQ
+        
+        ; create a header; DE = code address; returns HL = body address
+        create_header:
+0AED  ED 53 04 3C            LD (CODE_TMP),DE
+0AF1  2A 37 3C               LD HL,(STKBOT)
+0AF4  3A 00 27               LD A,(PAD)
+0AF7  32 03 3C               LD (LEN_TMP),A
+0AFA  47                     LD B,A
+0AFB  11 01 27               LD DE,PAD+1
+        ch_copy:
+0AFE  1A                     LD A,(DE)
+0AFF  13                     INC DE
+0B00  05                     DEC B
+0B01  28 04                  JR Z, ch_last
+0B03  77                     LD (HL),A
+0B04  23                     INC HL
+0B05  18 F7                  JR ch_copy
+        ch_last:
+0B07  F6 80                  OR $80
+0B09  77                     LD (HL),A
+0B0A  23                     INC HL
+0B0B  AF                     XOR A
+0B0C  77                     LD (HL),A
+0B0D  23                     INC HL
+0B0E  77                     LD (HL),A
+0B0F  23                     INC HL
+0B10  E5                     PUSH HL
+0B11  2A 33 3C               LD HL,(CONTEXT)
+0B14  7E                     LD A,(HL)
+0B15  23                     INC HL
+0B16  66                     LD H,(HL)
+0B17  6F                     LD L,A
+0B18  D1                     POP DE
+0B19  7D                     LD A,L
+0B1A  12                     LD (DE),A
+0B1B  13                     INC DE
+0B1C  7C                     LD A,H
+0B1D  12                     LD (DE),A
+0B1E  13                     INC DE
+0B1F  3A 03 3C               LD A,(LEN_TMP)
+0B22  12                     LD (DE),A
+0B23  13                     INC DE
+0B24  2A 04 3C               LD HL,(CODE_TMP)
+0B27  7D                     LD A,L
+0B28  12                     LD (DE),A
+0B29  13                     INC DE
+0B2A  7C                     LD A,H
+0B2B  12                     LD (DE),A
+0B2C  13                     INC DE
+0B2D  62                     LD H,D
+0B2E  6B                     LD L,E
+0B2F  2B                     DEC HL
+0B30  2B                     DEC HL
+0B31  2B                     DEC HL
+0B32  D5                     PUSH DE
+0B33  ED 4B 33 3C            LD BC,(CONTEXT)
+0B37  7D                     LD A,L
+0B38  02                     LD (BC),A
+0B39  03                     INC BC
+0B3A  7C                     LD A,H
+0B3B  02                     LD (BC),A
+0B3C  E1                     POP HL
+0B3D  C9                     RET
+        
+        C_VARIABLE:
+0B3E  CD 39 07               CALL word
+0B41  7B                     LD A,E
+0B42  B2                     OR D
+0B43  28 19                  JR Z, c_var_done
+0B45  DF                     RST $18
+0B46  ED 53 06 3C            LD (VAL_TMP),DE
+0B4A  11 19 07               LD DE,P_DOBODY
+0B4D  CD ED 0A               CALL create_header
+0B50  ED 5B 06 3C            LD DE,(VAL_TMP)
+0B54  73                     LD (HL),E
+0B55  23                     INC HL
+0B56  72                     LD (HL),D
+0B57  23                     INC HL
+0B58  22 37 3C               LD (STKBOT),HL
+0B5B  CD A3 05               CALL ADJUST_SPARE
+        c_var_done:
+0B5E  C3 00 03               JP NEXT
+        
+        C_CONSTANT:
+0B61  CD 39 07               CALL word
+0B64  7B                     LD A,E
+0B65  B2                     OR D
+0B66  28 19                  JR Z, c_const_done
+0B68  DF                     RST $18
+0B69  ED 53 06 3C            LD (VAL_TMP),DE
+0B6D  11 1D 07               LD DE,P_DOCONST
+0B70  CD ED 0A               CALL create_header
+0B73  ED 5B 06 3C            LD DE,(VAL_TMP)
+0B77  73                     LD (HL),E
+0B78  23                     INC HL
+0B79  72                     LD (HL),D
+0B7A  23                     INC HL
+0B7B  22 37 3C               LD (STKBOT),HL
+0B7E  CD A3 05               CALL ADJUST_SPARE
+        c_const_done:
+0B81  C3 00 03               JP NEXT
+        
+        C_CREATE:
+0B84  CD 39 07               CALL word
+0B87  7B                     LD A,E
+0B88  B2                     OR D
+0B89  28 0C                  JR Z, c_create_done
+0B8B  11 19 07               LD DE,P_DOBODY
+0B8E  CD ED 0A               CALL create_header
+0B91  22 37 3C               LD (STKBOT),HL
+0B94  CD A3 05               CALL ADJUST_SPARE
+        c_create_done:
+0B97  C3 00 03               JP NEXT
+        
+        ; ---------------------------------------------------------------------------
+        ; screen helpers
+        ; ---------------------------------------------------------------------------
+        newline:
+0B9A  21 E0 26               LD HL,$26E0
+0B9D  06 20                  LD B,32
+        nl_loop:
+0B9F  36 20                  LD (HL),32
+0BA1  23                     INC HL
+0BA2  10 FB                  DJNZ nl_loop
+0BA4  21 E0 26               LD HL,$26E0
+0BA7  22 1C 3C               LD (SCRPOS),HL
+0BAA  22 0C 3C               LD (INPTR),HL
+0BAD  22 22 3C               LD (ENDBUF),HL
+0BB0  C9                     RET
+        
+        scroll:
+0BB1  21 20 24               LD HL,$2420
+0BB4  11 00 24               LD DE,$2400
+0BB7  01 E0 02               LD BC,$02E0
+0BBA  ED B0                  LDIR
+0BBC  21 E0 26               LD HL,$26E0
+0BBF  06 20                  LD B,32
+        sc_loop:
+0BC1  36 20                  LD (HL),32
+0BC3  23                     INC HL
+0BC4  10 FB                  DJNZ sc_loop
+0BC6  21 E0 26               LD HL,$26E0
+0BC9  22 1C 3C               LD (SCRPOS),HL
+0BCC  C9                     RET
+        
+        print_type:
+                ; DE = address, BC = length
+        pt_loop:
+0BCD  78                     LD A,B
+0BCE  B1                     OR C
+0BCF  C8                     RET Z
+0BD0  1A                     LD A,(DE)
+0BD1  CD AE 00               CALL emit
+0BD4  13                     INC DE
+0BD5  0B                     DEC BC
+0BD6  18 F5                  JR pt_loop
+        
+        MSG_OK:
+0BD8  20 4F 4B               DB " OK"
+        
+        ; ---------------------------------------------------------------------------
+                ORG $1400
+        ; Generated by tools/make_dict.py - SYNTON M3 dictionary.
+        ; Layout: [name][2-byte][link][len][code][body].
+        
+        ; EXIT
+1400  45 58 49 D4            DB $45,$58,$49,$D4
+1404  00 00                  DEFW 0
+1406  00 00                  DEFW 0
+1408  04             W_EXIT: DEFB 4
+1409  19 03                  DEFW P_EXIT
+        ; LIT
+140B  4C 49 D4               DB $4C,$49,$D4
+140E  00 00                  DEFW 0
+1410  08 14                  DEFW W_EXIT
+1412  03             W_LIT: DEFB 3
+1413  CE 06                  DEFW P_LIT
+        ; BRANCH
+1415  42 52 41 4E 43 C8         DB $42,$52,$41,$4E,$43,$C8
+141B  00 00                  DEFW 0
+141D  12 14                  DEFW W_LIT
+141F  06             W_BRANCH: DEFB 6
+1420  DC 06                  DEFW P_BRANCH
+        ; ?BRANCH
+1422  3F 42 52 41 4E 43 C8         DB $3F,$42,$52,$41,$4E,$43,$C8
+1429  00 00                  DEFW 0
+142B  1F 14                  DEFW W_BRANCH
+142D  07             W__3FBRANCH: DEFB 7
+142E  EB 06                  DEFW P_QBRANCH
+        ; (DO)
+1430  28 44 4F A9            DB $28,$44,$4F,$A9
+1434  00 00                  DEFW 0
+1436  2D 14                  DEFW W__3FBRANCH
+1438  04             W__28DO_29: DEFB 4
+1439  68 06                  DEFW P_DO
+        ; (LOOP)
+143B  28 4C 4F 4F 50 A9         DB $28,$4C,$4F,$4F,$50,$A9
+1441  00 00                  DEFW 0
+1443  38 14                  DEFW W__28DO_29
+1445  06             W__28LOOP_29: DEFB 6
+1446  8B 06                  DEFW P_LOOP
+        ; (LEAVE)
+1448  28 4C 45 41 56 45 A9         DB $28,$4C,$45,$41,$56,$45,$A9
+144F  00 00                  DEFW 0
+1451  45 14                  DEFW W__28LOOP_29
+1453  07             W__28LEAVE_29: DEFB 7
+1454  BD 06                  DEFW P_LEAVE
+        ; DUP
+1456  44 55 D0               DB $44,$55,$D0
+1459  00 00                  DEFW 0
+145B  53 14                  DEFW W__28LEAVE_29
+145D  03             W_DUP: DEFB 3
+145E  A6 03                  DEFW P_DUP
+        ; DROP
+1460  44 52 4F D0            DB $44,$52,$4F,$D0
+1464  00 00                  DEFW 0
+1466  5D 14                  DEFW W_DUP
+1468  04             W_DROP: DEFB 4
+1469  AC 03                  DEFW P_DROP
+        ; SWAP
+146B  53 57 41 D0            DB $53,$57,$41,$D0
+146F  00 00                  DEFW 0
+1471  68 14                  DEFW W_DROP
+1473  04             W_SWAP: DEFB 4
+1474  B0 03                  DEFW P_SWAP
+        ; OVER
+1476  4F 56 45 D2            DB $4F,$56,$45,$D2
+147A  00 00                  DEFW 0
+147C  73 14                  DEFW W_SWAP
+147E  04             W_OVER: DEFB 4
+147F  BB 03                  DEFW P_OVER
+        ; ROT
+1481  52 4F D4               DB $52,$4F,$D4
+1484  00 00                  DEFW 0
+1486  7E 14                  DEFW W_OVER
+1488  03             W_ROT: DEFB 3
+1489  C9 03                  DEFW P_ROT
+        ; ?DUP
+148B  3F 44 55 D0            DB $3F,$44,$55,$D0
+148F  00 00                  DEFW 0
+1491  88 14                  DEFW W_ROT
+1493  04             W__3FDUP: DEFB 4
+1494  E0 03                  DEFW P_QDUP
+        ; +
+1496  AB                     DB $AB
+1497  00 00                  DEFW 0
+1499  93 14                  DEFW W__3FDUP
+149B  01             W__2B: DEFB 1
+149C  EB 03                  DEFW P_ADD
+        ; -
+149E  AD                     DB $AD
+149F  00 00                  DEFW 0
+14A1  9B 14                  DEFW W__2B
+14A3  01             W__2D: DEFB 1
+14A4  F8 03                  DEFW P_SUB
+        ; *
+14A6  AA                     DB $AA
+14A7  00 00                  DEFW 0
+14A9  A3 14                  DEFW W__2D
+14AB  01             W__2A: DEFB 1
+14AC  07 04                  DEFW P_MUL
+        ; /MOD
+14AE  2F 4D 4F C4            DB $2F,$4D,$4F,$C4
+14B2  00 00                  DEFW 0
+14B4  AB 14                  DEFW W__2A
+14B6  04             W__2FMOD: DEFB 4
+14B7  FE 04                  DEFW P_DIVMOD
+        ; NEGATE
+14B9  4E 45 47 41 54 C5         DB $4E,$45,$47,$41,$54,$C5
+14BF  00 00                  DEFW 0
+14C1  B6 14                  DEFW W__2FMOD
+14C3  06             W_NEGATE: DEFB 6
+14C4  16 04                  DEFW P_NEGATE
+        ; ABS
+14C6  41 42 D3               DB $41,$42,$D3
+14C9  00 00                  DEFW 0
+14CB  C3 14                  DEFW W_NEGATE
+14CD  03             W_ABS: DEFB 3
+14CE  24 04                  DEFW P_ABS
+        ; MIN
+14D0  4D 49 CE               DB $4D,$49,$CE
+14D3  00 00                  DEFW 0
+14D5  CD 14                  DEFW W_ABS
+14D7  03             W_MIN: DEFB 3
+14D8  34 04                  DEFW P_MIN
+        ; MAX
+14DA  4D 41 D8               DB $4D,$41,$D8
+14DD  00 00                  DEFW 0
+14DF  D7 14                  DEFW W_MIN
+14E1  03             W_MAX: DEFB 3
+14E2  47 04                  DEFW P_MAX
+        ; =
+14E4  BD                     DB $BD
+14E5  00 00                  DEFW 0
+14E7  E1 14                  DEFW W_MAX
+14E9  01             W__3D: DEFB 1
+14EA  5A 04                  DEFW P_EQ
+        ; <
+14EC  BC                     DB $BC
+14ED  00 00                  DEFW 0
+14EF  E9 14                  DEFW W__3D
+14F1  01             W__3C: DEFB 1
+14F2  74 04                  DEFW P_LT
+        ; >
+14F4  BE                     DB $BE
+14F5  00 00                  DEFW 0
+14F7  F1 14                  DEFW W__3C
+14F9  01             W__3E: DEFB 1
+14FA  8B 04                  DEFW P_GT
+        ; 0=
+14FC  30 BD                  DB $30,$BD
+14FE  00 00                  DEFW 0
+1500  F9 14                  DEFW W__3E
+1502  02             W_0_3D: DEFB 2
+1503  A8 04                  DEFW P_ZEQ
+        ; 0<
+1505  30 BC                  DB $30,$BC
+1507  00 00                  DEFW 0
+1509  02 15                  DEFW W_0_3D
+150B  02             W_0_3C: DEFB 2
+150C  BB 04                  DEFW P_ZLT
+        ; AND
+150E  41 4E C4               DB $41,$4E,$C4
+1511  00 00                  DEFW 0
+1513  0B 15                  DEFW W_0_3C
+1515  03             W_AND: DEFB 3
+1516  CE 04                  DEFW P_AND
+        ; OR
+1518  4F D2                  DB $4F,$D2
+151A  00 00                  DEFW 0
+151C  15 15                  DEFW W_AND
+151E  02             W_OR: DEFB 2
+151F  DE 04                  DEFW P_OR
+        ; XOR
+1521  58 4F D2               DB $58,$4F,$D2
+1524  00 00                  DEFW 0
+1526  1E 15                  DEFW W_OR
+1528  03             W_XOR: DEFB 3
+1529  EE 04                  DEFW P_XOR
+        ; @
+152B  C0                     DB $C0
+152C  00 00                  DEFW 0
+152E  28 15                  DEFW W_XOR
+1530  01             W__40: DEFB 1
+1531  51 05                  DEFW P_FETCH
+        ; !
+1533  A1                     DB $A1
+1534  00 00                  DEFW 0
+1536  30 15                  DEFW W__40
+1538  01             W__21: DEFB 1
+1539  5D 05                  DEFW P_STORE
+        ; C@
+153B  43 C0                  DB $43,$C0
+153D  00 00                  DEFW 0
+153F  38 15                  DEFW W__21
+1541  02             W_C_40: DEFB 2
+1542  69 05                  DEFW P_CFETCH
+        ; C!
+1544  43 A1                  DB $43,$A1
+1546  00 00                  DEFW 0
+1548  41 15                  DEFW W_C_40
+154A  02             W_C_21: DEFB 2
+154B  72 05                  DEFW P_CSTORE
+        ; HERE
+154D  48 45 52 C5            DB $48,$45,$52,$C5
+1551  00 00                  DEFW 0
+1553  4A 15                  DEFW W_C_21
+1555  04             W_HERE: DEFB 4
+1556  7B 05                  DEFW P_HERE
+        ; ALLOT
+1558  41 4C 4C 4F D4         DB $41,$4C,$4C,$4F,$D4
+155D  00 00                  DEFW 0
+155F  55 15                  DEFW W_HERE
+1561  05             W_ALLOT: DEFB 5
+1562  84 05                  DEFW P_ALLOT
+        ; ,
+1564  AC                     DB $AC
+1565  00 00                  DEFW 0
+1567  61 15                  DEFW W_ALLOT
+1569  01             W__2C: DEFB 1
+156A  92 05                  DEFW P_COMMA
+        ; EMIT
+156C  45 4D 49 D4            DB $45,$4D,$49,$D4
+1570  00 00                  DEFW 0
+1572  69 15                  DEFW W__2C
+1574  04             W_EMIT: DEFB 4
+1575  AE 05                  DEFW P_EMIT
+        ; .
+1577  AE                     DB $AE
+1578  00 00                  DEFW 0
+157A  74 15                  DEFW W_EMIT
+157C  01             W__2E: DEFB 1
+157D  E7 05                  DEFW P_DOT
+        ; CR
+157F  43 D2                  DB $43,$D2
+1581  00 00                  DEFW 0
+1583  7C 15                  DEFW W__2E
+1585  02             W_CR: DEFB 2
+1586  B6 05                  DEFW P_CR
+        ; SPACE
+1588  53 50 41 43 C5         DB $53,$50,$41,$43,$C5
+158D  00 00                  DEFW 0
+158F  85 15                  DEFW W_CR
+1591  05             W_SPACE: DEFB 5
+1592  BC 05                  DEFW P_SPACE
+        ; TYPE
+1594  54 59 50 C5            DB $54,$59,$50,$C5
+1598  00 00                  DEFW 0
+159A  91 15                  DEFW W_SPACE
+159C  04             W_TYPE: DEFB 4
+159D  C4 05                  DEFW P_TYPE
+        ; SPACES
+159F  53 50 41 43 45 D3         DB $53,$50,$41,$43,$45,$D3
+15A5  00 00                  DEFW 0
+15A7  9C 15                  DEFW W_TYPE
+15A9  06             W_SPACES: DEFB 6
+15AA  D7 05                  DEFW P_SPACES
+        ; >R
+15AC  3E D2                  DB $3E,$D2
+15AE  00 00                  DEFW 0
+15B0  A9 15                  DEFW W_SPACES
+15B2  02             W__3ER: DEFB 2
+15B3  53 06                  DEFW P_TOR
+        ; R>
+15B5  52 BE                  DB $52,$BE
+15B7  00 00                  DEFW 0
+15B9  B2 15                  DEFW W__3ER
+15BB  02             W_R_3E: DEFB 2
+15BC  58 06                  DEFW P_FROMR
+        ; I
+15BE  C9                     DB $C9
+15BF  00 00                  DEFW 0
+15C1  BB 15                  DEFW W_R_3E
+15C3  01             W_I: DEFB 1
+15C4  5D 06                  DEFW P_I
+        ; BASE
+15C6  42 41 53 C5            DB $42,$41,$53,$C5
+15CA  00 00                  DEFW 0
+15CC  C3 15                  DEFW W_I
+15CE  04             W_BASE: DEFB 4
+15CF  2B 07                  DEFW P_BASE
+        ; WORD
+15D1  57 4F 52 C4            DB $57,$4F,$52,$C4
+15D5  00 00                  DEFW 0
+15D7  CE 15                  DEFW W_BASE
+15D9  04             W_WORD: DEFB 4
+15DA  32 07                  DEFW P_WORD
+        ; FIND
+15DC  46 49 4E C4            DB $46,$49,$4E,$C4
+15E0  00 00                  DEFW 0
+15E2  D9 15                  DEFW W_WORD
+15E4  04             W_FIND: DEFB 4
+15E5  80 07                  DEFW P_FIND
+        ; NUMBER
+15E7  4E 55 4D 42 45 D2         DB $4E,$55,$4D,$42,$45,$D2
+15ED  00 00                  DEFW 0
+15EF  E4 15                  DEFW W_FIND
+15F1  06             W_NUMBER: DEFB 6
+15F2  DD 07                  DEFW P_NUMBER
+        ; EXECUTE
+15F4  45 58 45 43 55 54 C5         DB $45,$58,$45,$43,$55,$54,$C5
+15FB  00 00                  DEFW 0
+15FD  F1 15                  DEFW W_NUMBER
+15FF  07             W_EXECUTE: DEFB 7
+1600  61 08                  DEFW P_EXECUTE
+        ; '
+1602  A7                     DB $A7
+1603  00 00                  DEFW 0
+1605  FF 15                  DEFW W_EXECUTE
+1607  01             W__27: DEFB 1
+1608  78 08                  DEFW P_TICK
+        ; 1+
+160A  31 AB                  DB $31,$AB
+160C  00 00                  DEFW 0
+160E  07 16                  DEFW W__27
+1610  02             W_1_2B: DEFB 2
+1611  11 03                  DEFW DOCOLON
+1613  13 14                  DEFW W_LIT+1
+1615  01 00                  DEFW 1
+1617  9C 14                  DEFW W__2B+1
+1619  09 14                  DEFW W_EXIT+1
+        ; 1-
+161B  31 AD                  DB $31,$AD
+161D  00 00                  DEFW 0
+161F  10 16                  DEFW W_1_2B
+1621  02             W_1_2D: DEFB 2
+1622  11 03                  DEFW DOCOLON
+1624  13 14                  DEFW W_LIT+1
+1626  01 00                  DEFW 1
+1628  A4 14                  DEFW W__2D+1
+162A  09 14                  DEFW W_EXIT+1
+        ; 2+
+162C  32 AB                  DB $32,$AB
+162E  00 00                  DEFW 0
+1630  21 16                  DEFW W_1_2D
+1632  02             W_2_2B: DEFB 2
+1633  11 03                  DEFW DOCOLON
+1635  13 14                  DEFW W_LIT+1
+1637  02 00                  DEFW 2
+1639  9C 14                  DEFW W__2B+1
+163B  09 14                  DEFW W_EXIT+1
+        ; 2-
+163D  32 AD                  DB $32,$AD
+163F  00 00                  DEFW 0
+1641  32 16                  DEFW W_2_2B
+1643  02             W_2_2D: DEFB 2
+1644  11 03                  DEFW DOCOLON
+1646  13 14                  DEFW W_LIT+1
+1648  02 00                  DEFW 2
+164A  A4 14                  DEFW W__2D+1
+164C  09 14                  DEFW W_EXIT+1
+        ; /
+164E  AF                     DB $AF
+164F  00 00                  DEFW 0
+1651  43 16                  DEFW W_2_2D
+1653  01             W__2F: DEFB 1
+1654  11 03                  DEFW DOCOLON
+1656  B7 14                  DEFW W__2FMOD+1
+1658  74 14                  DEFW W_SWAP+1
+165A  69 14                  DEFW W_DROP+1
+165C  09 14                  DEFW W_EXIT+1
+        ; MOD
+165E  4D 4F C4               DB $4D,$4F,$C4
+1661  00 00                  DEFW 0
+1663  53 16                  DEFW W__2F
+1665  03             W_MOD: DEFB 3
+1666  11 03                  DEFW DOCOLON
+1668  B7 14                  DEFW W__2FMOD+1
+166A  69 14                  DEFW W_DROP+1
+166C  09 14                  DEFW W_EXIT+1
+        ; 0>
+166E  30 BE                  DB $30,$BE
+1670  00 00                  DEFW 0
+1672  65 16                  DEFW W_MOD
+1674  02             W_0_3E: DEFB 2
+1675  11 03                  DEFW DOCOLON
+1677  13 14                  DEFW W_LIT+1
+1679  00 00                  DEFW 0
+167B  FA 14                  DEFW W__3E+1
+167D  09 14                  DEFW W_EXIT+1
+        ; DECIMAL
+167F  44 45 43 49 4D 41 CC         DB $44,$45,$43,$49,$4D,$41,$CC
+1686  00 00                  DEFW 0
+1688  74 16                  DEFW W_0_3E
+168A  07             W_DECIMAL: DEFB 7
+168B  11 03                  DEFW DOCOLON
+168D  13 14                  DEFW W_LIT+1
+168F  0A 00                  DEFW 10
+1691  CF 15                  DEFW W_BASE+1
+1693  39 15                  DEFW W__21+1
+1695  09 14                  DEFW W_EXIT+1
+        ; :
+1697  BA                     DB $BA
+1698  00 00                  DEFW 0
+169A  8A 16                  DEFW W_DECIMAL
+169C  41             W__3A: DEFB 65
+169D  90 09                  DEFW C_COLON
+        ; ;
+169F  BB                     DB $BB
+16A0  00 00                  DEFW 0
+16A2  9C 16                  DEFW W__3A
+16A4  41             W__3B: DEFB 65
+16A5  AB 09                  DEFW C_SEMI
+        ; IF
+16A7  49 C6                  DB $49,$C6
+16A9  00 00                  DEFW 0
+16AB  A4 16                  DEFW W__3B
+16AD  42             W_IF: DEFB 66
+16AE  C2 09                  DEFW C_IF
+        ; ELSE
+16B0  45 4C 53 C5            DB $45,$4C,$53,$C5
+16B4  00 00                  DEFW 0
+16B6  AD 16                  DEFW W_IF
+16B8  44             W_ELSE: DEFB 68
+16B9  E8 09                  DEFW C_ELSE
+        ; THEN
+16BB  54 48 45 CE            DB $54,$48,$45,$CE
+16BF  00 00                  DEFW 0
+16C1  B8 16                  DEFW W_ELSE
+16C3  44             W_THEN: DEFB 68
+16C4  D9 09                  DEFW C_THEN
+        ; BEGIN
+16C6  42 45 47 49 CE         DB $42,$45,$47,$49,$CE
+16CB  00 00                  DEFW 0
+16CD  C3 16                  DEFW W_THEN
+16CF  45             W_BEGIN: DEFB 69
+16D0  10 0A                  DEFW C_BEGIN
+        ; UNTIL
+16D2  55 4E 54 49 CC         DB $55,$4E,$54,$49,$CC
+16D7  00 00                  DEFW 0
+16D9  CF 16                  DEFW W_BEGIN
+16DB  45             W_UNTIL: DEFB 69
+16DC  19 0A                  DEFW C_UNTIL
+        ; DO
+16DE  44 CF                  DB $44,$CF
+16E0  00 00                  DEFW 0
+16E2  DB 16                  DEFW W_UNTIL
+16E4  42             W_DO: DEFB 66
+16E5  3B 0A                  DEFW C_DO
+        ; LOOP
+16E7  4C 4F 4F D0            DB $4C,$4F,$4F,$D0
+16EB  00 00                  DEFW 0
+16ED  E4 16                  DEFW W_DO
+16EF  44             W_LOOP: DEFB 68
+16F0  58 0A                  DEFW C_LOOP
+        ; (
+16F2  A8                     DB $A8
+16F3  00 00                  DEFW 0
+16F5  EF 16                  DEFW W_LOOP
+16F7  41             W__28: DEFB 65
+16F8  86 0A                  DEFW C_LPAREN
+        ; ."
+16FA  2E A2                  DB $2E,$A2
+16FC  00 00                  DEFW 0
+16FE  F7 16                  DEFW W__28
+1700  42             W__2E_22: DEFB 66
+1701  A1 0A                  DEFW C_DOTQ
+        ; VARIABLE
+1703  56 41 52 49 41 42 4C C5         DB $56,$41,$52,$49,$41,$42,$4C,$C5
+170B  00 00                  DEFW 0
+170D  00 17                  DEFW W__2E_22
+170F  48             W_VARIABLE: DEFB 72
+1710  3E 0B                  DEFW C_VARIABLE
+        ; CONSTANT
+1712  43 4F 4E 53 54 41 4E D4         DB $43,$4F,$4E,$53,$54,$41,$4E,$D4
+171A  00 00                  DEFW 0
+171C  0F 17                  DEFW W_VARIABLE
+171E  48             W_CONSTANT: DEFB 72
+171F  61 0B                  DEFW C_CONSTANT
+        ; CREATE
+1721  43 52 45 41 54 C5         DB $43,$52,$45,$41,$54,$C5
+1727  00 00                  DEFW 0
+1729  1E 17                  DEFW W_CONSTANT
+172B  46             W_CREATE: DEFB 70
+172C  84 0B                  DEFW C_CREATE
+        
+        ROM_LAST_LEN EQU W_CREATE
+        
+        W_QBRANCH EQU W__3FBRANCH
+        W_PARENDO EQU W__28DO_29
+        W_PARENLOOP EQU W__28LOOP_29
         
         ; ---------------------------------------------------------------------------
         ; Character set, exactly 1 KB

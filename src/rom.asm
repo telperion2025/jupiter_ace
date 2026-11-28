@@ -79,9 +79,10 @@ probedone:
         ; screen + font
         CALL cls
         CALL fontcopy
+        CALL init_forth
         IM 1
         EI
-        JP query
+        JP forth
 
 ; ---------------------------------------------------------------------------
 ; Screen
@@ -183,28 +184,7 @@ error:
         POP HL
         LD A,(HL)
         LD (ERRNO),A
-        CALL cls
-        JP query
-
-; ---------------------------------------------------------------------------
-; QUERY: wait for a key, echo it, ENTER starts a new line.
-; ---------------------------------------------------------------------------
-query:
-        CALL cursor_on
-qwait:
-        LD HL,STATIN
-        BIT 0,(HL)
-        JR Z, qwait
-        RES 0,(HL)
-        CALL cursor_off
-        LD A,(KEYCOD)
-        CP 13
-        JR Z, qnl
-        CALL emit
-        JR query
-qnl:
-        CALL crlf
-        JR query
+        JP forth
 
 ; ---------------------------------------------------------------------------
 ; 50 Hz interrupt: frame counter + keyboard scan.
@@ -253,12 +233,29 @@ int_done:
 ; bits 0-4 carry the five keys, pressed = low.  Plain layer only for M2.
 ; ---------------------------------------------------------------------------
 keyscan:
+        LD BC,$FEFE
+        IN A,(C)
+        LD ($3C11),A
+        LD HL,SYMTAB
+        BIT 1,A
+        JR Z, ks_go
         LD HL,KEYTAB
+ks_go:
         LD B,$FE
         LD C,$FE
         LD E,8
 ks_row:
         IN A,(C)
+        LD D,A
+        LD A,B
+        CP $FE
+        JR NZ, ks_noshift
+        LD A,D
+        OR $03                 ; ignore SHIFT / SYMBOL as keys
+        JR ks_mask_done
+ks_noshift:
+        LD A,D
+ks_mask_done:
         CPL
         AND $1F
         JR NZ, ks_pressed
@@ -315,6 +312,27 @@ SYSINIT:
         DB 10                   ; BASE
 
 ; ---------------------------------------------------------------------------
+; RAM vocabulary word: name FORTH, link to the ROM dictionary, param = self
+; ---------------------------------------------------------------------------
+init_forth:
+        LD HL,FORTH_HDR
+        LD DE,$3C40
+        LD BC,16
+        LDIR
+        LD HL,$2780            ; compiler control stack
+        LD ($3C0E),HL
+        RET
+
+FORTH_HDR:
+        DB $46,$4F,$52,$54,$C8        ; "FORTH"
+        DEFW 0
+        DEFW ROM_LAST_LEN
+        DEFB 5
+        DEFW P_VOC
+        DEFW $3C49
+        DEFW 0
+
+; ---------------------------------------------------------------------------
 ; Key table: 8 rows x 5 bits, plain layer.
 ; Row order = port high byte FE, FD, FB, F7, EF, DF, BF, 7F.
 ; SHIFT/SYMBOL are 0 for now; ENTER = 13, SPACE = 32.
@@ -328,6 +346,21 @@ KEYTAB:
         DB "P","O","I","U","Y"
         DB 13,"L","K","J","H"
         DB 32,"M","N","B","V"
+
+SYMTAB:
+        DB $00,$00,$3A,$60,$3F
+        DB $7E,$7C,$5C,$7B,$7D
+        DB $00,$00,$00,$3C,$3E
+        DB $21,$40,$23,$24,$25
+        DB $5F,$29,$28,$27,$26
+        DB $22,$3B,$A9,$5D,$5B
+        DB $00,$3D,$2B,$2D,$5E
+        DB $00,$2E,$2C,$2A,$2F
+
+; ---------------------------------------------------------------------------
+; Forth kernel and dictionary
+; ---------------------------------------------------------------------------
+        INCLUDE "kernel.asm"
 
 ; ---------------------------------------------------------------------------
 ; Character set, exactly 1 KB

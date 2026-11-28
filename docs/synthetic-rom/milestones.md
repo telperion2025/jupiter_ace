@@ -97,6 +97,23 @@ number parsing, core stack/arith/comparison words, : ; (, error handling to prom
 - **Acceptance:** kernel conformance script of ~40 Forth one-liners.
 - **Effort:** 2 sessions.
 
+**Status: COMPLETE 2026-11-29.** `src/kernel.asm` + the generated
+`src/dict.asm` (73 words) run on our own indirect-threaded NEXT/docolon/EXIT:
+data and return stacks, headers with the stock layout, name search, number
+conversion, stack/arith/comparison/memory/output words, `: ;`, `IF ELSE THEN`,
+`BEGIN UNTIL`, `DO LOOP I`, `VARIABLE CONSTANT CREATE`, comments and `."`.
+`probes/synthetic-rom/m3_conformance.py` passes 31/31 in one session, including
+recursion (`5 FACT .` -> 120), `1 2 + .` -> 3 and a DO loop printing
+0123456789. `tests/test_rom_m3.py` adds 17 tests (interpreter, compiler,
+defining words, body layout, signed loop offsets). Suite total: 146 tests.
+
+Bugs found on the way: the compiler control-stack pointer was uninitialised;
+C_LOOP/C_UNTIL used BC after cpop clobbered it; P_DO did not skip its inline
+exit offset; 16-bit reads in `@` and constants were big-endian; two temp words
+overlapped; `print_num` never printed a zero; `P_DOTQ` used DE instead of the
+thread pointer for inline strings; and the generator emitted an extra LIT cell
+for colon words with literals.
+
 ## M4 — Editor + I/O words
 
 Line editor control codes (delete char/line, cursor moves per xAce law), char

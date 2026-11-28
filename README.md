@@ -114,7 +114,10 @@ probes/synthetic-rom/ SYNTON M0: extracts the ROM address contract from taps
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, 2x4K split)
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
-src/rom.asm           SYNTON M2 bootable ROM skeleton (vectors, boot, QUERY)
+src/rom.asm           SYNTON M2/M3 ROM: vectors, boot, editor
+src/kernel.asm        SYNTON M3 Forth kernel: NEXT, primitives, interpreter,
+                      compiler, control words
+src/dict.asm          generated M3 dictionary (73 words; tools/make_dict.py)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
 build/synthetic.rom   SYNTON M2 image (8 KB, our own code; md5 9cb3c5ab...)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,

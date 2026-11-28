@@ -94,3 +94,9 @@ python3 tools/make_font.py
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom --size 8192
 python3 probes/synthetic-rom/m2_boot.py
 ```
+
+The M3 kernel is exercised by `probes/synthetic-rom/m3_conformance.py`:
+
+| File | Moment |
+| --- | --- |
+| `synton-m3-session.svg` | A Forth session on the synthetic ROM (the last lines of the 31-case conformance run) |
