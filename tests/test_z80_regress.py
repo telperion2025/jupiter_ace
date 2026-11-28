@@ -194,3 +194,30 @@ class TestIndexedLdRealRegisters(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestIndexedImmediateStore(unittest.TestCase):
+    """DD/FD 36 d n must fetch the displacement before the immediate."""
+
+    def _run(self, prefix, ix_reg):
+        from z80.core import Bus, Z80
+        bus = Bus()
+        bus.ram[0:4] = bytes([prefix, 0x36, 0x02, 0x55])
+        cpu = Z80(bus)
+        cpu.pc = 0
+        if ix_reg == "ix":
+            cpu.ix = 0x8000
+        else:
+            cpu.iy = 0x8000
+        cpu.step()
+        return bus
+
+    def test_ld_ix_d_n(self):
+        bus = self._run(0xDD, "ix")
+        self.assertEqual(bus.ram[0x8002], 0x55)
+        self.assertEqual(bus.ram[0x8055], 0x00)
+
+    def test_ld_iy_d_n(self):
+        bus = self._run(0xFD, "iy")
+        self.assertEqual(bus.ram[0x8002], 0x55)
+        self.assertEqual(bus.ram[0x8055], 0x00)

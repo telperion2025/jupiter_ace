@@ -4,8 +4,8 @@ How the clean-room replacement ROM ("Project SYNTON") is produced, stage by
 stage, with the exact inputs, algorithms, commands, artifacts and pass/fail
 gates.
 
-**Status: only M0 exists.** No synthetic ROM image has been built yet. M1–M8
-below are the production plan, written so that each stage has a concrete
+**Status: M0 and M1 exist.** No synthetic ROM image has been built yet.
+M2–M8 below are the production plan, written so that each stage has a concrete
 command and an objective gate. The sections marked **[implemented]** describe
 code that runs today; **[planned]** sections describe the build pipeline that
 the earlier design docs specify.
@@ -13,7 +13,7 @@ the earlier design docs specify.
 | Stage | What it produces | Status |
 | --- | --- | --- |
 | M0 | T2 address contract from the preserved tapes | **implemented** (`probes/synthetic-rom/m0_contract.py`) |
-| M1 | in-repo Z80 assembler + golden tests | planned |
+| M1 | in-repo Z80 assembler + golden tests | **implemented** (`tools/asm.py`, `tools/build_rom.py`) |
 | M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | planned |
 | M3 | Forth kernel (NEXT, stacks, dictionary, core words) | planned |
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | planned |
@@ -232,35 +232,47 @@ PLOT `$0B4A`, BEEP `$0B98`, DUP `$086B`, INKEY `$0BDB`, AT `$0B19` — 5/5.
 
 ---
 
-## 6. Stage M1 — in-repo Z80 assembler **[planned]**
+## 6. Stage M1 — in-repo Z80 assembler **[implemented 2026-11-29]**
 
 **Purpose.** Assemble `src/*.asm` to `build/synthetic.rom` with no external
-toolchain, deterministically, from the repo's own tables.
+toolchain, deterministically.
 
-**Design.**
-- `tools/asm.py`: table-driven encoder seeded by inverting `z80/core.py`'s
-  decode metadata. Stdlib only. Two passes: symbols, then emit.
-- Syntax subset, grown as needed: labels, `EQU`, `DB/DEFB`, `DW/DEFW`, `DS`,
-  `ORG`, `INCLUDE`, expressions (`+ - * / & | ^`, `$hex`, `%bin`, char
-  literals), forward references.
-- `tools/build_rom.py`: concatenates the source regions, checks the image is
-  exactly 8192 bytes, writes `synthetic.rom`, `.lst`, `.sym`, `.map`, and the
-  2×4K split; records the source hash.
+**Design as built.**
+- `tools/asm.py`: two-pass, stdlib-only, table-driven. Covers the documented
+  Z80 set plus the useful undocumented IXH/IXL/IYH/IYL and SLL forms. The
+  tables are written from the public ISA, not derived from the stock ROM.
+- Syntax: labels (with or without `:`), `NAME EQU expr`, `ORG`, `DB/DEFB`,
+  `DW/DEFW`, `DS/DEFS`, `ALIGN`, `INCLUDE`, `END`; expressions with
+  `+ - * / % & | ^ << >> ~`, `$hex`, `0x`, `%bin`, `0b`, character literals,
+  symbols and `$`. A leading `ORG` sets the image origin; later `ORG`s create
+  filled gaps.
+- `tools/build_rom.py`: image size check, `--pad`, listing, symbols, pin map
+  and the 2x4K stock-socket split; `--check` reassembles and compares
+  (determinism and staleness).
 
-**Command (planned).**
+**Commands.**
 
 ```
-python3 tools/build_rom.py --out build/synthetic.rom
-python3 -m unittest tests.test_asm -v
+python3 tools/asm.py src/selftest.asm -o build/selftest.bin \
+        --lst build/selftest.lst --sym build/selftest.sym
+python3 tools/build_rom.py src/selftest.asm --out build/selftest.bin --size 0
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --split --check
+python3 -m unittest tests.test_asm tests.test_build_rom -v
 ```
 
-**Gate.**
-- Golden blobs assemble to exact bytes (opcode coverage grows with use).
-- Two consecutive builds are byte-identical.
-- Every pin in `build/synthetic.map` is inside `$0000–$1FFF` and does not
-  overlap.
+**Result.**
+- `src/selftest.asm` assembles to 41 bytes, md5
+  `a7de5c8f9440cd8ee9446c34b98207b9`, and executes correctly on
+  `z80/core.py`.
+- Golden encodings cover every addressing mode; directives, expressions and
+  error cases are tested; programs are assembled and executed on the core.
+- The cross-check found a real core bug: DD/FD `LD (IX+d),n` fetched the
+  immediate before the displacement and wrote to `(IX+n)` with value `d`.
+  It is fixed with regression tests in `tests/test_z80_regress.py`.
 
----
+**Gate.** PASS at M1 scope: exact bytes, deterministic builds, size and split
+checks. The pin map becomes meaningful in M6; M2-M5 supply the addresses.
 
 ## 7. Stage M2 — ROM skeleton and boot **[planned]**
 
@@ -464,3 +476,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | --- | --- |
 | 2026-11-29 | M0 complete: contract extracted from 20 dictionary files; N=88 (74 named + 14 internal), 39 review, 118 rejects; gate PASS; 5/5 spot check. |
 | 2026-11-29 | M0 triage: all 39 review candidates rejected as operands/name bytes/body cells/font data; review set empty, N=88 unchanged. |
+| 2026-11-29 | M1 complete: assembler + build driver + golden/behaviour tests; self-test blob 41 bytes md5 a7de5c8f...; fixed DD/FD `LD (IX+d),n` operand order in the core. |

@@ -73,7 +73,9 @@ Status:
   dictionaries and traces their entry words: **88 confirmed ROM code-field
   references** (74 named + 14 internal) against a 120-address gate, so T2 via
   pinning is viable. The 39 review candidates were triaged out (none real), so
-  the contract has no open review items. See `docs/synthetic-rom/contract.md`.
+  the contract has no open review items. **M1 is also complete:** the in-repo
+  Z80 assembler and ROM build driver are in `tools/`, with golden and
+  assemble-then-run tests (119 total). See `docs/synthetic-rom/`.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
@@ -106,6 +108,9 @@ capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
 probes/synthetic-rom/ SYNTON M0: extracts the ROM address contract from taps
+tools/asm.py          in-repo Z80 assembler (SYNTON M1)
+tools/build_rom.py    ROM build driver (image, listing, symbols, 2x4K split)
+src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract
 build/gorillas.tap    generated Gorillas dictionary (our own code)

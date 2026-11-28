@@ -690,7 +690,14 @@ class Z80:
         # LD r,n  (0x06 + 8r) / INC r (0x04 + 8r) / DEC r (0x05 + 8r)
         for r in range(8):
             def _ld_rn(c, r=r):
-                c.set_r8(r, c._fetch8(), c._pfx)
+                # DD/FD 36 d n: the displacement is fetched BEFORE the
+                # immediate (real silicon order); fetching the immediate
+                # first made the write land at (IX+n) with the value d.
+                if r == 6 and c._pfx:
+                    addr = c.hl_addr(c._pfx)
+                    c.bus.write(addr, c._fetch8())
+                else:
+                    c.set_r8(r, c._fetch8(), c._pfx)
             def _inc_r(c, r=r):
                 c.set_r8(r, c._inc8(c.get_r8(r, c._pfx)), c._pfx)
             def _dec_r(c, r=r):

@@ -56,6 +56,18 @@ annotated ROM listing (address map only, per clean-room discipline).
   bytes.
 - **Effort:** 1 session. Can overlap M0.
 
+**Status: COMPLETE 2026-11-29.** `tools/asm.py` is a two-pass, stdlib-only
+assembler covering the documented Z80 set plus IXH/IXL/IYH/IYL and SLL;
+`tools/build_rom.py` drives the image, listing, symbols, pin map and 2x4K
+split with a deterministic `--check`. `tests/test_asm.py` holds golden
+encodings for every addressing mode plus directives, expressions and error
+cases, and also assembles programs and runs them on `z80/core.py`.
+`src/selftest.asm` assembles to 41 bytes (md5 `a7de5c8f9440cd8ee9446c34b98207b9`)
+and executes correctly. The cross-check found a real core bug: DD/FD
+`LD (IX+d),n` fetched the immediate before the displacement, writing to
+`(IX+n)` with value `d`; fixed with regression tests in
+`tests/test_z80_regress.py`.
+
 ## M2 — Blank ROM skeleton + minimal boot
 
 Hardware init (stack, RAMTOP 0x3C18 law, sysvar block, char store copy of font),
