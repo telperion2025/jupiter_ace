@@ -4,8 +4,8 @@ How the clean-room replacement ROM ("Project SYNTON") is produced, stage by
 stage, with the exact inputs, algorithms, commands, artifacts and pass/fail
 gates.
 
-**Status: M0 and M1 exist.** No synthetic ROM image has been built yet.
-M2–M8 below are the production plan, written so that each stage has a concrete
+**Status: M0–M2 exist.** `build/synthetic.rom` boots, detects RAM, shows a
+cursor and echoes keys. M3–M8 below are the production plan, written so that each stage has a concrete
 command and an objective gate. The sections marked **[implemented]** describe
 code that runs today; **[planned]** sections describe the build pipeline that
 the earlier design docs specify.
@@ -14,7 +14,7 @@ the earlier design docs specify.
 | --- | --- | --- |
 | M0 | T2 address contract from the preserved tapes | **implemented** (`probes/synthetic-rom/m0_contract.py`) |
 | M1 | in-repo Z80 assembler + golden tests | **implemented** (`tools/asm.py`, `tools/build_rom.py`) |
-| M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | planned |
+| M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | **implemented** (`src/rom.asm`, `src/font.asm`) |
 | M3 | Forth kernel (NEXT, stacks, dictionary, core words) | planned |
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | planned |
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | planned |
@@ -83,7 +83,8 @@ the listing to the ROM's directory.
 | Contract table | `docs/synthetic-rom/contract.md` | M0 extractor | Markdown | yes |
 | Contract data | `docs/synthetic-rom/contract.json` | M0 extractor | JSON | yes |
 | Assembler | `tools/asm.py` | M1 | Python (stdlib) | yes |
-| ROM source | `src/boot.asm`, `src/kernel.asm`, `src/words.asm`, `src/pins.asm`, `src/font.asm` | M2–M6 | annotated assembly | yes |
+| ROM source | `src/rom.asm`, `src/font.asm` (M3 adds `kernel.asm`, `words.asm`, `pins.asm`) | M2–M6 | annotated assembly | yes |
+| Font generator | `tools/make_font.py` | M2 | Python (stdlib) | yes |
 | Build driver | `tools/build_rom.py` | M1 | Python (stdlib) | yes |
 | ROM image | `build/synthetic.rom` | `build_rom.py` | 8192 raw bytes | yes (our code) |
 | Listing / symbols | `build/synthetic.lst`, `build/synthetic.sym` | assembler | text | yes |
@@ -274,45 +275,62 @@ python3 -m unittest tests.test_asm tests.test_build_rom -v
 **Gate.** PASS at M1 scope: exact bytes, deterministic builds, size and split
 checks. The pin map becomes meaningful in M6; M2-M5 supply the addresses.
 
-## 7. Stage M2 — ROM skeleton and boot **[planned]**
+## 7. Stage M2 — ROM skeleton and boot **[implemented 2026-11-29]**
 
-**Fixed vectors** (T2 must not move these; the stock RST block is part of the
-contract surface):
+**Fixed vectors** (as built in `src/rom.asm`; the T2 surface):
 
 | Address | Vector | Behaviour |
 | --- | --- | --- |
-| `$0000` | START | `DI`, RAM probe, set `RAMTOP`/`SP`, init, `EI`, `QUERY` |
-| `$0008` | PRINT | emit character to screen or redirected device |
+| `$0000` | START | `DI`; `JP boot` |
+| `$0008` | PRINT | `JP emit` (A -> SCRPOS) |
 | `$0010` | push DE | push 16-bit DE through `SPARE` |
 | `$0018` | pop DE | pop 16-bit DE through `SPARE` |
-| `$0020` | ERROR | pop HL, store `ERR_NO`, abort to prompt |
-| `$0038` | INT | 50 Hz IM1: frame counter, keyboard scan |
+| `$0020` | ERROR | read the inline code after the RST, store `ERR_NO`, restart |
+| `$0028`,`$0030` | — | `RET` |
+| `$0038` | INT | `JP intr` (50 Hz IM1) |
 
-**Boot sequence.**
-1. `DI`; probe RAM in 1 KB steps from `$3C00`, writing/reading a pattern;
-   store the first non-RAM address in `RAMTOP` (`$3C18`); `SP = RAMTOP`.
-2. Copy the sysvar initial block (same addresses as stock):
-
-   ```
-   $3C18 RAMTOP   $3C1C SCRPOS  $3C1E INSCRN  $3C20 CURSOR
-   $3C22 ENDBUF   $3C24 L_HALF  $3C26 KEYCOD  $3C27 KEYCNT
-   $3C28 STATIN   $3C29 EXWRCH  $3C2B FRAMES  $3C2F XCOORD
-   $3C30 YCOORD   $3C31 CURRENT $3C33 CONTEXT $3C35 VOCLNK
-   $3C37 STKBOT   $3C39 DICT    $3C3B SPARE   $3C3D ERR_NO
-   $3C3E FLAGS    $3C3F BASE
-   ```
-
-   Keep the stock layout verbatim in T2 mode: games hardcode these addresses.
-3. `CLS`: clear `$2400–$26FF`, `SCRPOS=$2400`, cursor at the bottom line.
-4. Copy the font into character RAM `$2C00–$2FFF` (128×8 bytes, our own glyphs
-   for `$00–$1F` and `$80–$9F`; mosaic `$10–$17` as the 4×4 bitmap quadrants).
+**Boot sequence as built.**
+1. `DI`; probe 1 KB pages from `$3C00` writing/reading `$FC`, stopping at the
+   first page that does not hold the pattern; stash the page, copy the sysvar
+   block, then set `RAMTOP` (`$3C18`) and `SP = RAMTOP`.
+2. Copy the 40-byte sysvar block to `$3C18-$3C3F` (stock addresses; our
+   values: `SCRPOS=$26E0`, `L_HALF=$26E0`, `BASE=10`, `ERR_NO=$FF`, ...).
+3. `CLS`: fill `$2400-$26FF` with spaces, zero `$2700`, point the input
+   variables at `$26E0`.
+4. Copy the 1 KB character set to `$2C00-$2FFF`.
 5. `IM 1`; `EI`; enter `QUERY`.
 
-**Gate.** Headless boot reaches a cursor within 120 frames; screen matches the
-stock sign-on shape (blank screen, cursor at row 23); RAM packs 16/32/48 K are
-detected with the expected `RAMTOP` (`$8000/$C000/$0000`).
+**As-built extras.** The IM1 handler increments the 4-byte `FRAMES` and scans
+the 8 keyboard rows (plain layer) into `KEYCOD`/`STATIN`; `QUERY` draws an
+inverse-space cursor, echoes a key, and does CRLF on ENTER. RST 8 is EMIT;
+RST 10/18 are the data-stack push/pop helpers the kernel will use.
 
----
+**Character set.** `tools/make_font.py` emits `src/font.asm`: our own 5x7
+font centred in the 8x8 cell. `$10-$17` are the eight PLOT mosaics
+(bit0=TR, bit1=TL, bit2=BR, matching the stock quadrant order), `$20-$5F` are
+ASCII, `$60-$7F` are blank for now (lowercase lands with the T2 game pass).
+
+**Result.**
+- `build/synthetic.rom`: 8192 bytes, md5 `9cb3c5ab76cd2eaebcacee928f4a7ff5`,
+  plus `-a.rom`/`-b.rom` (2x4K), `.lst`, `.sym`, `.map`.
+- `probes/synthetic-rom/m2_boot.py`: PASS=8 (image, four RAM-pack sizes,
+  cursor, echo, frames).
+- `tests/test_rom_m2.py`: 10 tests (vectors, packs, blank screen + cursor,
+  echo, repeat key, ENTER newline, frame counter, font copy, no error).
+
+**Commands.**
+
+```
+python3 tools/make_font.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --split --lst build/synthetic.lst \
+        --sym build/synthetic.sym --map build/synthetic.map --check
+python3 probes/synthetic-rom/m2_boot.py
+python3 -m unittest tests.test_rom_m2 -v
+```
+
+**Gate.** PASS: boots to a cursor within 120 frames, blank screen with the
+cursor at row 23, all four RAM packs detected with the expected `RAMTOP`.
 
 ## 8. Stage M3 — Forth kernel **[planned]**
 
@@ -477,3 +495,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | 2026-11-29 | M0 complete: contract extracted from 20 dictionary files; N=88 (74 named + 14 internal), 39 review, 118 rejects; gate PASS; 5/5 spot check. |
 | 2026-11-29 | M0 triage: all 39 review candidates rejected as operands/name bytes/body cells/font data; review set empty, N=88 unchanged. |
 | 2026-11-29 | M1 complete: assembler + build driver + golden/behaviour tests; self-test blob 41 bytes md5 a7de5c8f...; fixed DD/FD `LD (IX+d),n` operand order in the core. |
+| 2026-11-29 | M2 complete: 8 KB bootable skeleton (vectors, RAM probe, sysvars, CLS, font, IM1 scan, QUERY echo); md5 9cb3c5ab...; PASS=8 probe, 10 tests. |

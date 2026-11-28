@@ -78,6 +78,16 @@ IM1 interrupt stub, keyboard scan, screen RAM, editor basics, QUERY wait loop.
   screen contains "hi"; stock-look parity (blank screen, cursor block).
 - **Effort:** 1 session.
 
+**Status: COMPLETE 2026-11-29.** `src/rom.asm` (with `src/font.asm` generated
+by `tools/make_font.py`) builds to an 8192-byte image (md5
+`9cb3c5ab76cd2eaebcacee928f4a7ff5`): fixed RST vectors, a 1 KB-page RAM probe
+and `RAMTOP`/`SP`, the 40-byte sysvar block, CLS, the 1 KB font copy, IM1 + a
+50 Hz handler (frame counter + keyboard scan) and a QUERY loop that echoes
+keys. `probes/synthetic-rom/m2_boot.py` passes 8/8 (RAMTOP/SP
+4000/8000/C000/0000 on 0/16/32/48K, inverse-space cursor at row 23, "SYNTON"
+echoes, FRAMES advances); `tests/test_rom_m2.py` adds RST-vector, font,
+newline and repeat-key cases (10 tests).
+
 ## M3 — Forth kernel
 
 NEXT/inner interpreter, param + return stacks, dictionary headers + name search,

@@ -73,9 +73,12 @@ Status:
   dictionaries and traces their entry words: **88 confirmed ROM code-field
   references** (74 named + 14 internal) against a 120-address gate, so T2 via
   pinning is viable. The 39 review candidates were triaged out (none real), so
-  the contract has no open review items. **M1 is also complete:** the in-repo
-  Z80 assembler and ROM build driver are in `tools/`, with golden and
-  assemble-then-run tests (119 total). See `docs/synthetic-rom/`.
+  the contract has no open review items. **M1 and M2 are also complete:** the
+  in-repo Z80 assembler and build driver are in `tools/`, and `src/rom.asm`
+  builds an 8 KB bootable skeleton (RST vectors, RAM probe/RAMTOP, sysvars,
+  CLS, 1 KB font, IM1 keyboard scan, QUERY echo) that boots on 0/16/32/48K.
+  Screenshots: `screenshots/synton-m2-boot.svg`, `-echo.svg`. See
+  `docs/synthetic-rom/`.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
@@ -111,6 +114,9 @@ probes/synthetic-rom/ SYNTON M0: extracts the ROM address contract from taps
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, 2x4K split)
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
+src/rom.asm           SYNTON M2 bootable ROM skeleton (vectors, boot, QUERY)
+src/font.asm          generated 1 KB character set (tools/make_font.py)
+build/synthetic.rom   SYNTON M2 image (8 KB, our own code; md5 9cb3c5ab...)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract
 build/gorillas.tap    generated Gorillas dictionary (our own code)

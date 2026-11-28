@@ -76,3 +76,21 @@ Regenerate with:
 python3 probes/gorillas/build_game.py <rom.bin> 16
 python3 probes/gorillas/play_game.py <rom.bin>
 ```
+
+## SYNTON (synthetic ROM)
+
+The clean-room replacement ROM at M2 (boot skeleton), assembled from
+`src/rom.asm` and run on the emulator:
+
+| File | Moment |
+| --- | --- |
+| `synton-m2-boot.svg` | Cold boot: blank screen, inverse-space cursor at row 23 |
+| `synton-m2-echo.svg` | `SYNTON` typed at the prompt; the cursor sits after the word |
+
+Regenerate with:
+
+```
+python3 tools/make_font.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom --size 8192
+python3 probes/synthetic-rom/m2_boot.py
+```
