@@ -67,6 +67,12 @@ Status:
   win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
   pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
   the 16 K pack, the spec's documented fallback (docs/gorillas §11).
+- **Project SYNTON, M0 complete:** the clean-room replacement-ROM sub-project
+  now has its T2 address contract. `probes/synthetic-rom/m0_contract.py`
+  LOADs all 20 dictionary files from the preserved tapes, walks the loaded
+  dictionaries and traces their entry words: **88 confirmed ROM code-field
+  references** (74 named + 14 internal) against a 120-address gate, so T2 via
+  pinning is viable. See `docs/synthetic-rom/contract.md`.
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
@@ -98,6 +104,9 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
+probes/synthetic-rom/ SYNTON M0: extracts the ROM address contract from taps
+docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
+                      build-process (production book), contract
 build/gorillas.tap    generated Gorillas dictionary (our own code)
 ```
 

@@ -1,0 +1,460 @@
+# Synthetic ROM — production process (build book)
+
+How the clean-room replacement ROM ("Project SYNTON") is produced, stage by
+stage, with the exact inputs, algorithms, commands, artifacts and pass/fail
+gates.
+
+**Status: only M0 exists.** No synthetic ROM image has been built yet. M1–M8
+below are the production plan, written so that each stage has a concrete
+command and an objective gate. The sections marked **[implemented]** describe
+code that runs today; **[planned]** sections describe the build pipeline that
+the earlier design docs specify.
+
+| Stage | What it produces | Status |
+| --- | --- | --- |
+| M0 | T2 address contract from the preserved tapes | **implemented** (`probes/synthetic-rom/m0_contract.py`) |
+| M1 | in-repo Z80 assembler + golden tests | planned |
+| M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | planned |
+| M3 | Forth kernel (NEXT, stacks, dictionary, core words) | planned |
+| M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | planned |
+| M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | planned |
+| M6 | pin the contract addresses (T2) | planned |
+| M7 | per-tape game acceptance against stock-ROM oracles | planned |
+| M8 | packaging: 8K image, 2×4K split, licence, hardware notes | planned |
+
+Companion documents: `design-spec.md` (requirements, T1/T2), `milestones.md`
+(stage map and effort), `research/dossier.md` (sources and licensing),
+`contract.md` + `contract.json` (the M0 output).
+
+---
+
+## 1. Clean-room ground rules
+
+These bind every stage. They are not aspirational: the M0 extractor enforces
+the first one mechanically.
+
+1. **The annotated listing is an address map only.** It may answer "which word
+   lives at which address" and "which labels are used as code fields". It is
+   never transcribed into source, never used for instruction sequences,
+   strings, comments or logic. `m0_contract.py` reads only label names and
+   `DEFW Lxxxx` targets from it.
+2. **The stock ROM is an oracle, not a source.** It is loaded into the
+   emulator to produce behaviour (screens, tape images, execution traces) that
+   the synthetic ROM must match. Its bytes are never copied into our source.
+3. **Functional reimplementation at fixed addresses is the method.** Where T2
+   requires a word at address `$A`, we write our own implementation and pin it
+   at `$A`; we do not reproduce the stock bytes.
+4. **Provenance is recorded.** Every external input is listed in
+   `research/sources.md` and `resources/fig-forth/PROVENANCE.md`; every
+   generated artifact records the input md5 it was built from.
+5. **User-supplied material stays out of the repo.** ROM dumps and commercial
+   tape images are never committed. The synthetic ROM *is* our code and will be
+   committed once built, with a clean-room authorship header and a licence.
+
+The intended kernel seed is the public-domain 1979 FIG **fig-Forth 8080**
+listing plus the FIG installation manual, both already in
+`resources/fig-forth/`. It is a design seed (threading, inner-interpreter
+shape), not an Ace ROM substitute: the Ace outer layer, headers, sysvars and
+I/O are ours.
+
+---
+
+## 2. Inputs
+
+| Input | Where | Verification | Committed? | Used by |
+| --- | --- | --- | --- | --- |
+| Standard Ace ROM (8 KB) | user-supplied; official zip at jupiter-ace.co.uk or the monsonite reconstruction | md5 `db6efdfd82cebdfbb493d85b1a5efc3c` | no | M0 oracle, all acceptance runs |
+| Annotated disassembly | user-supplied (`jupiter_ace_ROM_1.asm`) | cross-checks against the ROM bytes | no | M0 address map only |
+| Preserved tapes (9 `.tap`) | `resources/` | per-block XOR checksums | yes (see licensing note) | M0 corpus, M7 |
+| fig-Forth 8080 seed + FIG manual | `docs/synthetic-rom/resources/fig-forth/` | provenance file | yes | M1/M3 design seed |
+| Ace hardware laws | `docs/jupiter-ace/design-spec.md`, `ace/*.py` | [C] entries, empirical probes | yes | M2–M5 |
+| Gorillas acceptance harness | `probes/gorillas/ace_drive.py` | its own probes | yes | line injection, SVG capture |
+
+The ROM and listing live wherever the operator keeps them (this repo uses a
+sibling `roms/` directory, outside the working tree). The extractor defaults
+the listing to the ROM's directory.
+
+---
+
+## 3. Artifacts
+
+| Artifact | Path | Produced by | Format | Committed? |
+| --- | --- | --- | --- | --- |
+| Contract table | `docs/synthetic-rom/contract.md` | M0 extractor | Markdown | yes |
+| Contract data | `docs/synthetic-rom/contract.json` | M0 extractor | JSON | yes |
+| Assembler | `tools/asm.py` | M1 | Python (stdlib) | yes |
+| ROM source | `src/boot.asm`, `src/kernel.asm`, `src/words.asm`, `src/pins.asm`, `src/font.asm` | M2–M6 | annotated assembly | yes |
+| Build driver | `tools/build_rom.py` | M1 | Python (stdlib) | yes |
+| ROM image | `build/synthetic.rom` | `build_rom.py` | 8192 raw bytes | yes (our code) |
+| Listing / symbols | `build/synthetic.lst`, `build/synthetic.sym` | assembler | text | yes |
+| Pin map | `build/synthetic.map` | `build_rom.py` | text | yes |
+| Stock-socket split | `build/synthetic-2x4k.rom` | `build_rom.py` | two 4 KB halves | yes |
+
+`build/` is generated but committed for the ROM because it is our own code and
+the point of the sub-project is a reproducible image; the build is
+deterministic (see §13).
+
+---
+
+## 4. Pipeline at a glance
+
+```
+M0  tapes ──► emulator LOAD ──► dictionary walk ──► contract.md/json
+                                                   │
+M1  src/*.asm ──► tools/asm.py ──► synthetic.rom ◄──┘ (addresses to honour)
+                        │
+M2  boot skeleton ──► boots to cursor ──► M3 kernel ──► ok prompt
+                                              │
+M4  editor + I/O ──► PLOT/BEEP/INKEY/char RAM ──► M5 tape words
+                                                   │
+                                          T1 complete
+                                                   │
+M6  pin contract words at stock addresses ◄────────┘
+        │
+M7  per-tape games vs stock screenshots
+        │
+M8  package: 8K + 2×4K split, md5, licence, hardware notes
+```
+
+---
+
+## 5. Stage M0 — contract extraction **[implemented]**
+
+### 5.1 Why
+
+A saved Ace dictionary is a memory image: compiled references to ROM words are
+inline **code-field addresses**. `LOAD` performs no name resolution. Therefore
+T2 does not require cloning the ROM; it requires that every ROM address a tape
+references behave like the stock word at that address. M0 enumerates that set.
+
+### 5.2 Algorithm
+
+1. **Build the ROM word map.** Walk the stock dictionary's link chain from the
+   last word (`UFLOAT`'s length field at `$1D58`). A ROM header is:
+
+   ```
+   [name bytes, last byte |$80][link 2][len 1][code 2]
+   ```
+
+   `link` is the previous word's *length field*; `len & $3F` is the name length
+   (bit 6 is the immediate flag); `code` is the code-field value. The word's
+   **code-field address** is `len_field + 1`.
+
+2. **Load each dictionary file.** For every even/odd block pair in each `.tap`
+   (header/data), cold-boot a stock machine, feed `LOAD <NAME>` through the
+   input buffer at `$26E0`, play that file's pulses into the emulated EAR line,
+   and run until `Dict: <NAME> OK`.
+
+3. **Walk the loaded dictionary.** A RAM header is:
+
+   ```
+   [name][2-byte field][link 2][len 1][code 2][body]
+   ```
+
+   Start at `CURRENT`'s parameter field (`$3C31`), follow `link`, stop below
+   `$3C51` or on an invalid header. (`len` is masked to `& $3F` here too.)
+
+4. **Parse colon bodies as threads.** For `code == $0EC3` (docolon), walk the
+   body and skip inline operands, which are not references:
+
+   | Cell | Operand to skip |
+   | --- | --- |
+   | `$1011` literal | 2 bytes |
+   | `$1276` branch | 2 bytes |
+   | `$1283` ?branch | 2 bytes |
+   | `$1396` string | 1 length byte + that many text bytes |
+   | `$04B6` exit | end of word |
+
+   Every other cell in `$0000–$1FFF` is a candidate ROM code-field address.
+
+5. **Scan CODE words.** For `code` in RAM (`$3C51–$3FFF`), scan the body for
+   `CALL`/`JP`/conditional variants and `RST` opcodes; record targets below
+   `$2000` and the fixed RST vectors.
+
+6. **Dynamic corroboration.** Run each program's entry (`P`, then `INS`, then
+   the file name) for 400 frames and record PCs that land on a word's code
+   value. Only code values unique to one word are traced: every colon word
+   shares `$0EC3` (docolon), so mapping that value would mark the whole
+   dictionary.
+
+7. **Classify.**
+   - *named* — the address is a stock word's code field.
+   - *internal-confirmed* — not named, `mem16(addr)` is ROM code (`$0092 <= v <
+     $2000`), and the address appears in the listing's own `DEFW` references.
+   - *internal-unconfirmed* — passes the code-pointer test but is not in the
+     listing's references: manual review.
+   - *rejected* — fails the code-pointer test: inline data.
+
+### 5.3 Command
+
+```
+python3 probes/synthetic-rom/m0_contract.py /path/to/ace.rom \
+        [/path/to/jupiter_ace_ROM_1.asm]
+```
+
+The second argument is optional; it defaults to `jupiter_ace_ROM_1.asm` next to
+the ROM. Without it, internals are reported as unconfirmed.
+
+### 5.4 Output and current result
+
+`docs/synthetic-rom/contract.md` (table: address → word → tapes → static count
+→ dynamic hit) and `contract.json` (per-address `class`, `static` per file,
+`dynamic` files, gate result).
+
+Recorded 2026-11-29, all 9 tapes / 20 dictionary files / 206 words:
+
+| Class | Count |
+| --- | --- |
+| named | 74 |
+| internal-confirmed | 14 |
+| internal-unconfirmed (review) | 39 |
+| rejected inline data | 118 |
+| **confirmed total (gate N)** | **88** |
+
+Gate: `N <= 120` → **PASS**, T2 via pinning is viable.
+
+Acceptance also included a five-address manual spot check against the listing:
+PLOT `$0B4A`, BEEP `$0B98`, DUP `$086B`, INKEY `$0BDB`, AT `$0B19` — 5/5.
+
+### 5.5 What M0 deliberately does not settle
+
+- The 39 review candidates (mostly inline data, but each needs a listing
+  cross-check by hand).
+- Whether any tape CALLs low-ROM utilities or the RST block directly (the RST
+  table is recorded; CALL targets are scanned only inside CODE words).
+- Font/data pointers into `$1D7A–$1FFB` (the extractor records ROM-range
+  thread cells, but a pointer used as data rather than threaded code is not
+  distinguished).
+
+---
+
+## 6. Stage M1 — in-repo Z80 assembler **[planned]**
+
+**Purpose.** Assemble `src/*.asm` to `build/synthetic.rom` with no external
+toolchain, deterministically, from the repo's own tables.
+
+**Design.**
+- `tools/asm.py`: table-driven encoder seeded by inverting `z80/core.py`'s
+  decode metadata. Stdlib only. Two passes: symbols, then emit.
+- Syntax subset, grown as needed: labels, `EQU`, `DB/DEFB`, `DW/DEFW`, `DS`,
+  `ORG`, `INCLUDE`, expressions (`+ - * / & | ^`, `$hex`, `%bin`, char
+  literals), forward references.
+- `tools/build_rom.py`: concatenates the source regions, checks the image is
+  exactly 8192 bytes, writes `synthetic.rom`, `.lst`, `.sym`, `.map`, and the
+  2×4K split; records the source hash.
+
+**Command (planned).**
+
+```
+python3 tools/build_rom.py --out build/synthetic.rom
+python3 -m unittest tests.test_asm -v
+```
+
+**Gate.**
+- Golden blobs assemble to exact bytes (opcode coverage grows with use).
+- Two consecutive builds are byte-identical.
+- Every pin in `build/synthetic.map` is inside `$0000–$1FFF` and does not
+  overlap.
+
+---
+
+## 7. Stage M2 — ROM skeleton and boot **[planned]**
+
+**Fixed vectors** (T2 must not move these; the stock RST block is part of the
+contract surface):
+
+| Address | Vector | Behaviour |
+| --- | --- | --- |
+| `$0000` | START | `DI`, RAM probe, set `RAMTOP`/`SP`, init, `EI`, `QUERY` |
+| `$0008` | PRINT | emit character to screen or redirected device |
+| `$0010` | push DE | push 16-bit DE through `SPARE` |
+| `$0018` | pop DE | pop 16-bit DE through `SPARE` |
+| `$0020` | ERROR | pop HL, store `ERR_NO`, abort to prompt |
+| `$0038` | INT | 50 Hz IM1: frame counter, keyboard scan |
+
+**Boot sequence.**
+1. `DI`; probe RAM in 1 KB steps from `$3C00`, writing/reading a pattern;
+   store the first non-RAM address in `RAMTOP` (`$3C18`); `SP = RAMTOP`.
+2. Copy the sysvar initial block (same addresses as stock):
+
+   ```
+   $3C18 RAMTOP   $3C1C SCRPOS  $3C1E INSCRN  $3C20 CURSOR
+   $3C22 ENDBUF   $3C24 L_HALF  $3C26 KEYCOD  $3C27 KEYCNT
+   $3C28 STATIN   $3C29 EXWRCH  $3C2B FRAMES  $3C2F XCOORD
+   $3C30 YCOORD   $3C31 CURRENT $3C33 CONTEXT $3C35 VOCLNK
+   $3C37 STKBOT   $3C39 DICT    $3C3B SPARE   $3C3D ERR_NO
+   $3C3E FLAGS    $3C3F BASE
+   ```
+
+   Keep the stock layout verbatim in T2 mode: games hardcode these addresses.
+3. `CLS`: clear `$2400–$26FF`, `SCRPOS=$2400`, cursor at the bottom line.
+4. Copy the font into character RAM `$2C00–$2FFF` (128×8 bytes, our own glyphs
+   for `$00–$1F` and `$80–$9F`; mosaic `$10–$17` as the 4×4 bitmap quadrants).
+5. `IM 1`; `EI`; enter `QUERY`.
+
+**Gate.** Headless boot reaches a cursor within 120 frames; screen matches the
+stock sign-on shape (blank screen, cursor at row 23); RAM packs 16/32/48 K are
+detected with the expected `RAMTOP` (`$8000/$C000/$0000`).
+
+---
+
+## 8. Stage M3 — Forth kernel **[planned]**
+
+**Dictionary compatibility is the constraint.** The loaded-dictionary format
+must match what `LOAD` writes and what tapes contain:
+
+```
+[name][2-byte field][link 2][len 1][code 2][body]
+```
+
+`link` points to the previous word's length field; `CONTEXT`/`CURRENT` point at
+the newest word's length field; `STKBOT` is one past the body; `SPARE` is the
+data-stack top, relocated with the dictionary (12-byte gap). Names are
+uppercased with the last byte `|$80`; bit 6 of the length byte marks immediate
+words.
+
+**Kernel.** Inner interpreter (NEXT), parameter/return stacks, number
+conversion (`BASE`), name search, dictionary headers, error handling to the
+prompt. Core word set, at least: stack/arith/comparison, `@ ! C@ C!`, `, C,`,
+`ALLOT`, `HERE`, `CREATE`, `VARIABLE`, `CONSTANT`, `: ;`, `IF ELSE THEN`,
+`BEGIN UNTIL WHILE REPEAT`, `DO LOOP +LOOP LEAVE`, `I J`, `>R R>`.
+
+**Gate.** A ~40-line Forth conformance script passes: define and run words,
+`1 2 + .` prints `3`, errors return to `ok`, `VARIABLE` takes an initial value,
+`DO` loops match the stock dialect.
+
+---
+
+## 9. Stage M4 — editor and I/O words **[planned]**
+
+- Line editor with the stock buffer law: input line at `$26E0–$26FF`, zero
+  terminator at `$2700`, `INSCRN/CURSOR/ENDBUF` updated the same way, editing
+  keys (delete char/line, cursor left/right/up/down, caps/graphics/inverse).
+- `CLS`, `TYPE`, `EMIT`, `CR`, `SPACE`, `SPACES`, `AT` (`(row col)`; row 23
+  raises the stock "erroneous AT" behaviour), `.` and number formatting.
+- `PLOT (x y n)` with the stock 64×46 geometry (y=0 at the bottom, 4×4
+  quadrants, `y=46/47` landing in the PAD and never displayed), `INKEY`
+  (non-blocking, 0 idle), `BEEP (m n)` with the 8·m µs law.
+- Character-RAM redefinition path: glyphs writable at `$2C00`, readable for the
+  video copy.
+
+**Gate.** Redefine a glyph from Forth and see it render; `PLOT` set/unset
+verified by pixel probe; `100 100 BEEP` measures a 401 µs half-period;
+`INKEY` returns 0/digits/ENTER.
+
+---
+
+## 10. Stage M5 — tape words **[planned]**
+
+Tape laws are already measured and implemented in `ace/tape.py`: pilot 2011 T
+(8192 header / 1024 data pulses), sync 601/791 T, bits 801/1591 T as two pulses
+each MSB-first, tail 917 T, gap 1083 T, checksum = XOR of the data bytes;
+25-byte header `[type][name 10][length 2][start 2][current word 2][CURRENT 2]
+[CONTEXT 2][VOCLNK 2][STKBOT 2]`.
+
+**Gate.** `SAVE OURDICT` on the synthetic ROM → cold boot → `LOAD OURDICT` →
+the word answers; the captured tape parses with `ace.tape.tap_to_pulses` and
+the `.tap` container round-trips. **T1 is complete here.**
+
+---
+
+## 11. Stage M6 — contract pinning (T2) **[planned]**
+
+**Input.** `contract.json` (88 confirmed + review set), and the M3–M5 kernel.
+
+**Method.**
+- For each confirmed address, implement the stock word's semantics in our own
+  code and place its code field at that address (assembler `ORG` pins or a
+  relocation table). Code bodies are ours; only the entry addresses are fixed.
+- Where two stock words share a headerless helper, point both at one
+  implementation (aliasing), or use a 3-byte trampoline (`JP`).
+- Fill the remaining ROM with the T1 kernel; never let a pin overlap.
+- Emit `build/synthetic.map` (address → our symbol → stock name).
+- Free space: `$1D7A–$1FFB` is the stock font area; the synthetic font may live
+  elsewhere, but if any tape points there as data, reserve it.
+
+**Gate — audit mode.** Re-run the M0 extractor against the *synthetic* ROM:
+
+```
+python3 probes/synthetic-rom/m0_contract.py build/synthetic.rom
+```
+
+Every address in `contract.json` must resolve to a word whose behaviour matches
+the stock entry in the audit table. 100% of confirmed addresses, 0 regressions.
+
+---
+
+## 12. Stage M7 — per-tape game acceptance **[planned]**
+
+For each preserved tape: cold boot the synthetic ROM, `LOAD` the program,
+enter it (`INS`/`P` per the cards), and compare against the stock captures in
+`screenshots/` (43 SVGs are the oracle).
+
+**Gate.** All 12 programs load and reach their first screen; screenshot diffs
+pass (allow only timing-dependent pixels); no Error other than those the stock
+ROM also raises.
+
+`docs/gorillas/design-spec.md` §11 shows the harness pattern: a headless
+driver with line injection, tape feed, SVG capture and a scripted run.
+
+---
+
+## 13. Reproducibility
+
+- **Deterministic.** No timestamps, no randomness, no external toolchain in
+  the image. Two builds from the same source hash are byte-identical; the
+  build prints the image md5.
+- **Test matrix.** `python3 -m unittest discover -s tests` (emulator +
+  assembler), the M0 extractor, the boot/kernel/IO/tape probes, and the M7
+  game batch.
+- **Fresh clone → image.**
+  ```
+  git clone <repo>
+  python3 tools/build_rom.py --out build/synthetic.rom
+  python3 probes/synthetic-rom/m2_boot.py build/synthetic.rom
+  ```
+- **Never committed:** the stock ROM, the listing, commercial tapes. The
+  synthetic image and its listing are ours and are committed.
+
+---
+
+## 14. Traceability
+
+| Requirement | Stage | Artifact | Test |
+| --- | --- | --- | --- |
+| T2 contract extracted | M0 | `contract.md/json` | extractor + 5-address spot check |
+| No external toolchain | M1 | `tools/asm.py`, `build_rom.py` | `tests/test_asm.py` |
+| Boots on stock + packs | M2 | `synthetic.rom` | boot probe, RAMTOP check |
+| Forth system to `ok` | M3 | kernel | 40-line conformance |
+| Editor, PLOT, BEEP, INKEY, char RAM | M4 | words | pixel/period/key probes |
+| SAVE/LOAD round trip | M5 | tape words | tape probe |
+| Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
+| Games run | M7 | — | screenshot diffs vs stock |
+| Hardware + licence | M8 | 8K, 2×4K, header | flash notes, md5 |
+
+---
+
+## 15. Open risks
+
+1. **39 unconfirmed internals.** Triage before M6; each is either inline data
+   or a real headerless word. Worst case N rises slightly above 120 and the
+   pin set needs trampolines.
+2. **Sysvar layout.** T2 keeps the stock block verbatim (addresses, not code).
+   Confirm no tape writes outside it.
+3. **Stock 1 KB.** T1 must fit ~900 bytes of dictionary; if it does not, the
+   ROM still boots but the built-in dictionary is trimmed. (The Gorillas game
+   needed 2.9 KB and runs on a 16 K pack.)
+4. **Timing.** The emulator is frame-granular (the INT pulse is issued once per
+   frame); a real machine raises it at a phase within the frame. Only matters
+   if a tape measures interrupt phase.
+5. **Legal.** The 1998 Boldfield clearance covers ROM distribution for
+   emulators, not a derived ROM. The safe posture is the one used here: no
+   copied bytes, our own licence, no brand marketing.
+
+---
+
+## 16. Change record
+
+| Date | Change |
+| --- | --- |
+| 2026-11-29 | M0 complete: contract extracted from 20 dictionary files; N=88 (74 named + 14 internal), 39 review, 118 rejects; gate PASS; 5/5 spot check. |

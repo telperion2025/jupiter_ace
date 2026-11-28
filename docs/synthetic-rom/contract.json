@@ -1,0 +1,2940 @@
+{
+ "rom_md5": "db6efdfd82cebdfbb493d85b1a5efc3c",
+ "files": [
+  "AceDemoTape-001.tap:stackdemo",
+  "AceDemoTape-001.tap:jupiter",
+  "AceDemoTape-001.tap:banner",
+  "AceDemoTape-001.tap:worms",
+  "AceDemoTape-001.tap:lunar",
+  "BouncingBill-086.tap:BOUNCING",
+  "BouncingBill-086.tap:BILL",
+  "ClaustroPhobia-087.tap:CLAUSTRO",
+  "ClaustroPhobia-087.tap:PHOBIA",
+  "DeathRide-089.tap:DEATH",
+  "DeathRide-089.tap:RIDE",
+  "DrunkDdriver-088.tap:DRUNK",
+  "DrunkDdriver-088.tap:DRIVER",
+  "FireOne-091.tap:FIRE",
+  "FireOne-091.tap:ONE",
+  "RoadToad-092.tap:ROAD",
+  "RoadToad-092.tap:TOAD",
+  "ShellShock-093.tap:SHELL",
+  "ShellShock-093.tap:SHOCK",
+  "wrd.TAP:wrd"
+ ],
+ "references": {
+  "$0005": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0007": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 2
+   },
+   "dynamic": []
+  },
+  "$0009": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2
+   },
+   "dynamic": []
+  },
+  "$000B": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$000C": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0010": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": []
+  },
+  "$0011": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$0017": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$0019": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$001A": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$001B": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$001D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$001E": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$001F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$0021": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1
+   },
+   "dynamic": []
+  },
+  "$0023": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$0025": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$0026": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$002B": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$002D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$002F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "RoadToad-092.tap:ROAD": 1
+   },
+   "dynamic": []
+  },
+  "$0031": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0033": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$0037": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$003E": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$003F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$0042": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:DEATH": 1
+   },
+   "dynamic": []
+  },
+  "$0046": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:DEATH": 1
+   },
+   "dynamic": []
+  },
+  "$0047": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$0055": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$0057": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$005C": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$005D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$006D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 3
+   },
+   "dynamic": []
+  },
+  "$0073": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1
+   },
+   "dynamic": []
+  },
+  "$0075": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$007F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1
+   },
+   "dynamic": []
+  },
+  "$0085": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:DEATH": 1
+   },
+   "dynamic": []
+  },
+  "$009E": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$00A1": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 1
+   },
+   "dynamic": []
+  },
+  "$00A9": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "FireOne-091.tap:FIRE": 1
+   },
+   "dynamic": []
+  },
+  "$00AB": {
+   "name": "ABORT",
+   "class": "named",
+   "static": {
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$00AD": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1
+   },
+   "dynamic": []
+  },
+  "$00BB": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1
+   },
+   "dynamic": []
+  },
+  "$00BF": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1
+   },
+   "dynamic": []
+  },
+  "$0110": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 3,
+    "BouncingBill-086.tap:BILL": 1
+   },
+   "dynamic": []
+  },
+  "$0113": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0202": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 5
+   },
+   "dynamic": []
+  },
+  "$0210": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$0212": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0213": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0300": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$0310": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0313": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0320": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$033D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 3
+   },
+   "dynamic": []
+  },
+  "$0410": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "FireOne-091.tap:ONE": 2,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0413": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 4,
+    "wrd.TAP:wrd": 6
+   },
+   "dynamic": []
+  },
+  "$0460": {
+   "name": "HERE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$048A": {
+   "name": "BASE",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0500": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$0506": {
+   "name": "LINE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$0510": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "FireOne-091.tap:ONE": 3,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0512": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$0513": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$058C": {
+   "name": "QUERY",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD",
+    "ShellShock-093.tap:SHELL",
+    "ShellShock-093.tap:SHOCK"
+   ]
+  },
+  "$0602": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$0605": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0610": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "BouncingBill-086.tap:BILL": 1
+   },
+   "dynamic": []
+  },
+  "$0613": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": []
+  },
+  "$062D": {
+   "name": "VLIST",
+   "class": "named",
+   "static": {
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$063D": {
+   "name": "FIND",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD",
+    "ShellShock-093.tap:SHELL"
+   ]
+  },
+  "$06A9": {
+   "name": "NUMBER",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD",
+    "ShellShock-093.tap:SHELL"
+   ]
+  },
+  "$0706": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$0710": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "ShellShock-093.tap:SHELL": 2,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0712": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$0713": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0810": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0813": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:FIRE": 1
+   },
+   "dynamic": []
+  },
+  "$0828": {
+   "name": "INVIS",
+   "class": "named",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "RoadToad-092.tap:ROAD": 1
+   },
+   "dynamic": [
+    "DeathRide-089.tap:DEATH"
+   ]
+  },
+  "$0837": {
+   "name": "FAST",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 2,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$0846": {
+   "name": "SLOW",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 2
+   },
+   "dynamic": []
+  },
+  "$086B": {
+   "name": "DUP",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 7,
+    "AceDemoTape-001.tap:jupiter": 7,
+    "AceDemoTape-001.tap:banner": 4,
+    "AceDemoTape-001.tap:worms": 7,
+    "AceDemoTape-001.tap:lunar": 5,
+    "BouncingBill-086.tap:BILL": 9,
+    "ClaustroPhobia-087.tap:PHOBIA": 12,
+    "DeathRide-089.tap:RIDE": 7,
+    "DrunkDdriver-088.tap:DRIVER": 7,
+    "FireOne-091.tap:ONE": 11,
+    "RoadToad-092.tap:TOAD": 5,
+    "ShellShock-093.tap:SHOCK": 4,
+    "wrd.TAP:wrd": 6
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0879": {
+   "name": "DROP",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 3,
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 4,
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 5,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRIVER": 4,
+    "FireOne-091.tap:ONE": 3,
+    "ShellShock-093.tap:SHOCK": 4,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0885": {
+   "name": "SWAP",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRIVER": 6,
+    "FireOne-091.tap:ONE": 5,
+    "ShellShock-093.tap:SHOCK": 3,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0896": {
+   "name": "C@",
+   "class": "named",
+   "static": {
+    "BouncingBill-086.tap:BILL": 3,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 3,
+    "RoadToad-092.tap:TOAD": 14,
+    "ShellShock-093.tap:SHOCK": 2,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$08A5": {
+   "name": "C!",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:worms": 3,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 3,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 4,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "FireOne-091.tap:FIRE": 2,
+    "FireOne-091.tap:ONE": 9,
+    "RoadToad-092.tap:ROAD": 4,
+    "RoadToad-092.tap:TOAD": 14,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 4,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$08B3": {
+   "name": "@",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 4,
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 7,
+    "AceDemoTape-001.tap:worms": 12,
+    "BouncingBill-086.tap:BILL": 21,
+    "ClaustroPhobia-087.tap:PHOBIA": 11,
+    "DeathRide-089.tap:RIDE": 23,
+    "DrunkDdriver-088.tap:DRIVER": 17,
+    "FireOne-091.tap:ONE": 11,
+    "RoadToad-092.tap:TOAD": 7,
+    "ShellShock-093.tap:SHOCK": 13,
+    "wrd.TAP:wrd": 4
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$08C1": {
+   "name": "!",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 2,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 6,
+    "AceDemoTape-001.tap:worms": 6,
+    "BouncingBill-086.tap:BILL": 6,
+    "ClaustroPhobia-087.tap:PHOBIA": 10,
+    "DeathRide-089.tap:RIDE": 12,
+    "DrunkDdriver-088.tap:DRIVER": 14,
+    "FireOne-091.tap:ONE": 7,
+    "RoadToad-092.tap:TOAD": 5,
+    "ShellShock-093.tap:SHOCK": 5
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD",
+    "ShellShock-093.tap:SHOCK"
+   ]
+  },
+  "$08D2": {
+   "name": ">R",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$08DF": {
+   "name": "R>",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$08EE": {
+   "name": "?DUP",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD",
+    "ShellShock-093.tap:SHELL"
+   ]
+  },
+  "$08FF": {
+   "name": "ROT",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$0910": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$0912": {
+   "name": "OVER",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 4,
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 4,
+    "AceDemoTape-001.tap:worms": 6,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 3,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "FireOne-091.tap:ONE": 3,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHOCK": 10,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0913": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "RoadToad-092.tap:ROAD": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0920": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0925": {
+   "name": "PICK",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:lunar": 7,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0933": {
+   "name": "ROLL",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 4
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar"
+   ]
+  },
+  "$096E": {
+   "name": "TYPE",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$098D": {
+   "name": "<#",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$099C": {
+   "name": "#>",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$09B3": {
+   "name": ".",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "FireOne-091.tap:ONE": 2,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHOCK": 1,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": []
+  },
+  "$09CE": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$09E1": {
+   "name": "#S",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$09F7": {
+   "name": "#",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 3
+   },
+   "dynamic": []
+  },
+  "$0A10": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": []
+  },
+  "$0A13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 1
+   },
+   "dynamic": []
+  },
+  "$0A1D": {
+   "name": "CLS",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 4,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 3,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRUNK": 2,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:ROAD": 1,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHELL": 2,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD",
+    "ShellShock-093.tap:SHOCK"
+   ]
+  },
+  "$0A4A": {
+   "name": "SIGN",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0A5C": {
+   "name": "HOLD",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0A73": {
+   "name": "SPACE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 2,
+    "ShellShock-093.tap:SHOCK": 3,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0A83": {
+   "name": "SPACES",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 2,
+    "DrunkDdriver-088.tap:DRUNK": 2,
+    "FireOne-091.tap:FIRE": 1,
+    "RoadToad-092.tap:ROAD": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD"
+   ]
+  },
+  "$0A95": {
+   "name": "CR",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 3,
+    "BouncingBill-086.tap:BOUNCING": 8,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 8,
+    "DeathRide-089.tap:DEATH": 5,
+    "DrunkDdriver-088.tap:DRUNK": 9,
+    "DrunkDdriver-088.tap:DRIVER": 4,
+    "FireOne-091.tap:FIRE": 6,
+    "RoadToad-092.tap:ROAD": 9,
+    "RoadToad-092.tap:TOAD": 3,
+    "ShellShock-093.tap:SHELL": 6,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "RoadToad-092.tap:ROAD"
+   ]
+  },
+  "$0AA3": {
+   "name": "EMIT",
+   "class": "named",
+   "static": {
+    "BouncingBill-086.tap:BILL": 5,
+    "ClaustroPhobia-087.tap:PHOBIA": 6,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE"
+   ]
+  },
+  "$0B10": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:FIRE": 1,
+    "RoadToad-092.tap:ROAD": 1
+   },
+   "dynamic": []
+  },
+  "$0B12": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$0B19": {
+   "name": "AT",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 2,
+    "AceDemoTape-001.tap:banner": 4,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 9,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 6,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 8,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "DrunkDdriver-088.tap:DRIVER": 6,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 4,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHELL": 2,
+    "ShellShock-093.tap:SHOCK": 8
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0B20": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$0B98": {
+   "name": "BEEP",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 3,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 3,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 4,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRUNK": 2,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 5,
+    "RoadToad-092.tap:ROAD": 2,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHOCK": 4
+   },
+   "dynamic": []
+  },
+  "$0BDB": {
+   "name": "INKEY",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 4,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0C0D": {
+   "name": "ABS",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BILL": 2,
+    "DeathRide-089.tap:RIDE": 2,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$0C10": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0C12": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0C13": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0C1A": {
+   "name": "0=",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "DrunkDdriver-088.tap:DRIVER": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD",
+    "ShellShock-093.tap:SHELL"
+   ]
+  },
+  "$0C2E": {
+   "name": "0<",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0C4A": {
+   "name": "=",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:worms": 3,
+    "BouncingBill-086.tap:BILL": 4,
+    "ClaustroPhobia-087.tap:PHOBIA": 8,
+    "DeathRide-089.tap:RIDE": 7,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "FireOne-091.tap:ONE": 5,
+    "RoadToad-092.tap:TOAD": 5,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": []
+  },
+  "$0C56": {
+   "name": ">",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0C65": {
+   "name": "<",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$0C72": {
+   "name": "U<",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": [
+    "DrunkDdriver-088.tap:DRIVER"
+   ]
+  },
+  "$0CA8": {
+   "name": "U*",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "ShellShock-093.tap:SHOCK": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0D00": {
+   "name": "/MOD",
+   "class": "named",
+   "static": {
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0D0D": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$0D12": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0D13": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$0D51": {
+   "name": "/",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 3,
+    "FireOne-091.tap:ONE": 2
+   },
+   "dynamic": []
+  },
+  "$0D61": {
+   "name": "MOD",
+   "class": "named",
+   "static": {
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 3,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "FireOne-091.tap:ONE": 3
+   },
+   "dynamic": []
+  },
+  "$0D6D": {
+   "name": "*",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 2,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BILL": 6,
+    "DeathRide-089.tap:RIDE": 6,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$0DA9": {
+   "name": "NEGATE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0DD2": {
+   "name": "+",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 4,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 3,
+    "AceDemoTape-001.tap:worms": 12,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 9,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DeathRide-089.tap:RIDE": 9,
+    "DrunkDdriver-088.tap:DRIVER": 6,
+    "FireOne-091.tap:ONE": 6,
+    "RoadToad-092.tap:TOAD": 4,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "DeathRide-089.tap:DEATH",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0DE1": {
+   "name": "-",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 3,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 4,
+    "AceDemoTape-001.tap:worms": 4,
+    "AceDemoTape-001.tap:lunar": 5,
+    "BouncingBill-086.tap:BILL": 5,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRIVER": 4,
+    "FireOne-091.tap:ONE": 4,
+    "RoadToad-092.tap:TOAD": 5,
+    "ShellShock-093.tap:SHOCK": 4,
+    "wrd.TAP:wrd": 5
+   },
+   "dynamic": []
+  },
+  "$0DEE": {
+   "name": "D+",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": [
+    "DrunkDdriver-088.tap:DRIVER"
+   ]
+  },
+  "$0E09": {
+   "name": "1+",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 3,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0E0C": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$0E12": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0E13": {
+   "name": "2+",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:worms": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "ShellShock-093.tap:SHOCK": 2,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": [
+    "DrunkDdriver-088.tap:DRIVER"
+   ]
+  },
+  "$0E1F": {
+   "name": "1-",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 2,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "FireOne-091.tap:ONE": 3,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHOCK": 1,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0E29": {
+   "name": "2-",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": []
+  },
+  "$0E36": {
+   "name": "OR",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "DeathRide-089.tap:RIDE": 2,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "DrunkDdriver-088.tap:DRIVER",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0E4B": {
+   "name": "AND",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "DrunkDdriver-088.tap:DRIVER"
+   ]
+  },
+  "$0E60": {
+   "name": "XOR",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$0E75": {
+   "name": "MAX",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DrunkDdriver-088.tap:DRIVER": 2,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$0E87": {
+   "name": "MIN",
+   "class": "named",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 2
+   },
+   "dynamic": []
+  },
+  "$0EA3": {
+   "name": "DECIMAL",
+   "class": "named",
+   "static": {
+    "wrd.TAP:wrd": 3
+   },
+   "dynamic": []
+  },
+  "$0F10": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 2
+   },
+   "dynamic": []
+  },
+  "$0F13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:FIRE": 1
+   },
+   "dynamic": []
+  },
+  "$0FC1": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$0FF0": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 3,
+    "BouncingBill-086.tap:BILL": 1,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$100F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$1012": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$104B": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 2
+   },
+   "dynamic": []
+  },
+  "$10A7": {
+   "name": "CALL",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "BouncingBill-086.tap:BILL",
+    "FireOne-091.tap:ONE"
+   ]
+  },
+  "$1100": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 4,
+    "BouncingBill-086.tap:BILL": 1,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRIVER": 6,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 5
+   },
+   "dynamic": []
+  },
+  "$1101": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1103": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$1105": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1107": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1
+   },
+   "dynamic": []
+  },
+  "$1108": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "BouncingBill-086.tap:BILL": 4,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "FireOne-091.tap:ONE": 3,
+    "RoadToad-092.tap:TOAD": 3,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": []
+  },
+  "$1109": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$110A": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:FIRE": 2,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:ROAD": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$110B": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BOUNCING": 2,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 2,
+    "ShellShock-093.tap:SHELL": 4,
+    "ShellShock-093.tap:SHOCK": 3
+   },
+   "dynamic": []
+  },
+  "$110C": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$110D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "FireOne-091.tap:ONE": 2,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$110E": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$1112": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "FireOne-091.tap:FIRE": 1,
+    "FireOne-091.tap:ONE": 2,
+    "ShellShock-093.tap:SHELL": 1,
+    "wrd.TAP:wrd": 1
+   },
+   "dynamic": []
+  },
+  "$1113": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1120": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "DrunkDdriver-088.tap:DRIVER": 2
+   },
+   "dynamic": []
+  },
+  "$1129": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$113C": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$113D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$113E": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 1,
+    "BouncingBill-086.tap:BILL": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1144": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1152": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$115F": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$1179": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$11C5": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "FireOne-091.tap:FIRE": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$11CB": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$11D2": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$11D4": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$11EC": {
+   "name": "ELSE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$11FF": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1200": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "RoadToad-092.tap:TOAD": 1
+   },
+   "dynamic": []
+  },
+  "$120B": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$120C": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": []
+  },
+  "$120D": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$1211": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$123C": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$1271": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 2,
+    "AceDemoTape-001.tap:worms": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 3,
+    "DeathRide-089.tap:RIDE": 6,
+    "DrunkDdriver-088.tap:DRIVER": 4,
+    "FireOne-091.tap:ONE": 4,
+    "ShellShock-093.tap:SHOCK": 3,
+    "wrd.TAP:wrd": 2
+   },
+   "dynamic": []
+  },
+  "$1288": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 2
+   },
+   "dynamic": []
+  },
+  "$128D": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 3,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$129F": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 5,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 2,
+    "ClaustroPhobia-087.tap:PHOBIA": 1,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$12A4": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 3,
+    "AceDemoTape-001.tap:banner": 3,
+    "AceDemoTape-001.tap:worms": 6,
+    "AceDemoTape-001.tap:lunar": 4,
+    "BouncingBill-086.tap:BILL": 4,
+    "ClaustroPhobia-087.tap:PHOBIA": 10,
+    "DeathRide-089.tap:RIDE": 4,
+    "DrunkDdriver-088.tap:DRIVER": 5,
+    "FireOne-091.tap:ONE": 6,
+    "RoadToad-092.tap:TOAD": 4,
+    "ShellShock-093.tap:SHOCK": 4,
+    "wrd.TAP:wrd": 3
+   },
+   "dynamic": []
+  },
+  "$12E9": {
+   "name": "I",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 2,
+    "AceDemoTape-001.tap:jupiter": 2,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 6,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 2,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 6,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 2,
+    "DrunkDdriver-088.tap:DRUNK": 2,
+    "FireOne-091.tap:FIRE": 2,
+    "FireOne-091.tap:ONE": 5,
+    "RoadToad-092.tap:ROAD": 4,
+    "RoadToad-092.tap:TOAD": 13,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 6
+   },
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD"
+   ]
+  },
+  "$1310": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$1312": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1316": {
+   "name": "LEAVE",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:worms": 2,
+    "BouncingBill-086.tap:BILL": 1,
+    "FireOne-091.tap:ONE": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1323": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 4,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "BouncingBill-086.tap:BILL": 3,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "ClaustroPhobia-087.tap:PHOBIA": 4,
+    "DeathRide-089.tap:DEATH": 4,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRUNK": 4,
+    "FireOne-091.tap:FIRE": 2,
+    "FireOne-091.tap:ONE": 3,
+    "RoadToad-092.tap:ROAD": 6,
+    "RoadToad-092.tap:TOAD": 3,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1332": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 2,
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 3,
+    "ClaustroPhobia-087.tap:PHOBIA": 4,
+    "DeathRide-089.tap:DEATH": 2,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2,
+    "RoadToad-092.tap:ROAD": 2,
+    "RoadToad-092.tap:TOAD": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$133C": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:jupiter": 1,
+    "AceDemoTape-001.tap:worms": 3,
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 2,
+    "DrunkDdriver-088.tap:DRUNK": 2,
+    "FireOne-091.tap:FIRE": 2,
+    "FireOne-091.tap:ONE": 1,
+    "RoadToad-092.tap:ROAD": 4,
+    "RoadToad-092.tap:TOAD": 2,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$13F0": {
+   "name": "EXIT",
+   "class": "named",
+   "static": {},
+   "dynamic": [
+    "AceDemoTape-001.tap:jupiter",
+    "AceDemoTape-001.tap:lunar",
+    "BouncingBill-086.tap:BILL",
+    "BouncingBill-086.tap:BOUNCING",
+    "ClaustroPhobia-087.tap:CLAUSTRO",
+    "DeathRide-089.tap:DEATH",
+    "DeathRide-089.tap:RIDE",
+    "DrunkDdriver-088.tap:DRIVER",
+    "DrunkDdriver-088.tap:DRUNK",
+    "FireOne-091.tap:FIRE",
+    "FireOne-091.tap:ONE",
+    "RoadToad-092.tap:ROAD",
+    "RoadToad-092.tap:TOAD",
+    "ShellShock-093.tap:SHELL"
+   ]
+  },
+  "$1410": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 2,
+    "BouncingBill-086.tap:BILL": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:ONE": 2
+   },
+   "dynamic": []
+  },
+  "$1413": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$1510": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 2
+   },
+   "dynamic": []
+  },
+  "$1512": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1,
+    "AceDemoTape-001.tap:lunar": 1
+   },
+   "dynamic": []
+  },
+  "$1513": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1610": {
+   "name": null,
+   "class": "internal-confirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 1,
+    "ShellShock-093.tap:SHELL": 2
+   },
+   "dynamic": []
+  },
+  "$1613": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1
+   },
+   "dynamic": []
+  },
+  "$1713": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$17CE": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": []
+  },
+  "$1812": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:banner": 1
+   },
+   "dynamic": []
+  },
+  "$1813": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1900": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:lunar": 3,
+    "DeathRide-089.tap:RIDE": 1,
+    "DrunkDdriver-088.tap:DRIVER": 3,
+    "FireOne-091.tap:ONE": 3,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1908": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1
+   },
+   "dynamic": []
+  },
+  "$1910": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$1912": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1913": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "ShellShock-093.tap:SHELL": 1,
+    "ShellShock-093.tap:SHOCK": 1
+   },
+   "dynamic": []
+  },
+  "$1954": {
+   "name": "BLOAD",
+   "class": "named",
+   "static": {
+    "AceDemoTape-001.tap:stackdemo": 1,
+    "AceDemoTape-001.tap:banner": 1,
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": []
+  },
+  "$1A12": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:jupiter": 1
+   },
+   "dynamic": []
+  },
+  "$1A13": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "ShellShock-093.tap:SHELL": 2
+   },
+   "dynamic": []
+  },
+  "$1B10": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRIVER": 2
+   },
+   "dynamic": []
+  },
+  "$1B13": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$1BB1": {
+   "name": "F+",
+   "class": "named",
+   "static": {
+    "DeathRide-089.tap:RIDE": 1
+   },
+   "dynamic": []
+  },
+  "$1C13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1D08": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "ShellShock-093.tap:SHOCK": 2
+   },
+   "dynamic": []
+  },
+  "$1D0B": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BILL": 1
+   },
+   "dynamic": []
+  },
+  "$1D13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "RoadToad-092.tap:ROAD": 1
+   },
+   "dynamic": []
+  },
+  "$1DFF": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "BouncingBill-086.tap:BOUNCING": 1,
+    "ClaustroPhobia-087.tap:CLAUSTRO": 1,
+    "DeathRide-089.tap:DEATH": 1,
+    "DrunkDdriver-088.tap:DRUNK": 1,
+    "DrunkDdriver-088.tap:DRIVER": 1,
+    "FireOne-091.tap:FIRE": 1
+   },
+   "dynamic": []
+  },
+  "$1E08": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": []
+  },
+  "$1E10": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "FireOne-091.tap:ONE": 3
+   },
+   "dynamic": []
+  },
+  "$1E13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "DrunkDdriver-088.tap:DRUNK": 1
+   },
+   "dynamic": []
+  },
+  "$1F00": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "AceDemoTape-001.tap:worms": 1
+   },
+   "dynamic": []
+  },
+  "$1F12": {
+   "name": null,
+   "class": "internal-unconfirmed",
+   "static": {
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  },
+  "$1F13": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:FIRE": 1,
+    "ShellShock-093.tap:SHELL": 1
+   },
+   "dynamic": []
+  },
+  "$1F3C": {
+   "name": null,
+   "class": "rejected",
+   "static": {
+    "FireOne-091.tap:ONE": 1
+   },
+   "dynamic": []
+  }
+ },
+ "rst_vectors": {
+  "AceDemoTape-001.tap:jupiter": [
+   8,
+   24,
+   56
+  ]
+ },
+ "gate": {
+  "n_confirmed": 88,
+  "n_named": 74,
+  "n_internal_confirmed": 14,
+  "limit": 120,
+  "pass": true
+ }
+}

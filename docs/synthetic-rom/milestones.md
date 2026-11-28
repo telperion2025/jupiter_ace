@@ -1,7 +1,9 @@
 # Synthetic ROM — Milestone Map
 
-Companion to design-spec.md. Milestone numbering M0..M8; each has exit criteria and an
-acceptance rig command (headless where possible). Effort in "sessions" = one focused
+Companion to design-spec.md; the end-to-end production process (inputs,
+algorithms, commands, artifacts, gates) is in `build-process.md`.
+Milestone numbering M0..M8; each has exit criteria and an acceptance rig
+command (headless where possible). Effort in "sessions" = one focused
 agent sitting like the emulator sessions of 2026-11-26..28.
 
 ## M0 — Environment restore + contract extraction (Phase 0 of spec)
@@ -21,6 +23,26 @@ such as font 0x1D7A-0x1FFB).
   scan + manual review).
 - **Decision gate:** N <= ~120 → T2 viable via pinning; N large → re-scope T2 to
   per-tape trampoline ROMs or drop to T1-only.
+
+**Status: COMPLETE 2026-11-29.** `probes/synthetic-rom/m0_contract.py` cold-boots
+the stock ROM and LOADs all 20 dictionary files on the 9 preserved tapes through
+the emulated EAR line, walks each loaded dictionary, parses colon threads and
+scans CODE words, then traces each program's entry. Results in
+`docs/synthetic-rom/contract.md` + `contract.json`:
+
+- 74 named ROM code-field addresses + 14 internal words confirmed against the
+  listing's own code-field references = **N = 88** (gate PASS, limit 120).
+- 39 internal candidates remain unconfirmed (manual review); 118 apparent
+  references were rejected as inline literal/branch/string data.
+- 5-address spot check passed (PLOT $0B4A, BEEP $0B98, DUP $086B, INKEY $0BDB,
+  AT $0B19); RST vectors recorded separately (only the demo's `jupiter` uses
+  RST $08/$18/$38 outside the interpreter).
+
+Method notes worth keeping: the length byte's bit 6 is the immediate flag (mask
+`0x3F`); RAM headers are `[name][2-byte][link][len][code]` while ROM headers are
+compact; threads carry inline literal/branch/string operands that must be
+skipped; and every colon word shares code `$0EC3` (docolon), so only code values
+unique to one word are usable for dynamic tracing.
 
 ## M1 — In-repo Z80 assembler
 

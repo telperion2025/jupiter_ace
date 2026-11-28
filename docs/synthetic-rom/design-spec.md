@@ -1,5 +1,12 @@
 # Synthetic ROM — Clean-Room Ace Forth ("Project SYNTON")
 
+**Status (2026-11-29):** M0 contract extraction is complete — see
+`milestones.md` and `contract.md`. N = 88 confirmed ROM code-field references
+(74 named + 14 internal), against the 120-address gate, so T2 via pinning is
+viable. No ROM code has been written yet; next milestone is M1 (the in-repo Z80
+assembler). The exact production process, commands and gates are in
+`build-process.md`.
+
 Design spec for a from-scratch replacement ROM for the Jupiter Ace, written under the
 house conventions (spec before code, [C]/[S]/[TBD] confidence marks, Python tooling,
 macOS/Linux targets, our own code not wrappers). Lives alongside the emulator in this
