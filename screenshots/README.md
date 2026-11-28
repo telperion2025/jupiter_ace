@@ -56,3 +56,23 @@ Regenerate with:
 python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-086.tap screenshots
 python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
 ```
+
+## Gorillas
+
+The from-scratch Ace Forth game (`probes/gorillas/gorillas.fth`), captured
+by `play_game.py` on a 16K machine after a cold `LOAD` of
+`build/gorillas.tap` through the emulated EAR line:
+
+| File | Moment |
+| --- | --- |
+| `gorillas-01-start.svg` | Round 1: skyline, sun, both gorillas, `P1 0  P2 0  W1  A?` |
+| `gorillas-02-flight.svg` | A shot in flight, trail arcing over the skyline |
+| `gorillas-03-hit.svg` | `HIT!` — the crater punched in the target gorilla |
+| `gorillas-04-gameover.svg` | `GAME OVER / PLAYER 1 WINS` |
+
+Regenerate with:
+
+```
+python3 probes/gorillas/build_game.py <rom.bin> 16
+python3 probes/gorillas/play_game.py <rom.bin>
+```

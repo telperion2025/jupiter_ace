@@ -19,10 +19,11 @@ The ROM image is user-supplied (never committed), md5-checked against
 the standard Ace set.  A PASS/FAIL summary line is printed last.
 """
 import hashlib
+import os
 import sys
 import time
 
-sys.path.insert(0, ".")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from ace.machine import AceMachine            # noqa: E402
 from ace import tape                         # noqa: E402
 from ace.frontend import translate           # noqa: E402

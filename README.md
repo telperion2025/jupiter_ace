@@ -57,6 +57,16 @@ Status:
   P, SPEED? prompts answered where asked; SPACE is BREAK, Error 3).
   Screenshots in screenshots/ show instruction cards, gameplay, and
   game-over screens for all six games; capture_tape.py regenerates them.
+- **Gorillas (complete, 16K pack):** a from-scratch Ace Forth artillery
+  duel (`probes/gorillas/gorillas.fth`): generated 32-column skyline,
+  4×6 gorilla sprites, a sun, wind, integer ballistics off a 19-entry
+  sine table, destructible craters, angle/power input, first to 3.
+  `build_game.py` compiles it through the ROM's own interpreter, SAVEs it
+  and writes `build/gorillas.tap`; `play_game.py` cold-boots, LOADs the
+  tape through the emulated EAR line and plays a scripted 3–2 game to the
+  win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
+  pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
+  the 16 K pack, the spec's documented fallback (docs/gorillas §11).
 - **Next:** the pygame visual pass on real hardware-in-front.
 
 ## Layout
@@ -86,6 +96,9 @@ screenshots/          pixel-exact SVG captures (Bouncing Bill acceptance set
 make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
 run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
+probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
+                      acceptance drivers, shared headless harness
+build/gorillas.tap    generated Gorillas dictionary (our own code)
 ```
 
 ## Running
@@ -97,6 +110,11 @@ python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 python -m ace.tkfrontend <rom.bin> --scale 2    # GUI (tkinter, stdlib-only)
 python -m ace.tkfrontend --self-test            # headless GUI-logic battery
+
+# Gorillas (needs the 16K pack; ROM is user-supplied)
+python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
+python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
+python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
 ```
 
 The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
