@@ -16,7 +16,7 @@ the earlier design docs specify.
 | M1 | in-repo Z80 assembler + golden tests | **implemented** (`tools/asm.py`, `tools/build_rom.py`) |
 | M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | **implemented** (`src/rom.asm`, `src/font.asm`) |
 | M3 | Forth kernel (NEXT, stacks, dictionary, core words) | **implemented** (`src/kernel.asm`, `src/dict.asm`) |
-| M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | planned |
+| M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | **implemented** (`src/kernel.asm`, `src/rom.asm`) |
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | planned |
 | M6 | pin the contract addresses (T2) | planned |
 | M7 | per-tape game acceptance against stock-ROM oracles | planned |
@@ -375,24 +375,60 @@ python3 -m unittest tests.test_rom_m3 -v
 **Gate.** PASS at M3 scope: define and run words, `1 2 + .` prints 3, errors
 return to the prompt (`?`), and a 31-line conformance session passes.
 
-## 9. Stage M4 — editor and I/O words **[planned]**
+## 9. Stage M4 — editor and I/O words **[implemented 2026-11-29]**
 
-- Line editor with the stock buffer law: input line at `$26E0–$26FF`, zero
-  terminator at `$2700`, `INSCRN/CURSOR/ENDBUF` updated the same way, editing
-  keys (delete char/line, cursor left/right/up/down, caps/graphics/inverse).
-- `CLS`, `TYPE`, `EMIT`, `CR`, `SPACE`, `SPACES`, `AT` (`(row col)`; row 23
-  raises the stock "erroneous AT" behaviour), `.` and number formatting.
-- `PLOT (x y n)` with the stock 64×46 geometry (y=0 at the bottom, 4×4
-  quadrants, `y=46/47` landing in the PAD and never displayed), `INKEY`
-  (non-blocking, 0 idle), `BEEP (m n)` with the 8·m µs law.
-- Character-RAM redefinition path: glyphs writable at `$2C00`, readable for the
-  video copy.
+**Editor.** The input line is the stock buffer at `$26E0-$26FF` with
+`INSCRN/CURSOR/ENDBUF` and `SCRPOS`. On ENTER the row scrolls up to row 22
+*first*, then the line is interpreted in place, so `AT`/`PLOT` output lands
+where it was asked for (the stock order; scrolling afterwards moved it a row).
+The cursor is the inverse of the cell under it rather than a blanking glyph,
+so cursor moves preserve text. Shift-layer control codes: DEL 5 (SHIFT+0),
+DEL LINE 10 (SHIFT+1), LEFT 1 (SHIFT+5), RIGHT 3 (SHIFT+8/3); lines are
+limited to 31 characters.
+
+**Words.**
+- `AT (row col)`: rows 0-22 only; row 23 (or a row above 22) prints `?`.
+- `PLOT (x y n)`: n=0 unplot, 1 plot, 2 move (leave the pixel), 3 change
+  (toggle). Cell `(x/2, 22-y/2)`, four 4x4 quadrants, the 16 mosaic codes in
+  the QUAD/CODE tables; y=46/47 wrap to row 31 (`$27E0`), matching the stock.
+- `BEEP (m n)`: n ms of an 8*m us square wave. The two delay loops are trimmed
+  per half because the out->in half carries the loop bookkeeping; at m=100 the
+  halves measure 1297/1310 T (mean 401 us).
+- `INKEY (-- code)`: matrix scan, 0 when idle, ASCII digits and ENTER; it
+  clears the editor's interrupt latch when it returns a key.
+
+**Character RAM.** The 128x8 glyph store at `$2C00` (video-priority mirror) is
+ordinary RAM: `C!` redefines a glyph and the renderer picks it up immediately.
+
+**Deliberate M4 limits.** Typing overwrites at the cursor (the stock editor
+inserts and shifts the tail); the cursor is the inverse of the cell rather
+than the stock solid `$97` tile; there is no up/down, caps, graphics or
+inverse toggle yet. DEL and DEL LINE, cursor left/right and the 31-character
+line limit behave as the gate requires. Insert-mode editing is a later
+editor-polish item, not an M4 gate condition.
+
+**Result.**
+- `probes/synthetic-rom/m4_io.py`: **19/19** - PLOT set/unset/move/change,
+  four quadrants in one cell, top-edge wrap, AT, AT row 23 error, INKEY
+  0/53/13, BEEP 1303.6 T (401 us) half-period, glyph redefinition, DEL,
+  DEL LINE, cursor left/right.
+- `tests/test_rom_m4.py`: 17 tests; whole suite 164 tests.
+- Screenshot: `screenshots/synton-m4-session.svg`.
+
+**Commands.**
+
+```
+python3 tools/make_dict.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --split --lst build/synthetic.lst \
+        --sym build/synthetic.sym --map build/synthetic.map --check
+python3 probes/synthetic-rom/m4_io.py
+python3 -m unittest tests.test_rom_m4 -v
+```
 
 **Gate.** Redefine a glyph from Forth and see it render; `PLOT` set/unset
-verified by pixel probe; `100 100 BEEP` measures a 401 µs half-period;
-`INKEY` returns 0/digits/ENTER.
-
----
+verified by a pixel probe; `100 100 BEEP` measures a 401 us half-period;
+`INKEY` returns 0/digits/ENTER. PASS.
 
 ## 10. Stage M5 — tape words **[planned]**
 
@@ -477,7 +513,7 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | No external toolchain | M1 | `tools/asm.py`, `build_rom.py` | `tests/test_asm.py` |
 | Boots on stock + packs | M2 | `synthetic.rom` | boot probe, RAMTOP check |
 | Forth system to `ok` | M3 | kernel | 40-line conformance |
-| Editor, PLOT, BEEP, INKEY, char RAM | M4 | words | pixel/period/key probes |
+| Editor, PLOT, BEEP, INKEY, char RAM | M4 | words | pixel/period/key probes, 19/19 |
 | SAVE/LOAD round trip | M5 | tape words | tape probe |
 | Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
 | Games run | M7 | — | screenshot diffs vs stock |
@@ -513,3 +549,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | 2026-11-29 | M1 complete: assembler + build driver + golden/behaviour tests; self-test blob 41 bytes md5 a7de5c8f...; fixed DD/FD `LD (IX+d),n` operand order in the core. |
 | 2026-11-29 | M2 complete: 8 KB bootable skeleton (vectors, RAM probe, sysvars, CLS, font, IM1 scan, QUERY echo); md5 9cb3c5ab...; PASS=8 probe, 10 tests. |
 | 2026-11-29 | M3 complete: 73-word Forth kernel (threading, headers, interpreter, compiler, control structures); 31/31 conformance, 17 tests; suite 146. |
+| 2026-11-29 | M4 complete: AT/PLOT/BEEP/INKEY, shifted editor keys, char-RAM redefinition; 19/19 probe, 17 tests; suite 164. Fixed `?DUP` zero, PLOT mosaic inverse and the editor scroll order. |

@@ -301,10 +301,34 @@ W_NUMBER: DEFB 6
         DEFW W_NUMBER
 W_EXECUTE: DEFB 7
         DEFW P_EXECUTE
+; AT
+        DB $41,$D4
+        DEFW 0
+        DEFW W_EXECUTE
+W_AT: DEFB 2
+        DEFW P_AT
+; PLOT
+        DB $50,$4C,$4F,$D4
+        DEFW 0
+        DEFW W_AT
+W_PLOT: DEFB 4
+        DEFW P_PLOT
+; BEEP
+        DB $42,$45,$45,$D0
+        DEFW 0
+        DEFW W_PLOT
+W_BEEP: DEFB 4
+        DEFW P_BEEP
+; INKEY
+        DB $49,$4E,$4B,$45,$D9
+        DEFW 0
+        DEFW W_BEEP
+W_INKEY: DEFB 5
+        DEFW P_INKEY
 ; '
         DB $A7
         DEFW 0
-        DEFW W_EXECUTE
+        DEFW W_INKEY
 W__27: DEFB 1
         DEFW P_TICK
 ; 1+

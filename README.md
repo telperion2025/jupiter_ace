@@ -67,19 +67,20 @@ Status:
   win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
   pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
   the 16 K pack, the spec's documented fallback (docs/gorillas §11).
-- **Project SYNTON, M0 complete:** the clean-room replacement-ROM sub-project
-  now has its T2 address contract. `probes/synthetic-rom/m0_contract.py`
-  LOADs all 20 dictionary files from the preserved tapes, walks the loaded
-  dictionaries and traces their entry words: **88 confirmed ROM code-field
-  references** (74 named + 14 internal) against a 120-address gate, so T2 via
-  pinning is viable. The 39 review candidates were triaged out (none real), so
-  the contract has no open review items. **M1 and M2 are also complete:** the
-  in-repo Z80 assembler and build driver are in `tools/`, and `src/rom.asm`
-  builds an 8 KB bootable skeleton (RST vectors, RAM probe/RAMTOP, sysvars,
-  CLS, 1 KB font, IM1 keyboard scan, QUERY echo) that boots on 0/16/32/48K.
-  Screenshots: `screenshots/synton-m2-boot.svg`, `-echo.svg`. See
-  `docs/synthetic-rom/`.
-- **Next:** the pygame visual pass on real hardware-in-front.
+- **Project SYNTON, M4 complete:** the clean-room replacement ROM is a
+  working Forth. `probes/synthetic-rom/m0_contract.py` LOADs all 20
+  dictionary files from the preserved tapes and confirms **88 ROM code-field
+  references** (74 named + 14 internal), so T2 via pinning is viable; the
+  in-repo Z80 assembler and build driver are in `tools/`. `src/rom.asm` +
+  `src/kernel.asm` build an 8 KB image with RST vectors, RAM probe, sysvars,
+  CLS, 1 KB font, IM1 keyboard scan, a 77-word dictionary, an interpreter and
+  a compiler (IF/ELSE/THEN, BEGIN/UNTIL, DO/LOOP). M4 adds `AT`, `PLOT` (the
+  stock 64x48 chunky grid), `BEEP` (8*m us), `INKEY`, character-RAM
+  redefinition and the shifted editor keys. **31/31** M3 conformance,
+  **19/19** M4 I/O probe, **164** tests. Screenshots:
+  `screenshots/synton-m2-boot.svg`, `-echo.svg`, `-m3-session.svg`,
+  `-m4-session.svg`. See `docs/synthetic-rom/`.
+- **Next:** SYNTON M5 (SAVE/LOAD tape words), then the pygame visual pass.
 
 ## Layout
 
@@ -110,16 +111,16 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
-probes/synthetic-rom/ SYNTON M0: extracts the ROM address contract from taps
+probes/synthetic-rom/ SYNTON M0-M4: contract extractor, boot, Forth and I/O probes
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, 2x4K split)
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
-src/rom.asm           SYNTON M2/M3 ROM: vectors, boot, editor
-src/kernel.asm        SYNTON M3 Forth kernel: NEXT, primitives, interpreter,
-                      compiler, control words
-src/dict.asm          generated M3 dictionary (73 words; tools/make_dict.py)
+src/rom.asm           SYNTON M2-M4 ROM: vectors, boot, editor, keyscan
+src/kernel.asm        SYNTON M3/M4 kernel: NEXT, primitives, interpreter,
+                      compiler, control words, AT/PLOT/BEEP/INKEY
+src/dict.asm          generated dictionary (77 words; tools/make_dict.py)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
-build/synthetic.rom   SYNTON M2 image (8 KB, our own code; md5 9cb3c5ab...)
+build/synthetic.rom   SYNTON M4 image (8 KB, our own code; md5 3b1ca3b0...)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract
 build/gorillas.tap    generated Gorillas dictionary (our own code)

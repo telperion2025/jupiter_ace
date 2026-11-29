@@ -100,3 +100,9 @@ The M3 kernel is exercised by `probes/synthetic-rom/m3_conformance.py`:
 | File | Moment |
 | --- | --- |
 | `synton-m3-session.svg` | A Forth session on the synthetic ROM (the last lines of the 31-case conformance run) |
+
+The M4 I/O words and editor are exercised by `probes/synthetic-rom/m4_io.py`:
+
+| File | Moment |
+| --- | --- |
+| `synton-m4-session.svg` | PLOT quadrants, `AT`, `INKEY`, `BEEP`, a redefined glyph and the shifted editor keys in one session |

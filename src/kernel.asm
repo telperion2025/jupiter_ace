@@ -27,6 +27,7 @@ TEMP    EQU $3C08              ; 4-byte temporary thread
 INPTR   EQU $3C0C
 CTRLSP  EQU $3C0E
 PAGE    EQU $3C17
+PLOT_ADDR EQU $3C12
 CTRLSTK EQU $2780
 PAD     EQU $2700
 
@@ -224,9 +225,12 @@ P_QDUP:
         RST $18
         LD A,D
         OR E
-        JP Z, NEXT
+        JR Z, qdup_zero
         RST $10
         RST $10
+        JP NEXT
+qdup_zero:
+        RST $10                ; zero: leave exactly one copy
         JP NEXT
 
 ; ---------------------------------------------------------------------------
@@ -1100,28 +1104,37 @@ wait_key:
         LD A,(KEYCOD)
         CP 13
         JR Z, do_enter
-        CP 8
-        JR Z, do_bs
+        CP 32
+        JR C, do_edit
+        LD HL,(SCRPOS)
+        LD A,H
+        CP $27
+        JR NC, prompt
+        LD A,L
+        CP $FF
+        JR NC, prompt
+        LD A,(KEYCOD)
         CALL emit
         JP prompt
-do_bs:
-        LD HL,(SCRPOS)
-        LD DE,$26E0
-        OR A
-        SBC HL,DE
-        JR Z, prompt
-        LD HL,(SCRPOS)
-        DEC HL
-        LD (SCRPOS),HL
-        LD (HL),32
+do_edit:
+        CALL edit_key
         JP prompt
 do_enter:
+        ; Stock order: the input row scrolls up to row 22 first, then the
+        ; line is interpreted in place, so output (and PLOT) lands on the
+        ; line the user typed instead of being scrolled away afterwards.
         LD HL,(SCRPOS)
         LD (ENDBUF),HL
-        LD HL,$26E0
+        CALL scroll
+        LD HL,(ENDBUF)
+        LD DE,$0020
+        OR A
+        SBC HL,DE
+        LD (ENDBUF),HL
+        LD (SCRPOS),HL
+        LD HL,$26C0
         LD (INPTR),HL
         CALL interpret
-        CALL scroll
         JP forth
 
 interpret:
@@ -1555,6 +1568,315 @@ C_CREATE:
         CALL ADJUST_SPARE
 c_create_done:
         JP NEXT
+
+; ---------------------------------------------------------------------------
+; M4 I/O: AT, PLOT, BEEP, INKEY
+; ---------------------------------------------------------------------------
+P_AT:
+        RST $18                ; col
+        CALL popbc             ; row
+        LD A,B
+        OR A
+        JR NZ, at_err
+        LD A,C
+        CP 23
+        JR NC, at_err
+        LD H,0
+        LD L,C
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        LD A,E
+        AND $1F
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        LD DE,$2400
+        ADD HL,DE
+        LD (SCRPOS),HL
+        JP NEXT
+at_err:
+        CALL print_q
+        JP NEXT
+
+; PLOT ( x y n -- ).  Geometry: col=x/2, row=22-y/2; quadrants
+; bit0=TR bit1=TL bit2=BR; the 16 combinations live in $10-$17/$90-$97.
+P_PLOT:
+        RST $18                ; DE = n
+        LD A,E
+        AND $03
+        LD (T4),A              ; mode
+        CALL popbc             ; BC = y (clobbers HL/BC)
+        LD A,C
+        LD (T2),A
+        LD A,B
+        LD (T3),A
+        CALL pophl             ; HL = x (clobbers BC/HL)
+        LD A,L
+        LD (T0),A
+        LD A,H
+        LD (T1),A
+        LD A,(T1)
+        OR A
+        JP NZ, plot_done
+        LD A,(T0)
+        CP 64
+        JP NC, plot_done
+        LD A,(T3)
+        OR A
+        JP NZ, plot_done
+        LD A,(T2)
+        CP 48
+        JP NC, plot_done
+        LD A,(T0)
+        SRL A
+        LD (T1),A              ; col
+        LD A,(T2)
+        SRL A
+        LD B,A
+        LD A,22
+        SUB B
+        AND $1F                ; y=46/47 wrap to row 31 ($27E0), as the stock
+        LD B,A                 ; row
+        LD H,0
+        LD L,B
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        LD A,(T1)
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        LD DE,$2400
+        ADD HL,DE
+        LD (PLOT_ADDR),HL
+        LD A,(HL)
+        LD C,A                 ; keep the inverse-video bit
+        AND $7F
+        CP $10
+        JR C, plot_norm
+        CP $18
+        JR C, plot_norm_done
+plot_norm:
+        LD A,$10
+plot_norm_done:
+        LD B,A                 ; graphics code $10-$17
+        LD A,C
+        AND $80
+        JR Z, plot_idx_base
+        LD A,B
+        AND $07
+        ADD A,8               ; $90-$97 table half
+        JR plot_idx
+plot_idx_base:
+        LD A,B
+        AND $07
+plot_idx:
+        LD E,A
+        LD D,0
+        LD HL,QUAD
+        ADD HL,DE
+        LD A,(HL)
+        LD (T5),A              ; pattern
+        LD A,(T2)
+        AND 1
+        LD B,A                 ; top?
+        LD A,(T0)
+        AND 1
+        LD C,A                 ; right?
+        LD A,B
+        OR A
+        JR Z, plot_bot
+        LD A,C
+        OR A
+        JR Z, plot_tl
+        LD A,2                 ; TR
+        JR plot_bit
+plot_tl:
+        LD A,1                 ; TL
+        JR plot_bit
+plot_bot:
+        LD A,C
+        OR A
+        JR Z, plot_bl
+        LD A,8                 ; BR
+        JR plot_bit
+plot_bl:
+        LD A,4                 ; BL
+plot_bit:
+        LD C,A
+        LD A,(T4)
+        CP 1
+        JR Z, plot_set
+        CP 3
+        JR Z, plot_toggle
+        CP 0
+        JR Z, plot_clear
+        JR plot_coords
+plot_set:
+        LD A,(T5)
+        OR C
+        LD (T5),A
+        JR plot_encode
+plot_toggle:
+        LD A,(T5)
+        XOR C
+        LD (T5),A
+        JR plot_encode
+plot_clear:
+        LD A,C
+        CPL
+        LD C,A
+        LD A,(T5)
+        AND C
+        LD (T5),A
+plot_encode:
+        LD A,(T5)
+        LD E,A
+        LD D,0
+        LD HL,CODE
+        ADD HL,DE
+        LD A,(HL)
+        LD HL,(PLOT_ADDR)
+        LD (HL),A
+plot_coords:
+        LD A,(T0)
+        LD (XCOORD),A
+        LD A,(T2)
+        LD (YCOORD),A
+plot_done:
+        JP NEXT
+
+QUAD:
+        DB 0,2,1,3,8,10,9,11,15,13,14,12,7,5,6,4
+CODE:
+        DB $10,$12,$11,$13,$97,$95,$96,$94
+        DB $14,$16,$15,$17,$93,$91,$92,$90
+
+; BEEP ( m n -- ): period 8*m us, n ms.
+P_BEEP:
+        RST $18                ; DE = n (duration, ms)
+        CALL popbc             ; BC = m (8*m us period)
+        LD A,B
+        OR C
+        JP Z, NEXT             ; m = 0: no tone
+        LD (T0),DE             ; n
+        LD (T2),BC             ; m
+        LD HL,(T0)
+        LD DE,125
+        CALL MUL16             ; n*125
+        LD DE,(T2)
+        CALL UDIV              ; full periods = n*125/m  (125 x 8 us = 1 ms)
+        LD (CODE_TMP),HL       ; period counter (2 bytes)
+        ; Each delay loop is 13*m T (one T unit = 4/13 us, so 13*m T is
+        ; the 4*m us half-period).  Trim the fixed instruction overhead
+        ; separately per half so both halves land on ~13*m T (401 us at
+        ; m=100); the out->in half carries the loop bookkeeping.
+        LD A,(T2)
+        SUB 1
+        JR NC, beep_trim1
+        LD A,1
+beep_trim1:
+        LD (T6),A
+        LD A,(T2)
+        SUB 7
+        JR NC, beep_trim2
+        LD A,1
+beep_trim2:
+        LD (T7),A
+beep_loop:
+        LD HL,(CODE_TMP)
+        LD A,H
+        OR L
+        JR Z, beep_done
+        DEC HL
+        LD (CODE_TMP),HL
+        IN A,($FE)             ; diaphragm in
+        LD A,(T6)
+        LD B,A
+beep_d1:
+        DJNZ beep_d1
+        OUT ($FE),A            ; diaphragm out
+        LD A,(T7)
+        LD B,A
+beep_d2:
+        DJNZ beep_d2
+        JR beep_loop
+beep_done:
+        JP NEXT
+
+P_INKEY:
+        CALL keyscan
+        LD E,A
+        LD D,0
+        OR A
+        JR Z, inkey_push
+        ; Consume the key so the editor's interrupt latch does not echo a
+        ; key that INKEY has already returned (shared-scan behaviour).
+        LD HL,STATIN
+        RES 0,(HL)
+        LD HL,KEYCOD
+        LD (HL),A
+inkey_push:
+        RST $10
+        JP NEXT
+
+; editor keys (< 32): DEL=5, DEL-LINE=10, LEFT=1, RIGHT=3
+edit_key:
+        CP 5
+        JR Z, ed_del
+        CP 10
+        JR Z, ed_delline
+        CP 1
+        JR Z, ed_left
+        CP 3
+        JR Z, ed_right
+        RET
+ed_del:
+        LD HL,(SCRPOS)
+        LD DE,$26E0
+        OR A
+        SBC HL,DE
+        RET Z
+        LD HL,(SCRPOS)
+        DEC HL
+        LD (SCRPOS),HL
+        LD (HL),32
+        RET
+ed_delline:
+        LD HL,$26E0
+        LD B,32
+ed_dl_loop:
+        LD (HL),32
+        INC HL
+        DJNZ ed_dl_loop
+        LD HL,$26E0
+        LD (SCRPOS),HL
+        RET
+ed_left:
+        LD HL,(SCRPOS)
+        LD DE,$26E0
+        OR A
+        SBC HL,DE
+        RET Z
+        LD HL,(SCRPOS)
+        DEC HL
+        LD (SCRPOS),HL
+        RET
+ed_right:
+        LD HL,(SCRPOS)
+        LD DE,$26FF
+        OR A
+        SBC HL,DE
+        RET NC
+        LD HL,(SCRPOS)
+        INC HL
+        LD (SCRPOS),HL
+        RET
 
 ; ---------------------------------------------------------------------------
 ; screen helpers

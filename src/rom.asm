@@ -127,17 +127,23 @@ emit_ok:
         POP HL
         RET
 
+; The editor cursor is the inverse of the character under it, so moving
+; the cursor restores the text instead of erasing it.
 cursor_on:
         PUSH HL
         LD HL,(SCRPOS)
-        LD (HL),$A0
+        LD A,(HL)
+        OR $80
+        LD (HL),A
         POP HL
         RET
 
 cursor_off:
         PUSH HL
         LD HL,(SCRPOS)
-        LD (HL),$20
+        LD A,(HL)
+        AND $7F
+        LD (HL),A
         POP HL
         RET
 
@@ -236,10 +242,17 @@ keyscan:
         LD BC,$FEFE
         IN A,(C)
         LD ($3C11),A
-        LD HL,SYMTAB
-        BIT 1,A
-        JR Z, ks_go
         LD HL,KEYTAB
+        BIT 1,A
+        JR Z, ks_sym
+        BIT 0,A
+        JR Z, ks_shift
+        JR ks_go
+ks_sym:
+        LD HL,SYMTAB
+        JR ks_go
+ks_shift:
+        LD HL,SHIFTTAB
 ks_go:
         LD B,$FE
         LD C,$FE
@@ -356,6 +369,12 @@ SYMTAB:
         DB $22,$3B,$A9,$5D,$5B
         DB $00,$3D,$2B,$2D,$5E
         DB $00,$2E,$2C,$2A,$2F
+
+SHIFTTAB:
+        DB $00,$00,$5A,$58,$43,$41,$53,$44,$46,$47
+        DB $51,$57,$45,$52,$54,$0A,$02,$03,$08,$01
+        DB $05,$04,$03,$09,$07,$50,$4F,$49,$55,$59
+        DB $0D,$4C,$4B,$4A,$48,$20,$4D,$4E,$42,$56
 
 ; ---------------------------------------------------------------------------
 ; Forth kernel and dictionary

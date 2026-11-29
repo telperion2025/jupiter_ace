@@ -89,9 +89,13 @@ class TestTranslate(unittest.TestCase):
         self.assertEqual(translate("\r"), ("ENTER",))
         self.assertEqual(translate("\n"), ("ENTER",))
 
+    def test_symbol_layer_extras(self):
+        self.assertEqual(translate("!"), ("SYMBOL", "1"))
+        self.assertEqual(translate('"'), ("SYMBOL", "P"))
+        self.assertEqual(translate("_"), ("SYMBOL", "0"))
+
     def test_unmapped_returns_none(self):
         self.assertIsNone(translate("~"))
-        self.assertIsNone(translate("!"))
         self.assertIsNone(translate(""))
 
 

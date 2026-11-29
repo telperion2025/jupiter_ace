@@ -116,11 +116,31 @@ for colon words with literals.
 
 ## M4 — Editor + I/O words
 
-Line editor control codes (delete char/line, cursor moves per xAce law), char
-redefinition, PLOT/UNPLOT, BEEP, EXPAND, INKEY/keyboard capture.
+**Status: COMPLETE 2026-11-29.** The editor uses the stock control codes for
+delete/delete-line/cursor left/right on the shift layer, draws the cursor as
+the inverse of the cell under it (so moving it restores text), and scrolls the
+input row up *before* interpreting it, so output and PLOTs stay where the user
+asked. New words `AT`, `PLOT`, `BEEP` and `INKEY`; glyphs are writable at
+`$2C00` through `C!` and render immediately.
 
-- **Exit:** redefine a glyph, PLOT a pixel, BEEP period law 8*m µs holds.
-- **Acceptance:** `probes/synthetic-rom/m4_io.py`.
+PLOT follows the stock grid: cell `(x/2, 22-y/2)`, four 4x4 quadrants, 16
+mosaic codes in QUAD/CODE, and y=46/47 wrap to row 31 (`$27E0`) exactly as the
+stock ROM does (checked against the oracle). BEEP trims its two delay loops per
+half so `100 100 BEEP` measures 1303 T (401 us) per half, n ms total. INKEY
+scans the matrix directly (0 idle), returns 53 for `5` and 13 for ENTER, and
+consumes the interrupt latch so the editor does not echo a key it already
+returned.
+
+- **Exit:** redefine a glyph, PLOT a pixel, BEEP period law 8*m us holds. PASS.
+- **Acceptance:** `probes/synthetic-rom/m4_io.py` (19/19),
+  `tests/test_rom_m4.py` (17 tests). Suite total: 164 tests.
+- **Bugs found:** `?DUP` dropped a zero instead of leaving one (so `BEGIN INKEY
+  ?DUP UNTIL` underflowed the stack on the first idle poll); PLOT's QUAD/CODE
+  inverse lost the mosaic's bit 7; the cursor overwrote the cell under it; the
+  editor scrolled *after* interpreting (PLOT output moved up a row).
+- **Limits:** typing overwrites rather than inserting; the cursor is an
+  inverse cell, not the stock `$97` tile; up/down/caps/graphics/inverse are
+  still open.
 - **Effort:** 1 session.
 
 ## M5 — Tape words (synthetic-native)

@@ -35,6 +35,7 @@ SYMBOL_KEYS = {
     "{": "F", "`": "X", ",": "N", "+": "K", "(": "8", "#": "3", "\\": "D",
     ":": "Z", ".": "M", "=": "L", ";": "O", ")": "9", "@": "2", "|": "S",
     "\xa9": "I",          # Latin-1 copyright sign -> SYM+I
+    "!": "1", '"': "P", "_": "0",
 }
 
 # Keys that mean "nothing else held" translations.

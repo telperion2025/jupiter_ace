@@ -80,6 +80,10 @@ WORDS = [
     ("FIND", "prim", "P_FIND"),
     ("NUMBER", "prim", "P_NUMBER"),
     ("EXECUTE", "prim", "P_EXECUTE"),
+    ("AT", "prim", "P_AT"),
+    ("PLOT", "prim", "P_PLOT"),
+    ("BEEP", "prim", "P_BEEP"),
+    ("INKEY", "prim", "P_INKEY"),
     ("'", "prim", "P_TICK"),
     # colon words
     ("1+", "colon", [1, "+"]),
