@@ -1,0 +1,14 @@
+{
+ "program": "DRIVER",
+ "flow": "card",
+ "oracle": "screenshots/drunkdriver-game-playing.svg",
+ "stock_iou": 0.5159680638722555,
+ "synton_iou": 0.03717277486910995,
+ "code_equality": 0.921875,
+ "exact_pixel_frames": 2,
+ "stock_frame": 346,
+ "synton_frame": 19,
+ "stock_ink": 1537,
+ "synton_ink": 192,
+ "oracle_ink": 1501
+}

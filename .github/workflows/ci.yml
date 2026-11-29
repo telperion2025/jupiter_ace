@@ -49,6 +49,22 @@ jobs:
             exit 1
           fi
 
+  conformance:
+    name: Screen conformance (paired references)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compare SYNTON with paired stock references
+        run: |
+          python probes/synthetic-rom/screen_conformance.py \
+            --paired-dir screenshots/paired
+
   games:
     name: Preserved-program batch
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

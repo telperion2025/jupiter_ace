@@ -33,12 +33,20 @@ class AceMachine:
     """One Jupiter Ace: CPU + partially-decoded memory + scheduler."""
 
     def __init__(self, rom: bytes, ram_pack_kb: int = 0,
-                 strict_echoes: bool = False) -> None:
+                 strict_echoes: bool = False,
+                 video_stall: int = 0) -> None:
         self.bus = AceBus(rom, ram_pack_kb=ram_pack_kb,
                           strict_echoes=strict_echoes)
         self.cpu = Z80(self.bus)
         self.total_tstates = 0
         self.frames = 0
+        # TBD #2: video-priority mirror stall.  A CPU access through the
+        # video-priority windows (0x2400/0x2C00) contends with the video
+        # fetch; this model charges `video_stall` T-states per such access.
+        # It is off by default until hardware timing measurements settle
+        # the real penalty (design-spec TBD #2).
+        self.video_stall = video_stall
+        self.stall_tstates = 0
         # The Ace's INT line is driven by the video timing: exactly one
         # 50 Hz pulse per frame, accepted by IM1 (ROM does IM 1 during
         # cold start), vector 0x0038.  Golden law: xAce SIGALRM handler
@@ -49,8 +57,19 @@ class AceMachine:
 
     # ---- Scheduler ---------------------------------------------------------
     def step(self) -> int:
-        """Execute one CPU instruction, return T-states consumed."""
-        return self.cpu.step()
+        """Execute one CPU instruction, return T-states consumed.
+
+        When `video_stall` is nonzero, each access through a video-priority
+        mirror adds that many T-states (TBD #2 model).
+        """
+        before = self.bus.video_priority_hits
+        dt = self.cpu.step()
+        hits = self.bus.video_priority_hits - before
+        if self.video_stall and hits:
+            extra = self.video_stall * hits
+            self.stall_tstates += extra
+            dt += extra
+        return dt
 
     def _pulse_interrupt(self) -> None:
         """One-frame INT pulse (raises then completes acceptance)."""
@@ -69,7 +88,7 @@ class AceMachine:
             self._pulse_interrupt()
         budget = self.total_tstates + T_STATES_PER_FRAME
         while self.total_tstates < budget:
-            dt = self.cpu.step()
+            dt = self.step()
             self.total_tstates += dt
             self.bus.tick(dt)     # advance tape-input (EAR) playback
         self.frames += 1

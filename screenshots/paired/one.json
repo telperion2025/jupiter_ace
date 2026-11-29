@@ -1,0 +1,14 @@
+{
+ "program": "ONE",
+ "flow": "card",
+ "oracle": "screenshots/fireone-game-playing.svg",
+ "stock_iou": 0.27450980392156865,
+ "synton_iou": 0.1918908069048575,
+ "code_equality": 0.9765625,
+ "exact_pixel_frames": 0,
+ "stock_frame": 207,
+ "synton_frame": 11,
+ "stock_ink": 1752,
+ "synton_ink": 1536,
+ "oracle_ink": 1433
+}

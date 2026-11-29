@@ -280,21 +280,24 @@ fresh clone rebuilds byte-identically (`--check`) and boots in
 ## Post-release — screen conformance
 
 `probes/synthetic-rom/screen_conformance.py` runs the stock ROM and SYNTON
-through the same script and compares rendered frames.  Same-frame indices
-drift because the kernels run the game loop at different speeds, so the
-probe captures every frame and reports (a) best-frame IoU against the
-archived stock SVG, (b) the stock ROM's own IoU against that SVG (oracle
-reproducibility), and (c) the number of byte-identical frames between the
-two live runs.
+through the same script and compares rendered pixels and the 32×24
+character-code grid.  The code grid is font-independent: the clean-room font
+deliberately differs from the stock glyphs, so text screens cannot be
+pixel-identical without copying it.
 
-Results: **Bouncing Bill is essentially conformant** (stock oracle 1.000,
-SYNTON 0.918, 59 pixel-identical frames); **Shell Shock has 75
-pixel-identical frames** even though its archived capture is the start
-screen; **ClaustroPhobia** has the right ink/bbox but a different maze
-(0.134, zero identical frames), consistent with a game-seed difference.
-The other archived captures are not reproducible from this script
-(stock baselines 0.28–0.86), so they are reported as `ORACLE` rather than
-SYNTON failures.  Details in `conformance.md`.
+Results: BILL 0.995 (59 pixel-identical frames), RIDE 0.996, SHOCK 0.997,
+ONE 0.977, PHOBIA 0.975 — all **PASS**; DRIVER 0.922 and TOAD 0.900 are
+**PHASE** (game-over timing, scores and a one-column scroll phase, not
+rendering).  The old pixel-only 0.918/0.134 results were dominated by the
+font and a scroll phase.  Paired stock/SYNTON frames and code grids are in
+`screenshots/paired/`; `--paired-dir` runs without the stock ROM.  Details
+in `conformance.md`.
+
+The emulator's TBD #2 stall model is implemented as an off-by-default option
+(`AceMachine(video_stall=N)`, tested in `tests/test_machine_stall.py`); the
+numeric penalty still awaits hardware measurement.  `tools/rom_space.py`
+reports zero free bytes before the font and confirms `$1BB1` is occupied, so
+the physical contract pin stays inactive (`rom-space.md`).
 
 ## Dependency graph
 

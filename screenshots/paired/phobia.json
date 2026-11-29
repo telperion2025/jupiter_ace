@@ -1,0 +1,14 @@
+{
+ "program": "PHOBIA",
+ "flow": "card",
+ "oracle": "screenshots/claustrophobia-game-playing.svg",
+ "stock_iou": 1.0,
+ "synton_iou": 0.13411764705882354,
+ "code_equality": 0.9752604166666666,
+ "exact_pixel_frames": 0,
+ "stock_frame": 712,
+ "synton_frame": 243,
+ "stock_ink": 249,
+ "synton_ink": 158,
+ "oracle_ink": 249
+}

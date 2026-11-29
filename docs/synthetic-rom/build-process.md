@@ -623,7 +623,7 @@ the M3/M5/M6 suite is 34 tests OK (1 skipped).
 | SAVE/LOAD round trip | M5 | tape words | tape probe, 6/6 |
 | Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
 | Games run | M7 | `m7_games.py` | 12/12 PASS; ink/bbox vs stock |
-| Screen fidelity | post-M8 | `screen_conformance.py` | paired stock run: exact frames + IoU |
+| Screen fidelity | post-M8 | `screen_conformance.py` | paired stock run: code grid + exact pixels |
 | Hardware + licence | M8 | 8K, 2×4K, `LICENSE`, `hardware.md` | fresh build boots; md5 recorded |
 
 ---
@@ -662,3 +662,6 @@ the M3/M5/M6 suite is 34 tests OK (1 skipped).
 | 2026-11-29 | M7 complete: all 12 preserved programs pass (5 demos, 7 games). Fixed `J`, stock no-offset `LEAVE`, `(+LOOP)` and `DOES>` action-thread relocation; runner judges demos on running, games on ink/bbox. |
 | 2026-11-29 | M8 complete: MIT licence + clean-room header; release image md5 `92e9545d...`; 2×4K halves; hardware notes; fresh-clone build/boot verified. |
 | 2026-11-29 | Screen conformance probe: paired stock/SYNTON runs with best-frame IoU and exact-frame counts. Bouncing Bill 0.918 with 59 identical frames; Shell Shock 75 identical frames; ClaustroPhobia seed-dependent (0.134); other archived oracles not reproducible. |
+| 2026-11-29 | Paired reference frames committed (`screenshots/paired/`) with `--paired-dir` mode; Bouncing Bill's 96-pixel gap explained as a scroll-phase artifact (59 exact frames). |
+| 2026-11-29 | Video stall model (TBD #2) added off by default with tests; `tools/rom_space.py` reports 0 free bytes before the font and keeps the `F+` pin inactive. |
+| 2026-11-29 | Screen conformance now compares the 32×24 character-code grid (font-independent). Five games PASS at ≥0.975 (BILL 0.995, RIDE 0.996, SHOCK 0.997, ONE 0.977, PHOBIA 0.975); DRIVER 0.922 / TOAD 0.900 are PHASE (game-over/scroll timing). Paired codes committed. |

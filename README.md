@@ -36,12 +36,17 @@ Status:
   `probes/stage3_chars.py` (10/10: `C!` glyph redefinition, `$2800`/`$2C00`
   mirror alias, normal and inverse rendering, PLOT set/unset/quadrants/
   corners). Screenshot: `screenshots/stage3-char-ram-plot.svg`.
+- **Timing model (TBD #2, off by default):** `AceMachine(video_stall=N)`
+  charges N T-states per access through the video-priority RAM mirrors;
+  the default is 0 until hardware measurements settle the real penalty.
+  Accounting is pinned by `tests/test_machine_stall.py`.
 - **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is
   open bus above the mounted size, the ROM's RAMTOP/SP probe follows the
   pack, Forth can read/write expansion RAM, `ALLOT` grows the dictionary
   past the stock 1 KB, and the 2.9 KB Gorillas dictionary loads and starts
   on a 16K pack. `probes/stage6_packs.py` (14/14); the mirror-priority
-  stall penalty remains the S7/TBD #2 refinement.
+  stall penalty is modelled (`AceMachine(video_stall=N)`, off by
+  default) and awaits hardware calibration (TBD #2).
 - **Stage 4 (logic complete):** cassette codec (`ace/tape.py`) with the
   tape law measured from the real ROM's write routine at $1820: pilot
   2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T
@@ -162,12 +167,15 @@ Status:
   `run_headless.py`; the M6 audit and the 34-test suite still pass.
 - **Screen conformance (post-release):** `probes/synthetic-rom/
   screen_conformance.py` runs the stock ROM and SYNTON through the same
-  script and compares frames.  Bouncing Bill is essentially conformant
-  (stock oracle 1.000, SYNTON 0.918, 59 pixel-identical frames); Shell
-  Shock has 75 pixel-identical frames even though its archived capture is
-  the start screen.  ClaustroPhobia draws the same ink but a different
-  maze (0.134, seed-dependent).  The other archived captures are not
-  reproducible from the script; see `docs/synthetic-rom/conformance.md`.
+  script and compares pixels **and** the 32×24 character-code grid (the
+  latter is font-independent).  Five games reach ≥0.975 code equality:
+  BILL 0.995 (59 pixel-identical frames), RIDE 0.996, ONE 0.977, SHOCK
+  0.997 and PHOBIA 0.975.  DRIVER (0.922) and TOAD (0.900) differ only in
+  animation/lifecycle phase (game-over timing, scores, one-column scroll).
+  Pixel-exact text screens are bounded by the clean-room font.  Paired
+  stock/SYNTON references are committed under `screenshots/paired/`, and
+  `--paired-dir` compares without the stock ROM; see
+  `docs/synthetic-rom/conformance.md`.
 
 
 ## Layout
@@ -194,6 +202,7 @@ docs/jupiter-ace/     design spec with TBD ledger
 resources/            curated source archive
 screenshots/          pixel-exact SVG captures (Bouncing Bill acceptance set
                       + all six preserved games: cards, gameplay, game-overs)
+screenshots/paired/   paired stock/SYNTON best frames + JSON for conformance
 make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
 run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
@@ -203,6 +212,7 @@ probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape,
                       contract-audit and screen-conformance probes
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
+tools/rom_space.py    free-space and pin-address report from the listing
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
 src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan
@@ -230,6 +240,7 @@ python run_headless.py <rom.bin> --frames 120 --screen
 python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python3 probes/synthetic-rom/m6_audit.py build/synthetic.rom  # contract audit
 python3 probes/synthetic-rom/screen_conformance.py --stock-rom <rom.bin>  # screen diff
+python3 tools/rom_space.py build/synthetic.lst   # free bytes before the font
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --size 8192 --pad --pins src/pins.asm \
         --pinmap build/synthetic.pins --map build/synthetic.map \
@@ -245,10 +256,11 @@ python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
 python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
 ```
 
-CI (`.github/workflows/ci.yml`) runs the 194-test suite and a deterministic
-`--check` rebuild on every push and pull request.  The 12-program
-preserved-software batch runs weekly and on manual dispatch, and uploads its
-SVG screens as artifacts.
+CI (`.github/workflows/ci.yml`) runs the 194-test suite, a deterministic
+`--check` rebuild, and a font-independent screen-conformance comparison
+against the committed paired references on every push and pull request.  The
+12-program preserved-software batch runs weekly and on manual dispatch, and
+uploads its SVG screens as artifacts.
 
 The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the

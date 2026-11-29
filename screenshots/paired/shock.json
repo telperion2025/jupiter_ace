@@ -1,0 +1,14 @@
+{
+ "program": "SHOCK",
+ "flow": "card",
+ "oracle": "screenshots/shellshock-game-playing.svg",
+ "stock_iou": 0.001201321453598959,
+ "synton_iou": 0.0019147435251436057,
+ "code_equality": 0.9973958333333334,
+ "exact_pixel_frames": 75,
+ "stock_frame": 393,
+ "synton_frame": 267,
+ "stock_ink": 7899,
+ "synton_ink": 7873,
+ "oracle_ink": 2102
+}

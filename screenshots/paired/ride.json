@@ -1,0 +1,14 @@
+{
+ "program": "RIDE",
+ "flow": "card",
+ "oracle": "screenshots/deathride-game-playing.svg",
+ "stock_iou": 0.7084053960567278,
+ "synton_iou": 0.7025380710659899,
+ "code_equality": 0.99609375,
+ "exact_pixel_frames": 0,
+ "stock_frame": 215,
+ "synton_frame": 200,
+ "stock_ink": 2048,
+ "synton_ink": 2140,
+ "oracle_ink": 2891
+}

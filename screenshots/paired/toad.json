@@ -1,0 +1,14 @@
+{
+ "program": "TOAD",
+ "flow": "card",
+ "oracle": "screenshots/roadtoad-game-playing.svg",
+ "stock_iou": 0.8555781966377993,
+ "synton_iou": 0.4865908603304012,
+ "code_equality": 0.8997395833333334,
+ "exact_pixel_frames": 0,
+ "stock_frame": 590,
+ "synton_frame": 15,
+ "stock_ink": 3926,
+ "synton_ink": 3570,
+ "oracle_ink": 3359
+}

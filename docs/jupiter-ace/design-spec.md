@@ -69,7 +69,7 @@ Emulator model: a single backing store per physical RAM (user RAM 1 KB, screen 1
 **Echo law [C], golden source xAce `store()` macro plus real-ROM boot verification:** within 0x2000–0x3FFF, writes to a 1 KB window also land in its mirror pair (0x2000↔0x2400 screen, 0x2800↔0x2C00 char), and writes anywhere in 0x3000–0x3FFF land in all four 1 KB user-RAM windows (0x3000/0x3400/0x3800/0x3C00 at `addr & 0x3FF`). Reads are flat from the store in our model — equivalent to xAce's flat-memory reads because every write updates all aliases, and verified to boot the real ROM to stable idle. The RAM-top wrap routine at 0x0070–0x009B (descending overlapping `LDDR` chunks) exercises exactly this law and settles SP=0x4000 in system variable 0x3C18.
 
 **TBDs (memory):**
-- [TBD] Stall penalty model for video-priority access (a few T-states vs a fixed wait state) — synthetic experiment plus observed period software timing.
+- [TBD] Stall penalty model for video-priority access (a few T-states vs a fixed wait state) — synthetic experiment plus observed period software timing.  **Model implemented:** `AceMachine(video_stall=N)` charges N T-states per video-priority mirror access; default 0 (off) until hardware timing measurements choose N.
 - [TBD] Snow/noise emulation depth: visible noise on CPU-priority collisions is a real-hardware artefact; make it a config option (snow on/off) rather than mandatory.
 
 ---
@@ -156,7 +156,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 | S3 | char-RAM redefinition + PLOT/UNPLOT paths | redefine glyph from Forth; draw chunky graphics — **PASSED 2026-11: `probes/stage3_chars.py` (10/10) redefines `Z` via `C!`, checks the `$2800/$2C00` mirror, renders normal and inverse, and verifies PLOT set/unset/quadrants/corners; screenshot `screenshots/stage3-char-ram-plot.svg`** |
 | S4 | cassette codec (WAV in/out) + tape words working | save/load round-trip survives emulator restart — **PASSED 2026-11 (logic): ROM-driven `SAVE TEST` captured via `audio_sink`, decoded to header (type 0, name TEST, len 13, start 15441) + dictionary bytes; encode/decode and WAV round-trips pass; the fifth Z80 core bug (DD/FD `LD r,(IY+d)` writing IYL instead of the real L) was the culprit behind zeroed tape bytes** |
 | S5 | speaker channel + BEEP | audible/pattern-correct beep — **PASSED 2026-11 (logic): `100 100 BEEP` toggles the speaker at a measured 1302 T half-period = 401 µs, the ROM's 8·m law exactly; the keyboard-scan buzz is modelled too; full SAVE→tape→LOAD round trip passes (`acceptance_stage5.py`)** |
-| S6 | expansion RAM packs (16K/32K/48K), mirror-priority timing refinements | a larger period program runs — **PASSED 2026-11 (packs): `probes/stage6_packs.py` (14/14) checks the 0/16/32/48K decode, RAMTOP/SP, Forth access to expansion RAM, `ALLOT` growing HERE past $4000, and the 2.9 KB Gorillas dictionary loading/starting on 16K; the mirror-priority stall penalty remains TBD #2 (S7)** |
+| S6 | expansion RAM packs (16K/32K/48K), mirror-priority timing refinements | a larger period program runs — **PASSED 2026-11 (packs): `probes/stage6_packs.py` (14/14) checks the 0/16/32/48K decode, RAMTOP/SP, Forth access to expansion RAM, `ALLOT` growing HERE past $4000, and the 2.9 KB Gorillas dictionary loading/starting on 16K; the mirror-priority stall penalty is modelled off by default (TBD #2, value pending)** |
 | S7 | conformance/polish: snow and stall options, snapshot format, PyPy throughput pass | all four acceptance targets pass |
 
 ---
@@ -164,7 +164,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 ## 11. Consolidated TBD ledger
 
 1. ~~User-RAM echo/alias law of the partial decoder~~ **RESOLVED [C]:** four 1 KB echo windows in 0x3000–0x3FFF, writes fan out to all four, docstring law in `ace/memory.py`; golden source xAce `store()`; verified by the real ROM's RAM-top routine (0x0070–0x009B).
-2. [TBD] Exact stall penalty model for video-priority mirrors; whether scanline-granular timing suffices. (Deferred to Stage 6/7.)
+2. [TBD] Exact stall penalty model for video-priority mirrors; whether scanline-granular timing suffices.  The accounting model is implemented and tested (`AceMachine(video_stall=N)`, default off); the numeric penalty still awaits hardware measurement.
 3. ~~Keyboard matrix layout and port addresses~~ **RESOLVED [C]:** see §5; matrix + law implemented in `ace/memory.py`, tests in `tests/test_keyboard.py`.
 4. ~~BEEP/buzzer port and bit assignment~~ **RESOLVED [C]:** see §6 — IN A,($FE) pushes the diaphragm in, OUT ($FE),A pushes it out (ROM listing $0BAF); and the EAR/tape-input signal is bit 5 of the port read (§7, ROM listing $1915 — the RRA before the edge test was the trap; bit 4 of the raw read is the V key, not the tape).
 5. ~~Exact cassette ledger/block sequence~~ **RESOLVED [C]:** see §7 — pilot 2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T two pulses each MSB-first, tail 917T, mark 1083T, checksum = XOR of data bytes only; verified by decoding a ROM-driven SAVE. Port law: OUT 0x08FE = tone high, OUT 0x00FE = tone low (bit 3). Note: SAVE with an empty dictionary raises Error 10 (the ROM's length underflow), a real-hardware behaviour.
