@@ -129,11 +129,11 @@ Status:
   `BRANCH`/`?BRANCH` offset bases; and the `$104B` one-byte literal.
   Current matrix: Road Toad passes; ClaustroPhobia, Bouncing Bill, Death
   Ride, Drunk Driver, Fire One and Shell Shock load and draw partially.
-  Open M7 blockers: the headerless `$129F`/`$12A4` words behave as EXIT in
-  some games and as a no-op in Bouncing Bill, so a single mapping cannot
-  satisfy all five; Bouncing Bill resets its stack after ~3 s; the demo
-  entries need recovery from the demo tape's card. ROM space is at the
-  font again, so a font/layout pass may be needed before more words land.
+  The headerless `$129F`/`$12A4` conflict is resolved: both are stock
+  one-pop words, so they map to a no-op. Bouncing Bill now draws 992 px and
+  runs ~5 s. Remaining M7 work: both Bouncing Bill and ClaustroPhobia return
+  to the prompt after a short run (game start/input/timing); demo entries
+  still need recovery from the demo card; ROM space is at the font again.
 
 
 ## Layout

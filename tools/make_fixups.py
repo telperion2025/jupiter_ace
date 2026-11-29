@@ -93,8 +93,8 @@ INTERNAL = {
     0x1271: "H_SBRANCH",       # headerless branch
     0x1288: "H_SQBRANCH",      # headerless ?branch
     0x128D: "H_SQBRANCH",      # ?branch code field
-    0x129F: "W_EXIT+1",        # headerless return (PHOBIA's K)
-    0x12A4: "W_EXIT+1",        # headerless return (BSAVE/BILL data words)
+    0x129F: "H_NOP",           # one-pop: continue the current thread
+    0x12A4: "H_NOP",           # one-pop: continue the current thread
     0x1323: "H_SDO",           # stock (DO): no inline offset
     0x1332: "H_SLOOP",         # stock (LOOP) offset base
     0x133C: "H_SLEAVE",        # stock (LEAVE) offset base

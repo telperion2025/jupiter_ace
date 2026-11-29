@@ -232,11 +232,12 @@ CODE-word stub (shim runs the machine-code body directly); stock `(DO)` with
 no inline operand; stock `(LOOP)`/`(LEAVE)` and `BRANCH`/`?BRANCH` offset
 bases; the `$104B` one-byte literal. Current game matrix: **2 PASS**
 (ClaustroPhobia, RoadToad), **5 PARTIAL** (Bouncing Bill, Death Ride, Drunk
-Driver, Fire One, Shell Shock), 0 FAIL. Open blockers: `$129F`/`$12A4` act
-as EXIT in some games and as a no-op in Bouncing Bill (a single mapping
-cannot satisfy both; the thread parse around them needs review); Bouncing
-Bill resets its stack after ~3 s; demo entry words must be recovered from
-the demo tape's card; ROM space is at the font again.
+Driver, Fire One, Shell Shock), 0 FAIL. The `$129F`/`$12A4`
+mapping conflict is resolved: both are stock one-pop words and map to a
+no-op, so Bouncing Bill now draws 992 px and runs ~5 s. Remaining: both
+Bouncing Bill and ClaustroPhobia return to the prompt after a short run
+(game start/input/timing); demo entry words must be recovered from the
+demo tape's card; ROM space is at the font again.
 
 ## M8 — Conformance, packaging, hardware notes
 

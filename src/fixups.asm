@@ -113,8 +113,8 @@ FIX_TAB:
         DEFW $1283, H_SQBRANCH
         DEFW $1288, H_SQBRANCH
         DEFW $128D, H_SQBRANCH
-        DEFW $129F, W_EXIT+1
-        DEFW $12A4, W_EXIT+1
+        DEFW $129F, H_NOP
+        DEFW $12A4, H_NOP
         DEFW $12E9, W_I+1
         DEFW $1316, H_SLEAVE
         DEFW $1323, H_SDO
