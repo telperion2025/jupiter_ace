@@ -730,12 +730,19 @@ P_FROMR:
 
 P_I:
         LD HL,0
+pi_copy:
         ADD HL,SP
         LD E,(HL)
         INC HL
         LD D,(HL)
         RST $10
         JP NEXT
+
+; J: the outer loop index.  Our (DO) frame is index at SP, limit at SP+2,
+; so the outer counter sits two cells further down.
+P_J:
+        LD HL,4
+        JR pi_copy
 
 P_DO:
         RST $18
@@ -803,56 +810,17 @@ loop_cont:
         ADD IX,DE
         JP NEXT
 
-P_LEAVE:
-        POP BC
-        POP BC
-        LD E,(IX+0)
-        LD D,(IX+1)
-        INC IX
-        INC IX
-        ADD IX,DE
-        JP NEXT
-
-; Stock (LOOP)/(LEAVE) offsets are relative to the address one byte into the
+; Stock (LOOP)/(+LOOP) offsets are relative to the address one byte into the
 ; offset cell, not to the cell after it.
+; Stock (LOOP): step +1, shared signed crossing test with (+LOOP).
 P_SLOOP:
-        LD HL,0
-        ADD HL,SP
-        LD E,(HL)
-        INC HL
-        LD D,(HL)
-        INC DE
-        LD (HL),D
-        DEC HL
-        LD (HL),E
-        LD HL,0
-        ADD HL,SP
-        INC HL
-        INC HL
-        LD A,(HL)
-        CP E
-        JR NZ, sloop_cont
-        INC HL
-        LD A,(HL)
-        CP D
-        JR NZ, sloop_cont
-        POP BC
-        POP BC
-        INC IX
-        INC IX
-        JP NEXT
-sloop_cont:
-        LD E,(IX+0)
-        LD D,(IX+1)
-        INC IX
-        INC IX
-        DEC IX
-        ADD IX,DE
-        JP NEXT
+        LD DE,1
+        JR ploop_common
 
 ; Stock (+LOOP): add n to the counter and exit when it crosses the limit.
 P_PLOOP:
         RST $18
+ploop_common:
         LD (T4),DE             ; step n
         LD HL,0
         ADD HL,SP
@@ -901,15 +869,21 @@ ppl_cont:
         ADD IX,DE
         JP NEXT
 
+; Stock LEAVE: no inline offset.  Set the counter one below the limit so
+; the next LOOP/(+LOOP) reaches it: stock exits on a crossing, and a
+; compiled LOOP exits on equality.
 P_SLEAVE:
-        POP BC
-        POP BC
-        LD E,(IX+0)
-        LD D,(IX+1)
-        INC IX
-        INC IX
-        DEC IX
-        ADD IX,DE
+        LD HL,2
+        ADD HL,SP
+        LD E,(HL)
+        INC HL
+        LD D,(HL)              ; DE = limit
+        DEC DE                 ; LOOP will increment this to the limit
+        LD HL,0
+        ADD HL,SP
+        LD (HL),E
+        INC HL
+        LD (HL),D
         JP NEXT
 
 ; ---------------------------------------------------------------------------
@@ -1052,48 +1026,48 @@ P_WORD:
 word:
         LD HL,(INPTR)
         LD BC,(ENDBUF)
-w_skip:
+wrd_skip:
         LD A,H
         CP B
-        JR NZ, w_chk
+        JR NZ, wrd_chk
         LD A,L
         CP C
-        JR Z, w_none
-w_chk:
+        JR Z, wrd_none
+wrd_chk:
         LD A,(HL)
         CP 32
-        JR NZ, w_start
+        JR NZ, wrd_start
         INC HL
-        JR w_skip
-w_none:
+        JR wrd_skip
+wrd_none:
         LD (INPTR),HL
         LD DE,0
         RET
-w_start:
+wrd_start:
         LD (INPTR),HL
         LD DE,PAD
         XOR A
         LD (DE),A
         INC DE
-w_copy:
+wrd_copy:
         LD A,H
         CP B
-        JR NZ, w_c1
+        JR NZ, wrd_c1
         LD A,L
         CP C
-        JR Z, w_done
-w_c1:
+        JR Z, wrd_done
+wrd_c1:
         LD A,(HL)
         CP 32
-        JR Z, w_done
+        JR Z, wrd_done
         LD (DE),A
         INC DE
         INC HL
         LD A,(PAD)
         INC A
         LD (PAD),A
-        JR w_copy
-w_done:
+        JR wrd_copy
+wrd_done:
         LD (INPTR),HL
         LD DE,PAD
         RET
@@ -2892,7 +2866,8 @@ STOCK_0FF0:
         LD IY,NEXT
         JP (HL)
 
-; Patch CALL/JP $0FF0 in a CODE body (HL = start, scan 48 bytes).
+; Patch CALL/JP $0FF0 in a CODE body (HL = start, DE = replacement,
+; scan 48 bytes).
 PATCH_CODE:
         LD B,48
 PC_LOOP:
@@ -2916,7 +2891,6 @@ PC_MAYBE:
         JR NZ, PC_POP
         POP HL
         INC HL
-        LD DE,STOCK_0FF0
         LD (HL),E
         INC HL
         LD (HL),D
@@ -3283,16 +3257,35 @@ FIXW_THREAD:
         JR C, FIXW_COLON
         CP $40
         JR NC, FIXW_COLON
+        ; A CODE word's body starts at cfa+2; DOES> stubs live earlier,
+        ; inside their defining word's body, which is walked below.
+        LD DE,(FIXC)
+        INC DE
+        INC DE
+        OR A
+        SBC HL,DE
+        JR NZ, FIXW_COLON
+        LD DE,STOCK_0FF0
+        LD HL,(FIXW)
         CALL PATCH_CODE
 FIXW_COLON:
-        ; only colon words carry a thread we understand
+        ; Colon words, and DEFINER words (stock $1085) whose body is a
+        ; thread carrying an inline DOES> stub.
         LD HL,(FIXW)
         LD A,H
         CP $0E
-        JP NZ, FIXW_NEXT
+        JR NZ, fx_not_colon
         LD A,L
         CP $C3
+        JR Z, fx_colon_ok
+fx_not_colon:
+        LD A,H
+        CP $10
         JP NZ, FIXW_NEXT
+        LD A,L
+        CP $85
+        JP NZ, FIXW_NEXT
+fx_colon_ok:
         LD HL,(FIXL)
         INC HL
         INC HL
@@ -3313,6 +3306,15 @@ FX_TGO:
         INC HL
         LD D,(HL)
         LD (FIXW),DE
+        ; DOES> stub: CALL $0FF0 is three machine bytes in an otherwise
+        ; cell-aligned thread; retarget it to our DOBODY and step over it.
+        LD A,D
+        CP $F0
+        JR NZ, FX_CALL2
+        LD A,E
+        CP $CD
+        JP Z, FX_DOES
+FX_CALL2:
         ; EXIT ends the thread
         LD A,D
         CP $04
@@ -3433,6 +3435,20 @@ FX_STRADV:
         ADD HL,DE
         LD (FIXI),HL
         JP FX_TLOOP
+FX_DOES:
+        LD HL,(FIXI)
+        INC HL
+        LD DE,P_DOBODY
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        LD HL,(FIXI)
+        INC HL
+        INC HL
+        INC HL
+        LD (FIXI),HL
+        JP FX_TLOOP
+
 FX_EXIT:
         LD HL,$04B6
         CALL CF_LOOKUP

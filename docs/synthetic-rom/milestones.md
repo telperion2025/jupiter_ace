@@ -238,13 +238,23 @@ consumes its inline offset; the not-taken path previously executed the
 offset as a cell and jumped to 0, which was Bouncing Bill's reset. Headerless branch operands
 ($1271/$1288/$128D) were stubbed as unknown cells; the walker now treats the
 $1271-$128D cfa range as branch-like, and both Bouncing Bill and
-ClaustroPhobia stay running and draw. Game matrix now: 6 PASS
+ClaustroPhobia stay running and draw. Game matrix now: **7 PASS**
 (Bouncing Bill, ClaustroPhobia, Death Ride, Drunk Driver, Fire One, Road
-Toad), 1 PARTIAL (Shell Shock), 0 FAIL. `$133C` is stock `(+LOOP)`, not
-LEAVE; the signed +LOOP fixed Fire One's descending loop and lifted Death
-Ride/Drunk Driver. Shell Shock now answers
-its uppercase SPEED? prompt and draws 1789/2102, but still resets after Q
-(return-stack underflow); remaining work is that bug and demo entries.
+Toad, Shell Shock), 0 FAIL. `$133C` is stock `(+LOOP)`, not LEAVE; the
+signed +LOOP fixed Fire One's descending loop and lifted Death Ride/Drunk
+Driver. Stock `$1316` LEAVE has no inline offset: it sets the counter to
+the limit so the next LOOP crosses it, and `J` (`$1302`) was added as a
+headerless helper. Shell Shock now draws its landscape and survives the
+bomb/quit path (7921 px vs the stock start-screen capture). The demo tape
+then exposed a loader bug: a `DOES>` word's inline `CALL $0FF0` stub is
+three machine bytes inside its `DEFINER` word's body. The loader
+retargeted it to the CODE-word fast path instead of `DOBODY` and never
+walked the action thread, so executing `JUPITER` jumped into a thread as
+machine code. The loader now walks `DEFINER` bodies, recognises the
+three-byte stub, retargets it to `P_DOBODY` and relocates the action
+thread. The M7 batch is **12 PASS** (5 demos + 7 games), 0 PARTIAL,
+0 FAIL; demos are judged on running/changing the screen, games against
+their stock captures.
 
 ## M8 — Conformance, packaging, hardware notes
 

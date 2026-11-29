@@ -88,8 +88,9 @@ HELPERS = {
     "H_QBRANCH": "P_QBRANCH",
     "H_DO": "P_DO",
     "H_LOOP": "P_LOOP",
-    "H_LEAVE": "P_LEAVE",
+    "H_LEAVE": "P_SLEAVE",
     "H_PLOOP": "P_PLOOP",
+    "H_J": "P_J",
 }
 
 # stock code-field address -> our expression (code-field address)
@@ -105,6 +106,7 @@ INTERNAL = {
     0x128D: "H_SQBRANCH",      # ?branch code field
     0x129F: "H_NOP",           # one-pop: continue the current thread
     0x12A4: "H_NOP",           # one-pop: continue the current thread
+    0x1302: "H_J",             # J: outer loop index
     0x1323: "H_SDO",           # stock (DO): no inline offset
     0x1332: "H_SLOOP",         # stock (LOOP) offset base
     0x133C: "H_PLOOP",         # stock (+LOOP): adds n, may descend

@@ -200,7 +200,10 @@ def run_program(rom, cfg, svg_dir, frames):
         notes.append("'?' on screen")
     if ace.err != 0xFF:
         notes.append(f"ERR {ace.err}")
-    if best < 200:
+    # Demos have no stock oracle and often draw only a line of text; for
+    # them the gate is that the entry ran, changed the screen and did not
+    # reset.  Games are held to the ink comparison below.
+    if best < 200 and cfg.get("oracle"):
         status = "PARTIAL" if changed else "FAIL"
         notes.append(f"low ink ({best})")
     if ace.spare == 0x3C5D:

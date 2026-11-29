@@ -120,30 +120,33 @@ Status:
   dictionaries and checks every relocated header/thread cell and contract
   coverage. ClaustroPhobia loads as `PHOBIA`, prints the Speed prompt, and
   draws its full-screen maze after `3`.
-- **M7 (in progress):** `probes/synthetic-rom/m7_games.py` is the batch
+- **M7 (complete):** `probes/synthetic-rom/m7_games.py` is the batch
   runner. It loads each program from the tape, runs its entry, answers the
   Speed prompt, plays keys and compares ink/bbox with the stock SVG
   oracles. Supporting stock semantics landed with it: `FORGET`; the
   `CALL $0FF0` CODE-word stub (a shim runs the machine-code body directly);
-  stock `(DO)` with no inline operand; stock `(LOOP)`/`(LEAVE)` and
-  `BRANCH`/`?BRANCH` offset bases; and the `$104B` one-byte literal.
-  Current matrix: Road Toad passes; ClaustroPhobia, Bouncing Bill, Death
-  Ride, Drunk Driver, Fire One and Shell Shock load and draw partially.
+  stock `(DO)` with no inline operand; stock `(LOOP)`/`(+LOOP)` and
+  `BRANCH`/`?BRANCH` offset bases; `LEAVE` with no inline offset; and the
+  `$104B` one-byte literal.  Earlier matrix: only Road Toad passed; the
+  other games loaded and drew partially.
   The headerless `$129F`/`$12A4` conflict is resolved (stock one-pop = no-op).
   A second core bug is fixed: `?BRANCH` only consumed its inline offset when
   taken, so the not-taken path executed the offset as a thread cell and
   jumped to 0; Bouncing Bill no longer resets. Headerless branch
   operands (`$1271`/`$1288`/`$128D`) were being stubbed as unknown cells;
   the walker now treats the whole `$1271-$128D` cfa range as branch-like.
-  Bouncing Bill and ClaustroPhobia now both stay running and draw. Current
-  game matrix: **6 PASS** (Bouncing Bill, ClaustroPhobia, Death Ride,
-  Drunk Driver, Fire One, Road Toad), **1 PARTIAL** (Shell Shock), 0 FAIL.
-  The last core bug was `$133C` being `(+LOOP)`, not LEAVE; a real signed
-  +LOOP fixed Fire One's descending draw loop and lifted Death Ride/Drunk
-  Driver to PASS. Shell Shock now answers its uppercase `SPEED?` prompt
-  and draws 1789 px vs 2102, but still resets after a bomb (Q); the runner
-  reports that as PARTIAL, not PASS. Remaining: Shell Shock's return-stack
-  underflow after Q; demo entries.
+  Bouncing Bill and ClaustroPhobia stay running and draw. Game matrix:
+  **7 PASS** (Bouncing Bill, ClaustroPhobia, Death Ride, Drunk Driver,
+  Fire One, Road Toad, Shell Shock), 0 FAIL. Three fixes closed the last
+  gaps: stock `$133C` is `(+LOOP)` (signed step), stock `$1316` LEAVE has
+  no inline offset and forces the loop counter to the limit, and stock
+  `J` (`$1302`, outer loop index) was missing from relocation. Shell Shock
+  now draws its terrain and survives the bomb/quit path. The demo tape
+  exposed a loader bug: a `DOES>` word's inline `CALL $0FF0` stub inside
+  its `DEFINER` body was retargeted to the CODE-word fast path instead of
+  `DOBODY`, and the action thread was never walked. The loader now walks
+  `DEFINER` bodies, retargets the stub and relocates the action thread.
+  M7 batch: **12 PASS** (5 demo programs + 7 games), 0 PARTIAL, 0 FAIL.
 
 
 ## Layout
