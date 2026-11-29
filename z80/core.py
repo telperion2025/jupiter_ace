@@ -1,5 +1,8 @@
-"""Z80 CPU core for the Jupiter Ace emulator (Stage 0, reused unchanged
-from the TRS-80 Model III emulator's Stage 0 core).
+"""Z80 CPU core for the Jupiter Ace emulator (Stage 0).
+
+Shared with the TRS-80 Model III project, where it is kept ZEXDOC/ZEXALL
+clean.  The Model III references in the comments below are provenance for
+the behaviour probes; they do not affect this bus-agnostic core.
 
 Everything the real 4 MHz-class Z80 presents to the bus is here:
 
@@ -9,32 +12,38 @@ Everything the real 4 MHz-class Z80 presents to the bus is here:
         - X/Y flag bits (F bits 3 and 5) tracked by every flag-writing op;
         - SLL (the "missing" shift), usable in all CB slots;
         - IXH/IXL/IYH/IYL accessed directly (opcodes 0xDD/0xFD + H/L forms);
-        - LD A,I and LD A,R flag rules (S, Z, Y from I/R value, X from the
-          *pending interrupt state*, PV = iff2, N cleared); same for ADC?
-          - no: that rule is unique to those two instructions;
-        - BIT n,(HL): X/Y flags come from the byte *before* increment for
-          BIT 6/BIT 7, from the internal result register otherwise;
+        - LD A,I / LD A,R (ED 57 / ED 5F) flag rules (S, Z, Y, X from the
+          loaded byte, PV = iff2, N cleared); LD I,A / LD R,A are ED 47 /
+          ED 4F; that flag rule is unique to those two instructions;
+        - BIT n,(HL) / BIT n,(IX+d): X/Y flags come from WZ (MEMPTR) bits
+          11/13. WZ tracking follows trs80gp 2.5.8 readback, including its
+          quirk of leaving WZ untouched for I/O and non-repeating block ops;
+          register BIT forms use the operand byte's bits 3/5;
         - OUT (C),0 emits 0x00 to the port, not 0xFF (NMOS Z80 artefact that
-          several protection schemes probe);
+          several Model III protection schemes probe);
         - DDCB/FDCB: the (IX+d) result is also written into the "destination
           register" of the opcode, including the undocumented duplicated
           forms (e.g. SET 0,(IX+d),B writes B as well);
-    * interrupt handling: maskable INT in IM0/IM1/IM2 with proper two-instruction
-      prefix acceptance, NMI with RETN semantics (iff2 restore), and EI's
-      delayed effect: an interrupt is only recognised *after* the
-      instruction following EI.
+    * interrupt handling:maskable INT in IM0/IM1/IM2 with proper two-instruction
+      prefix acceptance (DD 00 00 = NOP, DD 20 nn = JR NZ as documented in
+      Zilog app notes but only the common one-byte NOP/ED RETI forms used by
+      the Model III hardware are produced, so we accept any opcode),
+      NMI with RETN semantics (iff2 restore), and EI's delayed effect:
+      an interrupt is only recognised *after* the instruction following EI,
+      because EI ends with the INT flip-flops gated on the very instruction
+      that follows.
 
 Timing model
 -------------
-Each opcode carries its official T-state total.  Block instructions record both
+Each opcode carries its official T-state total. Block instructions record both
 the "one pass" and "repeat" costs so the repeat loop burns the right number
-of cycles (LDIR: 21 T when repeating, 16 when finishing).  Per-M-cycle
-breakdowns (which address is on the bus at which T) are deferred to Stage 1.
+of cycles (LDIR: 21 T when repeating, 16 when finishing). Per-M-cycle
+breakdowns (which address is on the bus at which T) are deferred to Stage 1,
+where the Model III's video wait-state logic actually needs them.
 
 The core is intentionally bus-agnostic: memory and I/O are methods on the
-`Bus` object handed in at construction.  The Jupiter Ace supplies its own
-`AceBus` (the partially-decoded ROM / video-mirror / echo map) without
-touching this file.
+`Bus` object handed in at construction, so Stage 1 replaces `Bus` with the
+TRS-80 Model III memory map without touching this file.
 """
 
 from dataclasses import dataclass, field
@@ -82,7 +91,7 @@ class Bus:
         return 0xFF  # unconnected port lines float high
 
     def port_out(self, port: int, value: int) -> None:
-        pass  # placeholder until the Ace port block lands (Stage 2+)
+        pass  # placeholder until the Ace port block lands
 
 
 class Z80:
@@ -107,6 +116,7 @@ class Z80:
         self.pc = 0x0000           # program counter
         self.i = 0                 # interrupt vector base (IM2)
         self.r = 0                # DRAM refresh counter (7 bits counted, bit 7 copied on read)
+        self.wz = 0               # WZ/MEMPTR: internal 16-bit temp, observable via BIT n,(HL)
         self.iff1 = False         # interrupt flip-flops; iff1 gates INT,
         self.iff2 = False         # iff2 is the NMI save copy
         self.im = 0               # interrupt mode 0, 1 or 2
@@ -190,7 +200,9 @@ class Z80:
             return base  # e.g. raw IX/IY already used as address
         d = self._fetch8()
         self._disp_used = True  # step() adds +8 T for this
-        return (base + (d - 256 if d & 0x80 else d)) & 0xFFFF
+        addr = (base + (d - 256 if d & 0x80 else d)) & 0xFFFF
+        self.wz = addr          # every (IX+d)/(IY+d) access updates WZ
+        return addr
 
     def get_r8(self, idx: int, prefix: int = 0, hl_addr: Optional[int] = None) -> int:
         if idx == 7:
@@ -296,31 +308,28 @@ class Z80:
         """AND/OR/XOR: C cleared, N cleared, PV = parity of result."""
         self.a = v
         # PV = parity (even parity -> PV set); C, N cleared; H cleared for
-        # XOR/OR, but AND sets H!
+        # XOR/OR, but AND sets H!  (See the three AND/OR/XOR wrappers below:
+        # AND's H is folded in here because _logic is shared.)
         h = F_H if self._and_h else 0
         self.f = self._szxy(v) | (F_PV if self._parity8[v] else 0) | h
 
-    def _bit(self, v: int, bit: int, mem: bool) -> None:
+    def _bit(self, v: int, bit: int, xy: int) -> None:
         """BIT b,r / BIT b,(HL) flags.
 
         Documented bits: H := 1, N := 0, C preserved, Z/PV := complement of
         the tested bit, S := 0 except BIT 7 where S := the tested bit.
 
-        Undocumented Y/X: for register operands they mirror the tested
-        byte's bits 5/3; for (HL)/(IX+d) operands bits 0-5 come from the
-        internal "result" register.  We use the tested byte for all cases;
-        the deviation only shows in adversarial code and is a target for
-        golden-log runs.  TBD ledger item #2.
+        Undocumented Y/X: always copied from bits 5/3 of `xy`.  Register
+        forms pass the tested byte; memory forms pass the high byte of WZ
+        (MEMPTR), which is the only place WZ is directly observable.
+        Settled against trs80gp 2.5.8 readback probes.
         """
         bitval = (v >> bit) & 1
-        f = self.f & F_C          # C preserved
-        f |= F_H                  # H always set for BIT
+        f = (self.f & F_C) | F_H | (xy & 0x28)
         if not bitval:
             f |= F_Z | F_PV       # Z and PV both report "bit is zero"
-        else:
-            f |= v & 0x28         # Y/X from the tested byte when bit is 1
-        if bit == 7:
-            f |= (v & 0x80) if bitval else 0   # S only for BIT 7
+        elif bit == 7:
+            f |= F_S              # S only for BIT 7, and only when bit is set
         self.f = f
 
     # ---- parity table (for PV in logic ops) --------------------------------
@@ -331,7 +340,7 @@ class Z80:
 
     # ---- DDA / decimal adjust ---------------------------------------------
     def _daa(self) -> None:
-        """DAA: BCD-correct A after ADD/ADC/SUB/SBC/INC/DEC.
+        """DAA: BCD-correct A after ADD/ADC/SUB/SBC/INC/DEC/NAPSHOT.
 
         The correction value is built from the N, H, C flags and the two
         nibbles of A, exactly per the classic verified table (this is the
@@ -359,8 +368,17 @@ class Z80:
             diff |= 0x60
         if n_in:
             r = (a - diff) & 0xFF
-            c_out = c_in                      # C unchanged after subtract
-            h_out = lo > 9                    # borrow out of the low nibble
+            # BUGFIX (code review, 2026-11-27): the subtract branch kept
+            # C unchanged and computed H as "lo > 9".  Both are wrong.
+            # Per the ZEXALL-validated DAA table (openMSX table builder,
+            # hardware-verified on an MSX2, and hap's equivalent direct
+            # form): C_out = C_in or original A > 0x99 (the 0x60 adjust
+            # sets carry in BOTH directions), and H_out = H_in and the
+            # ORIGINAL low nibble <= 5 (a borrow out of bit 3 happened
+            # iff the nibble could not give up a 6).  Verified against
+            # the full 2048-entry table after the fix. [C]
+            c_out = c_in or a > 0x99
+            h_out = h_in and lo <= 5
         else:
             r = (a + diff) & 0xFF
             c_out = c_in or a > 0x99
@@ -456,6 +474,9 @@ class Z80:
         self.f = f
         return res
 
+    def _daa16_flags(self) -> None:  # pragma: no cover - placeholder for ADC/SBC 16-bit (no DAA)
+        pass
+
     # ======================================================================
     # Opcode tables.
     #
@@ -503,15 +524,20 @@ class Z80:
 
     # ---- condition codes, encoded as opcodes do: 0=NZ 1=Z 2=NC 3=C -----
     def _cond(self, idx: int) -> bool:
-        z = bool(self.f & F_Z)
-        c = bool(self.f & F_C)
-        pv = bool(self.f & F_PV)
-        s = bool(self.f & F_S)
+        """Conditions 0-7: NZ Z NC C PO PE P M.  The last four were
+        originally forgotten -- and the genuine Model III ROM executes
+        `jp p,nn` (0xF2) inside its keyboard-scroll code, so a core
+        without them cannot boot the machine at all."""
+        f = self.f
+        z = bool(f & F_Z)
+        c = bool(f & F_C)
+        pv = bool(f & F_PV)
+        s = bool(f & F_S)
         return (not z, z, not c, c, not pv, pv, not s, s)[idx]
 
     # ======================================================================
     # The four 8-bit ALU families used both by the 0x80-0xBF block and the
-    # immediate/indexed forms.
+    # immediate/indexed forms (opcode 0xC6.. etc. and ED-implied variants).
     # ======================================================================
     def _alu(self, op: int, val: int) -> None:
         """op 0..7: ADD ADC SUB SBC AND XOR OR CP with operand val."""
@@ -531,11 +557,12 @@ class Z80:
             self._logic_xor(val)
         elif op == 6:  # OR
             self._logic_or(val)
-        else:  # CP: flags only.  X/Y bits come from the *result* (a - val),
-            # as on real NMOS silicon (diffed against the py_z80 golden core).
-            res, f = self._flags_sub(self.a, val, 0)
+        else:  # CP: flags only; the X/Y bits come from the *operand*, an
+            # undocumented-but-checked detail (per "Undocumented Z80").
+            a = self.a
+            _, f = self._flags_sub(a, val, 0)
             f &= ~(F_X | F_Y)
-            f |= res & 0x28
+            f |= val & 0x28
             self.f = f
 
     def _logic_and(self, v: int) -> None:
@@ -569,9 +596,9 @@ class Z80:
         f |= F_N
         if v & 0x0F == 0:
             f |= F_H
-        if v == 0x81:
-            # INC's mirror: PV flags the *result* -128, i.e. operand 0x81.
-            f |= F_PV                       # 0x81 -> 0x80 signed underflow
+        if v == 0x80:
+            # PV flags signed underflow: 0x80 (-128) -> 0x7F (+127).
+            f |= F_PV
         f |= self._szxy(r)
         self.f = f
         return r
@@ -595,11 +622,25 @@ class Z80:
             def _ld_rp(c, rp=rp):
                 c._set_rr(rp, c._fetch16(), c._pfx)
             op(0x01 + rp * 0x10, 10, _ld_rp)
-        # LD (BC),A / LD (DE),A and reverses
-        def _st_bc(c): c.bus.write(c.get_bc(), c.a)
-        def _st_de(c): c.bus.write(c.get_de(), c.a)
-        def _ld_bc(c): c.a = c.bus.read(c.get_bc())
-        def _ld_de(c): c.a = c.bus.read(c.get_de())
+        # LD (BC),A / LD (DE),A and reverses.  WZ follows the standard
+        # undocumented rules: reads set WZ = addr+1; writes set the low byte
+        # to addr+1 and the high byte to A.
+        def _st_bc(c):
+            addr = c.get_bc()
+            c.bus.write(addr, c.a)
+            c.wz = (c.a << 8) | ((addr + 1) & 0xFF)
+        def _st_de(c):
+            addr = c.get_de()
+            c.bus.write(addr, c.a)
+            c.wz = (c.a << 8) | ((addr + 1) & 0xFF)
+        def _ld_bc(c):
+            addr = c.get_bc()
+            c.a = c.bus.read(addr)
+            c.wz = (addr + 1) & 0xFFFF
+        def _ld_de(c):
+            addr = c.get_de()
+            c.a = c.bus.read(addr)
+            c.wz = (addr + 1) & 0xFFFF
         op(0x02, 7, _st_bc); op(0x0A, 7, _ld_bc)
         op(0x12, 7, _st_de); op(0x1A, 7, _ld_de)
         # INC/DEC rp
@@ -612,28 +653,48 @@ class Z80:
             op(0x0B + rp * 0x10, 6, _dec_rp)
         # LD (nn),HL / HL,(nn) / (nn),A / A,(nn)
         def _st_nn_hl(c):
-            # Two byte writes, little-endian (the bus is 8-bit only).
-            v = c.get_hl() if not c._pfx else (c.ix if c._pfx == 0xDD else c.iy)
+            # 16-bit store must go out as TWO byte writes: the Bus contract
+            # takes one byte per call (mirrors the Z80's two memory cycles).
+            # BUGFIX (Stage 1): previously the whole 16-bit value was passed
+            # in a single bus.write() call; the bus masked it to 8 bits, so
+            # the high byte was silently dropped.  This corrupted every
+            # LD (nn),HL / LD (nn),IX / LD (nn),IY in the ROM, e.g. BUFPNT
+            # at 0x40A7 received 0x00E8 instead of 0x42E8, which sent the
+            # QINLIN line editor buffering into the ROM and crashed boot.
             a = c._fetch16()
+            c.wz = (a + 1) & 0xFFFF
+            v = c.get_hl() if not c._pfx else (c.ix if c._pfx == 0xDD else c.iy)
             c.bus.write(a, v & 0xFF)
-            c.bus.write((a + 1) & 0xFFFF, v >> 8)
+            c.bus.write((a + 1) & 0xFFFF, (v >> 8) & 0xFF)
         op(0x22, 16, _st_nn_hl)
         def _ld_hl_mnn(c):
             a = c._fetch16()
+            c.wz = (a + 1) & 0xFFFF
             v = c.bus.read(a) | (c.bus.read((a + 1) & 0xFFFF) << 8)
             c._set_rr(2, v, c._pfx)
         op(0x2A, 16, _ld_hl_mnn)
-        def _st_nn_a(c): c.bus.write(c._fetch16(), c.a)
-        def _ld_a_mnn(c): c.a = c.bus.read(c._fetch16())
+        def _st_nn_a(c):
+            a = c._fetch16()
+            c.bus.write(a, c.a)
+            c.wz = (c.a << 8) | ((a + 1) & 0xFF)
+        def _ld_a_mnn(c):
+            a = c._fetch16()
+            c.a = c.bus.read(a)
+            c.wz = (a + 1) & 0xFFFF
         op(0x32, 13, _st_nn_a); op(0x3A, 13, _ld_a_mnn)
-        # ADD HL,rp (flags: only C and H are written, N is CLEARED;
-        # S/Z/PV preserved - and X/Y from the high byte of the result)
+        # ADD HL,rp — real Z80: H/C from the add, N CLEARED, S/Z/PV preserved.
+        # BUGFIX (code review, 2026-11-27): F_N was previously kept in the
+        # survive-mask, i.e. ADD HL,rp preserved N. Real silicon clears it.
+        # BASIC's FIN *10 chain (ADD HL,HL / ADD HL,DE) relies on N state
+        # (e.g. before a later DAA/SBC path), so a stale N corrupts parsing.
         for src in range(4):
             def _add_hl(c, src=src):
                 a = c._get_rr(2, c._pfx)
-                b = c._get_rr(src, 0)
+                c.wz = (a + 1) & 0xFFFF   # WZ = HL/IX/IY before the add + 1
+                # For DD 29 / FD 29 the source pair is IX / IY, not HL.
+                b = c._get_rr(src, c._pfx if src == 2 else 0)
                 r = a + b
-                f = c.f & (F_S | F_Z | F_PV)   # these survive; N reset
+                f = c.f & (F_S | F_Z | F_PV)   # these survive; N is CLEARED
                 if r > 0xFFFF:
                     f |= F_C
                 if (a & 0x0FFF) + (b & 0x0FFF) > 0x0FFF:
@@ -673,6 +734,11 @@ class Z80:
             c.f = (c.f & (F_S | F_Z | F_PV)) | F_C | (c.a & 0x28)
         def _ccf(c):
             # C:=not C, H:=old C, N:=0; Y/X from A
+            # BUGFIX (code review, 2026-11-27): the new carry was set to the
+            # OLD carry (`| carry`), i.e. CCF was a no-op on C. Real Z80
+            # complements it. This broke the Model III CHRGTR tail
+            # (cp '0' / ccf / inc a / dec a / ret), so every numeric char
+            # classified as "not a term start" and `PRINT 9` gave ?SN Error.
             carry = 1 if c.f & F_C else 0
             c.f = (c.f & (F_S | F_Z | F_PV)) | (1 - carry) | (c.a & 0x28)
             if carry:
@@ -686,22 +752,32 @@ class Z80:
             d = c._fetch8()
             off = d - 256 if d & 0x80 else d
             c.pc = (c.pc + off) & 0xFFFF
+            c.wz = c.pc              # JR sets WZ to the taken destination
         op(0x18, 12, _jr)
         # LD r,n  (0x06 + 8r) / INC r (0x04 + 8r) / DEC r (0x05 + 8r)
+        # Timing: 7 T / 5 T (wait: INC r is 4 T) -- see each line.
         for r in range(8):
             def _ld_rn(c, r=r):
-                # DD/FD 36 d n: the displacement is fetched BEFORE the
-                # immediate (real silicon order); fetching the immediate
-                # first made the write land at (IX+n) with the value d.
-                if r == 6 and c._pfx:
+                if r == 6:
+                    # (IX+d)/(IY+d) must consume the displacement exactly once
+                    # before the immediate byte; get_r8/set_r8 would each call
+                    # hl_addr() and fetch it twice.
                     addr = c.hl_addr(c._pfx)
                     c.bus.write(addr, c._fetch8())
                 else:
                     c.set_r8(r, c._fetch8(), c._pfx)
             def _inc_r(c, r=r):
-                c.set_r8(r, c._inc8(c.get_r8(r, c._pfx)), c._pfx)
+                if r == 6:
+                    addr = c.hl_addr(c._pfx)
+                    c.bus.write(addr, c._inc8(c.bus.read(addr)))
+                else:
+                    c.set_r8(r, c._inc8(c.get_r8(r, c._pfx)), c._pfx)
             def _dec_r(c, r=r):
-                c.set_r8(r, c._dec8(c.get_r8(r, c._pfx)), c._pfx)
+                if r == 6:
+                    addr = c.hl_addr(c._pfx)
+                    c.bus.write(addr, c._dec8(c.bus.read(addr)))
+                else:
+                    c.set_r8(r, c._dec8(c.get_r8(r, c._pfx)), c._pfx)
             op(0x06 + r * 8, 10 if r == 6 else 7, _ld_rn)   # LD (HL),n = 10
             op(0x04 + r * 8, 11 if r == 6 else 4, _inc_r)   # INC (HL) = 11
             op(0x05 + r * 8, 11 if r == 6 else 4, _dec_r)   # DEC (HL) = 11
@@ -711,6 +787,7 @@ class Z80:
                     d = c._fetch8()
                     off = d - 256 if d & 0x80 else d
                     c.pc = (c.pc + off) & 0xFFFF
+                    c.wz = c.pc
                     c._last_ts_extra = 5   # 12 T taken vs 7 not
                 else:
                     c._fetch8()
@@ -721,6 +798,7 @@ class Z80:
                 d = c._fetch8()
                 off = d - 256 if d & 0x80 else d
                 c.pc = (c.pc + off) & 0xFFFF
+                c.wz = c.pc
                 c._last_ts_extra = 5
             else:
                 c._fetch8()
@@ -741,22 +819,19 @@ class Z80:
             dst, src = (code >> 3) & 7, code & 7
 
             def _ld(c, dst=dst, src=src):
-                # Under DD/FD, pure reg-reg moves remap H/L to IxH/IxL.
-                # But when either operand is (HL)->(IX+d), the *other*
-                # operand is the REAL register on silicon: DD 66 is
-                # LD H,(IX+d) (documented), DD 74 is LD (IX+d),H with the
-                # real H -- no IXH/IXL remap on the non-memory side.
-                # (Bug found via ROM-driven SAVE: LD L,(IY+0) was writing
-                # IYL, so every tape byte after the marker decoded 0.)
-                if src == 6:
-                    v = c.bus.read(c.hl_addr(c._pfx))
-                    if dst == 6:      # 0x76 is HALT, never reaches here
-                        c.bus.write(c.hl_addr(c._pfx), v)
+                # Under DD/FD, z=6 turns (HL) into (IX+d).  Crucially, the
+                # *other* register field is then the plain H or L: the IXH/IXL
+                # substitution applies only to the pure register-to-register
+                # forms.  Zilog documents DD 66 = LD H,(IX+d) and DD 74 =
+                # LD (IX+d),H; there is no "LD IXH,(IX+d)" on the real chip.
+                # (The genuine Model III ROM's driver dispatch at 0x068D
+                # depends on this: ld l,(ix+1) / ld h,(ix+2) / jp (hl).)
+                if dst == 6 or src == 6:
+                    addr = c.hl_addr(c._pfx)
+                    if src == 6:
+                        c.set_r8(dst, c.bus.read(addr), 0)
                     else:
-                        c.set_r8(dst, v, 0)
-                elif dst == 6:
-                    v = c.get_r8(src, 0)
-                    c.bus.write(c.hl_addr(c._pfx), v)
+                        c.bus.write(addr, c.get_r8(src, 0))
                 else:
                     c.set_r8(dst, c.get_r8(src, c._pfx), c._pfx)
             op(code, 7 if dst == 6 or src == 6 else 4, _ld)
@@ -770,16 +845,12 @@ class Z80:
             op(code, 7 if src == 6 else 4, _alur)
 
         # ---------------- 0xC0-0xFF, hand-coded ----------------------------
-        # RET cc
-        # (Bug found 2026-11-29 via the Aquarius S1 BASIC ROM (see
-        # telperion2025/Mattel_Aquarius): this loop originally registered
-        # only cc 0-3, so RET PO/PE/P/M -- opcodes 0xE0/0xE8/0xF0/0xF8 --
-        # were missing from the table and the core raised KeyError.  All
-        # 8 conditions must be registered.)
+        # RET cc (all eight conditions incl. the PO/PE/P/M half)
         for cc in range(8):
             def _retcc(c, cc=cc):
                 if c._cond(cc):
                     c.pc = c._pop()
+                    c.wz = c.pc               # RET sets WZ to the return address
                     c._last_ts_extra = 6      # 11 T taken vs 5 not
             op(0xC0 + cc * 8, 5, _retcc)
         # POP RP2
@@ -791,14 +862,16 @@ class Z80:
                 else:
                     c._set_rp2(rp, v)
             op(0xC1 + rp * 0x10, 10, _pop2)
-        # JP cc,nn / CALL cc,nn
+        # JP cc,nn / CALL cc,nn (all eight conditions)
         for cc in range(8):
             def _jpcc(c, cc=cc):
                 a = c._fetch16()
+                c.wz = a                      # even when the condition is false
                 if c._cond(cc):
                     c.pc = a
             def _callcc(c, cc=cc):
                 a = c._fetch16()
+                c.wz = a                      # even when the condition is false
                 if c._cond(cc):
                     c._push(c.pc)
                     c.pc = a
@@ -821,9 +894,12 @@ class Z80:
             def _rst(c, t=t):
                 c._push(c.pc)
                 c.pc = t * 8
+                c.wz = c.pc
             op(0xC7 + t * 8, 11, _rst)
         # RET / EXX / JP (HL) / EX (SP),HL / EX DE,HL / DI / EI / LD SP,HL
-        def _ret(c): c.pc = c._pop()
+        def _ret(c):
+            c.pc = c._pop()
+            c.wz = c.pc
         op(0xC9, 10, _ret)
         def _exx_real(c):
             (c.b, c.c, c.d, c.e, c.h, c.l), (c.b_, c.c_, c.d_, c.e_, c.h_, c.l_) = \
@@ -839,11 +915,12 @@ class Z80:
             c.bus.write(sp, cur & 0xFF)
             c.bus.write((sp + 1) & 0xFFFF, cur >> 8)
             c._set_rr(2, v, c._pfx)
+            c.wz = v                          # WZ = the value loaded into HL/IX/IY
         op(0xE3, 19, _ex_sp_hl)
         def _ex_de_hl(c):
             # EX DE,HL.  The DD/FD prefix before 0xEB has no effect on real
             # NMOS silicon (the prefix is simply ignored for this opcode),
-            # so we do the plain swap regardless.
+            # so we do the plain swap regardless -- matching trs80gp/xtrs.
             c.d, c.h = c.h, c.d
             c.e, c.l = c.l, c.e
         op(0xEB, 4, _ex_de_hl)
@@ -857,18 +934,31 @@ class Z80:
         op(0xF9, 6, _ld_sp_hl)
         # IN A,(n) / OUT (n),A  /  IN A,(C)-family is in ED
         def _in_a_n(c):
-            c.a = c.bus.port_in((c.a << 8) | c._fetch8())
+            hi = c.a
+            port = (hi << 8) | c._fetch8()
+            c.a = c.bus.port_in(port)
+            # trs80gp 2.5.8 leaves WZ unchanged for I/O; BIT n,(HL) probes
+            # confirm this, so we mirror it rather than the published
+            # real-silicon rule (A_before<<8 | port)+1.
         def _out_n_a(c):
-            c.bus.port_out((c.a << 8) | c._fetch8(), c.a)
+            hi = c.a
+            n = c._fetch8()
+            c.bus.port_out((hi << 8) | n, c.a)
         op(0xDB, 11, _in_a_n); op(0xD3, 11, _out_n_a)
-        # CALL nn:
+        # LD A,I-style/via 0xED; and the two direct IX-family LD A,(rp) already
+        # covered. 0xF6/0xFE are OR A,n / CP A,n (already in the immediate
+        # ALU loop). 0xCD CALL nn:
         def _call(c):
             a = c._fetch16()
+            c.wz = a
             c._push(c.pc)
             c.pc = a
         op(0xCD, 17, _call)
         # JP nn
-        op(0xC3, 10, lambda c: setattr(c, "pc", c._fetch16()))
+        def _jp_nn(c):
+            a = c._fetch16()
+            c.pc = c.wz = a
+        op(0xC3, 10, _jp_nn)
 
         # ---------------- CB block -----------------------------------------
         # Layout: op = (grp << 6) | (y << 3) | z
@@ -900,11 +990,15 @@ class Z80:
                     c.f = f
                     out = r
                 elif grp == 1:
-                    c._bit(v, y, mem=(z == 6))
+                    # Register BIT reads X/Y from the operand; (HL)/(IX+d)
+                    # reads them from WZ high bits 5/3 (11/13 of WZ).
+                    xy = (c.wz >> 8) & 0xFF if z == 6 else v
+                    c._bit(v, y, xy)
                     out = None          # BIT never writes
                 elif grp == 2:
                     out = v & ~(1 << y)
-                    # RES and SET leave ALL flags unchanged (Zilog).
+                    # RES keeps S/Z/PV/N/H? No: RES affects nothing?! Per
+                    # Zilog, RES and SET leave ALL flags unchanged.
                 else:
                     out = v | (1 << y)
                 if out is not None:
@@ -914,26 +1008,34 @@ class Z80:
                         c.set_r8(z, out, c._pfx)
             cb[code] = (_cb, 15 if z == 6 else 8)
 
+        # CB rotate/shift wrappers (bound methods, defined at end of class)
         # ---------------- ED block -----------------------------------------
         # Documented: ADC/SBC HL,rr; LD rr,(nn); LD (nn),rr; NEG; RETN/RETI;
         # IM 0/1/2; LD I,A / LD R,A / LD A,I / LD A,R; IN r,(C); OUT (C),r;
         # the block LDI/CPI/INI/OUTI families (+R); plain nothing for rest.
         for rr in range(4):
             def _adc_hl(c, rr=rr):
-                c._set_rr(2, c._add16(c._get_rr(2, c._pfx), c._get_rr(rr, 0),
+                before = c._get_rr(2, c._pfx)
+                c.wz = (before + 1) & 0xFFFF
+                c._set_rr(2, c._add16(before, c._get_rr(rr, 0),
                                        1 if c.f & F_C else 0, subtract=False), c._pfx)
+                # ADC HL: Z set if 16-bit result is zero; handled in _add16.
             def _sbc_hl(c, rr=rr):
-                c._set_rr(2, c._add16(c._get_rr(2, c._pfx), c._get_rr(rr, 0),
+                before = c._get_rr(2, c._pfx)
+                c.wz = (before + 1) & 0xFFFF
+                c._set_rr(2, c._add16(before, c._get_rr(rr, 0),
                                        1 if c.f & F_C else 0, subtract=True), c._pfx)
             ed[0x4A + rr * 0x10] = (_adc_hl, 15)
             ed[0x42 + rr * 0x10] = (_sbc_hl, 15)
             def _ld_mnn_rr(c, rr=rr):
                 a = c._fetch16()
+                c.wz = (a + 1) & 0xFFFF
                 v = c._get_rr(rr, 0)
                 c.bus.write(a, v & 0xFF)
                 c.bus.write((a + 1) & 0xFFFF, v >> 8)
             def _ld_rr_mnn(c, rr=rr):
                 a = c._fetch16()
+                c.wz = (a + 1) & 0xFFFF
                 c._set_rr(rr, c.bus.read(a) | (c.bus.read((a + 1) & 0xFFFF) << 8), 0)
             ed[0x43 + rr * 0x10] = (_ld_mnn_rr, 20)
             ed[0x4B + rr * 0x10] = (_ld_rr_mnn, 20)
@@ -947,17 +1049,26 @@ class Z80:
         def _retn(c):
             c.iff1 = c.iff2
             c.pc = c._pop()
+            c.wz = c.pc
         ed[0x45] = (_retn, 14)   # RETN
         ed[0x4D] = (_retn, 14)   # RETI (same core behaviour)
-        # IM 0/1/2 (via table 46/56/66/76 = IM0, 4E/5E/6E/7E = IM1 etc.)
-        ed[0x46] = ed[0x56] = ed[0x66] = ed[0x76] = (lambda c: setattr(c, "im", 0), 8)
-        ed[0x4E] = ed[0x5E] = ed[0x6E] = ed[0x7E] = (lambda c: setattr(c, "im", 1), 8)
-        ed[0x47] = ed[0x57] = ed[0x67] = ed[0x77] = (lambda c: setattr(c, "im", 2), 8)
-        # LD A,I / LD A,R / LD R,A / LD I,A
-        ed[0x47] = (lambda c: c._ld_a_ir(c.i), 9)
-        ed[0x4F] = (lambda c: setattr(c, "r", c.a), 9)
-        ed[0x57] = (lambda c: c._ld_a_ir(c.r), 9)   # LD A,R
-        ed[0x5F] = (lambda c: setattr(c, "i", c.a), 9)  # LD I,A
+        # IM 0/1/2, with the real undocumented alias encodings:
+        #   IM 0: ED 46, 4E, 66, 6E    IM 1: ED 56, 76
+        #   IM 2: ED 5E, 7E
+        # (The first attempt had these shifted; ED 56 is IM 1, which the
+        # Model III ROM executes at 0x3455, so the mapping is load-bearing.)
+        for opc in (0x46, 0x4E, 0x66, 0x6E):
+            ed[opc] = (lambda c: setattr(c, "im", 0), 8)
+        for opc in (0x56, 0x76):
+            ed[opc] = (lambda c: setattr(c, "im", 1), 8)
+        for opc in (0x5E, 0x7E):
+            ed[opc] = (lambda c: setattr(c, "im", 2), 8)
+        # ED 47/4F/57/5F are LD I,A / LD R,A / LD A,I / LD A,R respectively
+        # (settled against trs80gp 2.5.8: ED 5F reads R, ED 47 writes I).
+        ed[0x47] = (lambda c: setattr(c, "i", c.a), 9)      # LD I,A
+        ed[0x4F] = (lambda c: setattr(c, "r", c.a), 9)      # LD R,A
+        ed[0x57] = (lambda c: c._ld_a_ir(c.i), 9)           # LD A,I
+        ed[0x5F] = (lambda c: c._ld_a_ir(c.r), 9)           # LD A,R
         # IN r,(C) / OUT (C),r / OUT (C),0
         for r in range(8):
             def _inr(c, r=r):
@@ -965,6 +1076,7 @@ class Z80:
                 # H = N = 0, C preserved.  (r = 6 is the flags-only form
                 # "IN F,(C)" and stores nothing.)
                 v = c.bus.port_in(c.get_bc())
+                # trs80gp leaves WZ unchanged for the IN/OUT families.
                 f = c.f & F_C
                 f |= c._szxy(v)
                 f |= (F_PV if self._parity8[v] else 0)
@@ -986,42 +1098,57 @@ class Z80:
             # Flags: H,N cleared; PV = BC != 0; Y/X from (A + value) high
             # bits (undocumented quirk the protections like to test).
             q = (c.a + v) & 0xFF
-            f = c.f & F_C
+            f = c.f & (F_S | F_Z | F_C)  # LDI/LDD leave S, Z and C alone
             f |= (F_PV if c.get_bc() else 0)
-            f |= ((q & 0x08) and F_Y or 0) | ((q & 0x02) and F_X or 0)
+            f |= ((q & 0x02) and F_Y or 0) | ((q & 0x08) and F_X or 0)
             c.f = f
             if repeat and c.get_bc():
+                # LDIR/LDDR with BC != 1: WZ = instruction address + 1
+                # (post-rewind PC is the instruction address).
                 c.pc = (c.pc - 2) & 0xFFFF
+                c.wz = (c.pc + 1) & 0xFFFF
                 c._last_ts_extra = 5
         def _cpi_like(c, inc, repeat):
             v = c.bus.read(c.get_hl())
             _, f = c._flags_sub(c.a, v, 0)
-            c.f = (c.f & F_C) | (f & ~F_C)
-            # Y/X from the (A - value - half-borrow) quirk, per "Undocumented
-            # Z80": F5 := bit 3, F3 := bit 1 of the nibble result.
+            # CPI/CPD keep C and use BC-1 for PV; the SUB carry/overflow are
+            # discarded.  Undocumented X/Y come from n = A - (HL) - H with
+            # YF = bit 1 of n and XF = bit 3 of n (Sean Young / ZEX).
+            f &= ~(F_C | F_PV | F_X | F_Y)
+            f |= c.f & F_C
             half = (c.a & 0x0F) - (v & 0x0F) < 0
             q = (c.a - v - (1 if half else 0)) & 0xFF
-            c.f &= ~(F_X | F_Y)
-            c.f |= (F_Y if q & 0x08 else 0) | (F_X if q & 0x02 else 0)
+            f |= (F_Y if q & 0x02 else 0) | (F_X if q & 0x08 else 0)
+            c.f = f
             c.set_hl((c.get_hl() + (1 if inc else -1)) & 0xFFFF)
             c.set_bc((c.get_bc() - 1) & 0xFFFF)
-            c.f &= ~F_PV
             c.f |= (F_PV if c.get_bc() else 0)
             if repeat and c.get_bc() and not (c.f & F_Z):
+                # CPIR/CPDR repeats: WZ = instruction address + 1; the
+                # terminating iteration (BC=1 or A=(HL)) follows CPI/CPD.
                 c.pc = (c.pc - 2) & 0xFFFF
+                c.wz = (c.pc + 1) & 0xFFFF
                 c._last_ts_extra = 5
+            # trs80gp 2.5.8 leaves WZ untouched by non-repeating CPI/CPD;
+            # published MEMPTR tables differ, but BIT n,(HL) readback is
+            # the authority for this emulator.
         def _ini_like(c, inc, repeat):
             c.b = (c.b - 1) & 0xFF
             v = c.bus.port_in(c.get_bc())
             c.bus.write(c.get_hl(), v)
             # Undocumented flags of INI: N := bit 7 of input; S/Z/PV reflect
-            # the decremented B in a peculiar (K-style) way. Docs only
-            # promise N=1, C preserved. We set N and leave it.
-            v2 = (v + ((c.get_c() + (1 if inc else -1)) & 0xFF)) & 0xFF
+            # the decremented B in a peculiar (K-style) way. Standard EXX
+            # docs only promise N=1, C preserved. We set N and leave it.
+            v2 = (v + ((c.c + (1 if inc else -1)) & 0xFF)) & 0xFF
             f = c.f & F_C
-            f |= F_N
+            # Undocumented Z80: N = bit 7 of the I/O byte and PV = parity of
+            # ((v2 & 7) ^ B); S/Z/Y/X come from decremented B.  [C]
+            if v & 0x80:
+                f |= F_N
             if v2 < v:
-                f |= F_H | F_PV
+                f |= F_H
+            if c._parity8[(v2 ^ c.b) & 0x07]:
+                f |= F_PV
             f |= (((v2 & 0x08) and F_Y or 0) | ((v2 & 0x02) and F_X or 0))
             f |= c._szxy(c.b) & (F_S | F_Z)
             c.f = f
@@ -1033,11 +1160,16 @@ class Z80:
             v = c.bus.read(c.get_hl())
             c.b = (c.b - 1) & 0xFF
             c.bus.port_out(c.get_bc(), v)
+            # trs80gp leaves WZ untouched by all I/O, including INI/OUTI.
             v2 = (v + c.l) & 0xFF
             f = c.f & F_C
-            f |= F_N
+            # OUTI/OUTD use the same undocumented rule with the L register.
+            if v & 0x80:
+                f |= F_N
             if v2 < v:
-                f |= F_H | F_PV
+                f |= F_H
+            if c._parity8[(v2 ^ c.b) & 0x07]:
+                f |= F_PV
             f |= (((v2 & 0x08) and F_Y or 0) | ((v2 & 0x02) and F_X or 0))
             f |= c._szxy(c.b) & (F_S | F_Z)
             c.f = f
@@ -1061,9 +1193,40 @@ class Z80:
         ed[0xAB] = (lambda c: _outi_like(c, False, False), 12)
         ed[0xB3] = (lambda c: _outi_like(c, True, True), 12)
         ed[0xBB] = (lambda c: _outi_like(c, False, True), 12)
+        # RLD / RRD: rotate the low nibble of A through (HL)'s two nibbles.
+        def _rld_rrd(c, left):
+            addr = c.get_hl()
+            c.wz = (addr + 1) & 0xFFFF
+            v = c.bus.read(addr)
+            alo = c.a & 0x0F
+            if left:  # RLD: A.lo <- (HL).hi, (HL) <- old (HL).lo : A.lo
+                c.bus.write(addr, ((v & 0x0F) << 4) | alo)
+                na = (c.a & 0xF0) | (v >> 4)
+            else:      # RRD: A.lo <- (HL).lo, (HL) <- A.lo : old (HL).hi
+                c.bus.write(addr, (alo << 4) | (v >> 4))
+                na = (c.a & 0xF0) | (v & 0x0F)
+            f = c.f & F_C
+            f |= c._szxy(na)
+            if c._parity8[na]:
+                f |= F_PV
+            c.a, c.f = na, f
+        ed[0x67] = (lambda c: _rld_rrd(c, False), 18)   # RRD
+        ed[0x6F] = (lambda c: _rld_rrd(c, True), 18)    # RLD
+        # EX (SP),IX under DD is handled by the base table + prefix.
         # All other ED xx opcodes: behave like two NOPs, burn 8 T.
         for code in range(0x100):
             ed.setdefault(code, (lambda c: None, 8))
+        # Undefined ED xx: real NMOS silicon executes the pair as two
+        # NOP-ish cycles (total 8 T); some protection code probes these.
+        # Without this the KeyError would crash the emulator -- the genuine
+        # Model III ROM reaches ED F2 via an odd path, so holes must exist.
+        def _ed_nop(c):
+            pass
+        for missing in range(0x100):
+            if missing not in ed:
+                ed[missing] = (_ed_nop, 8)
+        # Same treatment for any base-table holes (there are none in a
+        # full Z80, but DDCB z=6 BIT etc. are handled separately).
         self._t_base, self._t_cb, self._t_ed = base, cb, ed
         return base, cb, ed
 
@@ -1082,10 +1245,13 @@ class Z80:
         self.f = f
 
     # ---- r register: 7-bit counter, bit 7 read back as written by LD R,A.
-    # We keep bit 7 sticky (as on real NMOS silicon) and increment the low
-    # 7 bits once per M-cycle -- approximated here as +2 per instruction
-    # (fetch + refresh), +2 per prefix.
-    def _bump_r(self, m: int = 2) -> None:
+    # Bit 7 is sticky (as on real NMOS silicon).  The low 7 bits increment
+    # once per opcode-byte fetch, i.e. +1 for a plain instruction and +2
+    # for DD/FD/CB/ED-prefixed instructions (prefix byte + opcode byte).
+    # Settled with trs80gp 2.5.8 R-readback probes; block repeats re-fetch
+    # their two opcode bytes per iteration and are extended in their
+    # handlers below.
+    def _bump_r(self, m: int = 1) -> None:
         self.r = (self.r & 0x80) | ((self.r + m) & 0x7F)
 
     def step(self) -> int:
@@ -1106,6 +1272,7 @@ class Z80:
             self.iff1 = False
             self._push(self.pc)
             self.pc = 0x0066             # fixed NMI vector
+            self.wz = self.pc            # interrupt calls set WZ to the vector
             accept_ts = 17
             self._bump_r(2)
             return accept_ts
@@ -1118,10 +1285,12 @@ class Z80:
             if self.im == 2:
                 data = self.bus.port_in(0xFFFF) & 0xFF   # vector on data bus
                 self.pc = ((self.i << 8) | data) & 0xFFFF
+                self.wz = self.pc
                 accept_ts = 19
             else:
                 # IM0 would execute a supplied opcode; IM1 pushes 0x0038.
                 self.pc = 0x0038
+                self.wz = self.pc
                 accept_ts = 13
             self._bump_r(2)
             return accept_ts
@@ -1139,18 +1308,18 @@ class Z80:
         table = self._t_base
         ts_extra_prefix = 0
         opcode = self._fetch8()
-        self._bump_r(2)   # one M-cycle for fetch + one for the refresh
+        self._bump_r()   # one increment per opcode-byte (M1) fetch
         # Prefix handling: DD/FD/CB chain; DD/FD immediately before CB makes
         # an indexed CB.  Multiple DD/FD: the LAST one wins (real chips).
+        # Each prefix byte and the final opcode byte are separate M1 fetches,
+        # so both bump R; displacement/immediate bytes do not.
         while opcode in (0xDD, 0xFD, 0xCB, 0xED):
             if opcode == 0xDD:
                 self._pfx = 0xDD
                 ts_extra_prefix = 4
-                self._bump_r()
             elif opcode == 0xFD:
                 self._pfx = 0xFD
                 ts_extra_prefix = 4
-                self._bump_r()
             elif opcode == 0xCB:
                 if self._pfx:
                     # DD CB d op / FD CB d op: indexed bit/rot block.
@@ -1158,16 +1327,18 @@ class Z80:
                     self._ei_commit()
                     return t
                 table = self._t_cb
-                opcode = self._fetch8()      # the CB sub-opcode
+                opcode = self._fetch8()      # the CB sub-opcode (second M1)
+                self._bump_r()
                 break
             else:  # ED: cancels any DD/FD pending on real silicon
                 self._pfx = 0
                 ts_extra_prefix = 0
                 table = self._t_ed
-                opcode = self._fetch8()      # the ED sub-opcode
+                opcode = self._fetch8()      # the ED sub-opcode (second M1)
+                self._bump_r()
                 break
-            opcode = self._fetch8()
-            self._bump_r(1)
+            opcode = self._fetch8()          # next prefix/opcode (second M1)
+            self._bump_r()
 
         fn, ts = table[opcode]
         if self._disp_used and opcode == 0x36:
@@ -1176,6 +1347,7 @@ class Z80:
             ts -= 3
         # Some handlers flag extra T-states (conditional jumps taken, block
         # repeats).  Prefixes add 4 T; (IX+d) adds a further 8 T.
+        self._index_time = 4 + (8 if self._disp_used else 0)
         fn(self)
         total = ts + ts_extra_prefix + self._last_ts_extra + \
             (8 if self._disp_used else 0)
@@ -1189,7 +1361,10 @@ class Z80:
         EI itself only arms interrupts (`_ei_pending`).  The instruction
         immediately after EI runs with interrupts still masked; the enable
         takes effect as that instruction completes, which is exactly the
-        boundary where the NEXT interrupt sample can succeed.
+        boundary where the NEXT interrupt sample can succeed.  This is the
+        standard way to dodge the classic EI-then-HALT and EI-then-LDIR
+        pitfalls: EI;HALT still wakes, and an interrupt proposed during
+        the LDIR after an EI is only accepted between its repetitions.
         """
         if self._ei_pending:
             if self._ei_waited:
@@ -1214,8 +1389,10 @@ class Z80:
         grp, y, z = opcode >> 6, (opcode >> 3) & 7, opcode & 7
         base = self.ix if self._pfx == 0xDD else self.iy
         addr = (base + disp) & 0xFFFF
+        self.wz = addr              # any (INDEX+d) instruction sets WZ = INDEX+d
         v = self.bus.read(addr)
-        self._bump_r(1)
+        # R was already bumped for the DD/FD prefix and the CB opcode fetch;
+        # displacement and operand bytes are not M1 cycles.
         ROT = (self._rlc, self._rrc, self._rl, self._rr,
                self._sla, self._sra, self._sll, self._srl)
         if grp == 0:
@@ -1227,7 +1404,7 @@ class Z80:
             self.f = (cy and F_C or 0) | self._szxy(r) | \
                 (F_PV if self._parity8[r] else 0)
         elif grp == 1:
-            self._bit(v, y, mem=True)
+            self._bit(v, y, (addr >> 8) & 0xFF)
             r = None
         elif grp == 2:
             r = v & ~(1 << y)

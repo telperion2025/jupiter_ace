@@ -11,8 +11,9 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
 Status:
-- **Stage 0/1 complete:** z80 core (reused from the TRS-80 Model III
-  project, with the `LD (nn),HL` 16-bit store bug fixed), Ace memory
+- **Stage 0/1 complete:** z80 core (shared with the TRS-80 Model III
+  project; ZEXDOC/ZEXALL-clean as of the 2026-11-29 re-base, including the
+  `LD (nn),HL` two-byte store fix), Ace memory
   controller with the golden mirror/echo law, 50 Hz IM1 interrupt
   scheduler, **keyboard matrix** (40 keys, empirically recovered from the
   real ROM's scan routine), headless machine, snapshot support, and a
@@ -79,7 +80,7 @@ Status:
   (8*m us), `INKEY`, character-RAM redefinition and the shifted editor keys;
   M5 adds `SAVE`/`LOAD` in the stock two-block tape law with the 25-byte
   header, and the captured tape round-trips through `.tap`. **31/31** M3
-  conformance, **19/19** M4 I/O probe, **6/6** M5 tape probe, **170** tests.
+  conformance, **19/19** M4 I/O probe, **6/6** M5 tape probe, **182** tests.
   Screenshots: `screenshots/synton-m2-boot.svg`, `-echo.svg`,
   `-m3-session.svg`, `-m4-session.svg`, `-m5-tape.svg`. See
   `docs/synthetic-rom/`.

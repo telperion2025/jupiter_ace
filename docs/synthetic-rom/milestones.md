@@ -157,7 +157,7 @@ chain, `STKBOT` and `SPARE` and the word answers.
 - **Exit:** SAVE under the synthetic ROM → cold boot → LOAD → word answers.
   PASS.
 - **Acceptance:** `probes/synthetic-rom/m5_tape.py` (6/6),
-  `tests/test_rom_m5.py` (6 tests). Suite total: 170 tests.
+  `tests/test_rom_m5.py` (6 tests). Suite total: 182 tests.
 - **Notes:** the loader disables interrupts during the transfer; the writer
   trims the second half of each bit (and the last bit of each byte, which
   carries the next-byte setup) so every pair lands in the stock decoder's

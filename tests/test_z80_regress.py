@@ -4,7 +4,7 @@ Each test pins a real-silicon behaviour that was wrong in this core
 and broke the Jupiter Ace ROM (all found via golden-core lockstep
 diffing and ROM tracing; see docs/jupiter-ace/design-spec.md):
 
- 1. CP: X/Y flags come from the result (a - val), not the operand.
+ 1. CP: X/Y flags come from the operand, not the result (ZEXALL rule).
  2. ADD HL,rp: N flag is cleared (not preserved).
  3. CCF: carry is COMPLEMENTED, not preserved.
  4. JP/CALL cc for PO/PE/P/M (opcodes 0xE2/0xEA/0xF2/0xFA and
@@ -35,27 +35,27 @@ def make_cpu(prog, ram=None):
 
 
 class TestCPFlagsXY(unittest.TestCase):
-    def test_cp_xy_from_result(self):
-        # CP A,r: X/Y from bits 3/5 of the result (A - r), not of r.
-        # A=0x00, B=0x08: result 0xF8 -> F5=1, F3=1; the operand 0x08
-        # alone would give F5=0.  The old bug copied X/Y from B.
+    def test_cp_xy_from_operand(self):
+        # CP copies F3/F5 from the operand, not the result (ZEXALL rule).
+        # A=0x00, B=0x28: operand bits 5/3 = both set; the result 0xD8
+        # has F5 clear, so a result-based core gets this wrong.
         cpu, _ = make_cpu([0x3E, 0x00,      # LD A,0
-                           0x06, 0x08,      # LD B,0x08
+                           0x06, 0x28,      # LD B,0x28
                            0xB8,            # CP B
                            0x76])
         for _ in range(10):
             cpu.step()
         f = cpu.f
-        self.assertEqual(f & F5, F5, "F5 must come from result 0xF8, not B")
+        self.assertEqual(f & F5, F5, "F5 must come from B, not the result")
         self.assertEqual(f & F3, F3)
         self.assertEqual(f & F_C, 1)     # borrow
 
-    def test_cp_xy_set_from_result(self):
-        # A=0xFF, val=0x00: result 0xFF -> X/Y both set.
+    def test_cp_zero_operand(self):
+        # A=0xFF, val=0x00: operand 0 -> X/Y clear even though 0xFF sets them.
         cpu, _ = make_cpu([0x3E, 0xFF, 0x06, 0x00, 0xB8, 0x76])
         for _ in range(10):
             cpu.step()
-        self.assertEqual(cpu.f & (F3 | F5), F3 | F5)
+        self.assertEqual(cpu.f & (F3 | F5), 0)
 
 
 class TestAddHlRpN(unittest.TestCase):
@@ -262,3 +262,147 @@ class TestRetConditions(unittest.TestCase):
         for opcode, f, taken in self.CASES:
             with self.subTest(opcode=hex(opcode), f=hex(f), taken=taken):
                 self._ret_case(opcode, f, taken)
+
+
+class TestZexRegressions(unittest.TestCase):
+    """Cases the earlier core got wrong; the shared TRS-80 core is
+    ZEXDOC/ZEXALL clean, and these pin the behaviours the Ace fork lacked."""
+
+    def test_daa_subtract_branch(self):
+        # 9A - 06 - 60 = 34: C stays set, H clears (lo was > 5).
+        cpu, _ = make_cpu([0x27, 0x76])
+        cpu.a, cpu.f = 0x9A, F_N | F_C | F_H
+        cpu.step()
+        self.assertEqual(cpu.a, 0x34)
+        self.assertEqual(cpu.f & (F_C | F_N | F_H), F_C | F_N)
+        # 00 - 60 = A0: the 0x60 adjust sets carry here too.
+        cpu, _ = make_cpu([0x27, 0x76])
+        cpu.a, cpu.f = 0x00, F_N | F_C
+        cpu.step()
+        self.assertEqual(cpu.a, 0xA0)
+        self.assertEqual(cpu.f & (F_C | F_N | F_H), F_C | F_N)
+
+    def test_rld_rrd(self):
+        cpu, bus = make_cpu([0xED, 0x6F, 0x76])       # RLD
+        cpu.a, cpu.f = 0x06, 0xC1
+        cpu.set_hl(0x3000)
+        bus.write(0x3000, 0x35)
+        cpu.step()
+        self.assertEqual(cpu.a, 0x03)
+        self.assertEqual(bus.read(0x3000), 0x56)
+        self.assertEqual(cpu.f & (F_C | F_PV), F_C | F_PV)
+
+        cpu, bus = make_cpu([0xED, 0x67, 0x76])       # RRD
+        cpu.a, cpu.f = 0x06, 0xC1
+        cpu.set_hl(0x3000)
+        bus.write(0x3000, 0x35)
+        cpu.step()
+        self.assertEqual(cpu.a, 0x05)
+        self.assertEqual(bus.read(0x3000), 0x63)
+        self.assertEqual(cpu.f & (F_C | F_PV), F_C | F_PV)
+
+    def _block_ld(self, op, a, v, bc, f):
+        cpu, bus = make_cpu([0xED, op, 0x76])
+        cpu.a, cpu.f = a, f
+        cpu.set_bc(bc)
+        cpu.set_hl(0x3000)
+        cpu.set_de(0x3100)
+        bus.write(0x3000, v)
+        cpu.step()
+        return cpu
+
+    def test_ldi_ldd_flags(self):
+        self.assertEqual(self._block_ld(0xA0, 0x60, 0xFE, 2, 0x00).f, 0x2C)
+        self.assertEqual(self._block_ld(0xA8, 0x68, 0x52, 1, 0xC1).f, 0xE9)
+
+    def _block_cp(self, op, a, v, bc, f):
+        cpu, bus = make_cpu([0xED, op, 0x76])
+        cpu.a, cpu.f = a, f
+        cpu.set_bc(bc)
+        cpu.set_hl(0x3000)
+        bus.write(0x3000, v)
+        cpu.step()
+        return cpu
+
+    def test_cpi_cpd_flags(self):
+        self.assertEqual(self._block_cp(0xA1, 0x52, 0x4F, 2, 0xC1).f, 0x37)
+        self.assertEqual(self._block_cp(0xB1, 0x52, 0x52, 2, 0x00).f, 0x46)
+        self.assertEqual(self._block_cp(0xA9, 0x68, 0x52, 1, 0xC1).f, 0x23)
+
+    def test_dec_pv_at_0x80(self):
+        cpu, _ = make_cpu([0x3D, 0x76])
+        cpu.a, cpu.f = 0x80, 0
+        cpu.step()
+        self.assertEqual(cpu.a, 0x7F)
+        self.assertEqual(cpu.f & F_PV, F_PV)
+
+    def test_add_index_self(self):
+        cpu, _ = make_cpu([0xDD, 0x29, 0x76])         # ADD IX,IX
+        cpu.ix, cpu.hl = 0x1234, 0x0100
+        cpu.step()
+        self.assertEqual(cpu.ix, 0x2468)
+        cpu, _ = make_cpu([0xFD, 0x29, 0x76])         # ADD IY,IY
+        cpu.iy, cpu.hl = 0x1234, 0x0100
+        cpu.step()
+        self.assertEqual(cpu.iy, 0x2468)
+
+    def test_indexed_inc_dec_consumes_displacement_once(self):
+        cpu, bus = make_cpu([0xDD, 0x34, 0x02, 0x76])
+        cpu.ix = 0x3000
+        bus.write(0x3002, 0x41)
+        cpu.step()
+        self.assertEqual(bus.read(0x3002), 0x42)
+        self.assertEqual(cpu.pc, 3)
+        cpu, bus = make_cpu([0xDD, 0x35, 0x02, 0x76])
+        cpu.ix = 0x3000
+        bus.write(0x3002, 0x41)
+        cpu.step()
+        self.assertEqual(bus.read(0x3002), 0x40)
+        self.assertEqual(cpu.pc, 3)
+
+    def test_ed_ir_directions(self):
+        cases = [
+            (0x47, dict(i=0x12, a=0x56), lambda c: c.i == 0x56),   # LD I,A
+            (0x4F, dict(r=0x12, a=0x56), lambda c: c.r == 0x56),   # LD R,A
+            (0x57, dict(i=0x12, a=0x00), lambda c: c.a == 0x12),   # LD A,I
+            (0x5F, dict(r=0x34, a=0x00), lambda c: c.a == 0x36),   # LD A,R
+        ]
+        for op, init, ok in cases:
+            with self.subTest(op=hex(op)):
+                cpu, _ = make_cpu([0xED, op, 0x76])
+                for k, v in init.items():
+                    setattr(cpu, k, v)
+                cpu.step()
+                self.assertTrue(ok(cpu))
+
+    def test_im_encodings(self):
+        for op, im in ((0x46, 0), (0x4E, 0), (0x56, 1), (0x76, 1),
+                       (0x5E, 2), (0x7E, 2)):
+            with self.subTest(op=hex(op)):
+                cpu, _ = make_cpu([0xED, op, 0x76])
+                cpu.im = 7
+                cpu.step()
+                self.assertEqual(cpu.im, im)
+
+    def test_bit_hl_xy_from_wz(self):
+        # LD A,(0x2800) sets WZ=0x2801; BIT 0,(HL) takes F3/F5 from WZ's
+        # high byte (0x28), not from the zero tested byte.
+        cpu, bus = make_cpu([0x3A, 0x00, 0x28, 0xCB, 0x46, 0x76])
+        cpu.set_hl(0x3000)
+        bus.write(0x3000, 0x00)
+        cpu.step()
+        cpu.step()
+        self.assertEqual(cpu.f & 0x28, 0x28)
+        self.assertEqual(cpu.f & F_Z, F_Z)
+
+    def test_ini_flags(self):
+        for in_byte, want_n in ((0x5A, 0), (0x80, F_N)):
+            cpu, bus = make_cpu([0xED, 0xA2, 0x76])
+            bus.port_in = lambda port, v=in_byte: v
+            cpu.b, cpu.c = 0x00, 0xF0
+            cpu.set_hl(0x3000)
+            cpu.f = 0
+            cpu.step()
+            self.assertEqual(bus.read(0x3000), in_byte)
+            self.assertEqual(cpu.b, 0xFF)
+            self.assertEqual(cpu.f & F_N, want_n)

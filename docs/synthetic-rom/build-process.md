@@ -461,7 +461,7 @@ for the data block. The 25-byte header is
   length 19, start `$3C51`, payload = the dictionary image); cold-boot LOAD
   runs `21 DOUBLE .` -> 42; the same file as a `.tap` round-trips through
   `tap_to_pulses`; a wrong name prints `?`.
-- `tests/test_rom_m5.py`: 6 tests; whole suite 170 tests.
+- `tests/test_rom_m5.py`: 6 tests; whole suite 182 tests.
 - Screenshot: `screenshots/synton-m5-tape.svg`.
 
 **Commands.**
