@@ -81,8 +81,10 @@ unchanged.  Hardware: a 27C128/28C256 with A13 from a 74HC273/574 latch
 decoded from the port.  Bank 1 carries the monitor and, in the 16K build, the
 1 KB font (copied to RAM at boot), freeing `$1C00-$1FFF` in bank 0 for extra
 words.  The emulator accepts a 16 KB image (`rom_bank` on port `$1F`); the
-design and monitor plan are in `synton-plus.md`.  `build/synthetic.rom`
-remains the stock-compatible release.
+design and monitor are in `synton-plus.md`.  `build/synthetic-16k.rom`
+boots bank 0 and enters the bank-1 monitor via the patched `RST $30`
+(`D` dump, `R` return).  `build/synthetic.rom` remains the stock-compatible
+release.
 
 ## Licence and provenance
 

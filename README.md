@@ -183,10 +183,12 @@ Status:
   FIX_DICT now uses `CODE_LOOKUP`; `PAD`, `PLOT`, `WORD` and `SAVE` were also
   mapped.  Unknown headers fell 53→8 and unknown cells 208→180; Hangman now
   loads and runs.  See `docs/synthetic-rom/corpus.md`.
-- **SYNTON+ (proposed):** a banked 16 KB image (8 KB window, bank latch on
-  port `$1F`, font moved to bank 1, monitor) to give the remaining corpus
-  words room without breaking the stock map.  Emulator bank support and
-  tests are in place; the build/monitor is the next phase.  Design in
+- **SYNTON+ (prototype working):** a banked 16 KB image (8 KB window, bank
+  latch on port `$1F`) with a bank-1 monitor.  `tools/build_16k.py` builds
+  `build/synthetic-16k.rom`; the patched `RST $30` enters the monitor (`D`
+  dump, `R` return to Forth), tested by `tests/test_monitor16.py`.  Moving
+  the font to bank 1 (freeing 1 KB for the remaining corpus words) and a
+  `MON`/`CALL` word are the next phase.  Design in
   `docs/synthetic-rom/synton-plus.md`.
 
 
@@ -226,6 +228,7 @@ tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/rom_space.py    free-space and pin-address report from the listing
 tools/fetch_corpus.py fetch the external software archive (not committed)
+tools/build_16k.py    build the 16K banked image + bank-1 monitor
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
 src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan
@@ -235,6 +238,7 @@ src/kernel.asm        SYNTON M3-M7 kernel: NEXT, primitives, interpreter,
 src/dict.asm          generated dictionary (71 words + helper cfas; tools/make_dict.py)
 src/fixups.asm        generated relocation tables (tools/make_fixups.py)
 src/pins.asm          physical contract pins (M6)
+src/monitor.asm       SYNTON+ bank-1 monitor (16 KB variant)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
 LICENSE               MIT licence for the emulator, tools and SYNTON ROM
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
@@ -256,6 +260,7 @@ python3 probes/synthetic-rom/screen_conformance.py --stock-rom <rom.bin>  # scre
 python3 tools/fetch_corpus.py                    # external archive -> ../jupiter_ace-corpus
 python3 probes/synthetic-rom/corpus_audit.py ../jupiter_ace-corpus/catalog.json
 python3 tools/rom_space.py build/synthetic.lst   # free bytes before the font
+python3 tools/build_16k.py                       # SYNTON+ 16 KB banked image
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --size 8192 --pad --pins src/pins.asm \
         --pinmap build/synthetic.pins --map build/synthetic.map \
