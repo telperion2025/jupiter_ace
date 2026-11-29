@@ -189,8 +189,9 @@ Status:
   `OUT`, `DNEGATE`, `I'`, `RETYPE`.  `MON` enters the monitor (`D` dump,
   `R` return to Forth).  `tools/build_16k.py` builds
   `build/synthetic-16k.rom` (md5 `8f43000e…`); `tests/test_monitor16.py`
-  covers the font copy, monitor, `MON` and `0>`.  Remaining optional work:
-  floating point, `BSAVE`/`BLOAD`, TZX-only tapes.  Design in
+  covers the font copy, monitor, `MON` and `0>`.  The 16 KB corpus audit
+  reduced unknown cells 180→145 (loads 128/169; failures are tape-side).
+  Remaining optional work: floating point, `BSAVE`/`BLOAD`, TZX-only tapes.  Design in
   `docs/synthetic-rom/synton-plus.md`.
 
 

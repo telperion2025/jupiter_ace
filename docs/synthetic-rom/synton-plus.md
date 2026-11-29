@@ -92,6 +92,10 @@ monitor runs:
   and `RETYPE` (no-op), with stock code fields mapped to their helpers in
   `fixups16.asm`.  The dictionary ends at `$1D02`; about 750 bytes remain
   before `$2000`.
+- the 16 KB corpus audit reduced unknown cells from 180 to 145 (loads stay
+  128/169; the 41 failures are tape-side).  Remaining named gaps are floating
+  point (`F*`/`F/`, `INT`/`UFLOAT`), `BSAVE`/`BLOAD`, `$1108`, and the
+  does-stub-latest dictionaries.
 
 Build and test:
 

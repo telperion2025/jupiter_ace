@@ -40,7 +40,24 @@ python3 probes/synthetic-rom/corpus_audit.py ../jupiter_ace-corpus/catalog.json
 | Run | Loads | Unknown headers | Unknown cells | Unrelocated |
 | --- | --- | ---: | ---: | ---: |
 | Before this pass | 128/169 | 53 | 208 | 0 |
-| After this pass | 128/169 | **8** | **180** | 0 |
+| After the 8 KB pass | 128/169 | **8** | **180** | 0 |
+| SYNTON+ 16 KB | 128/169 | **8** | **145** | 0 |
+
+The 16 KB audit uses the banked image and its own tables:
+
+```
+python3 probes/synthetic-rom/corpus_audit.py \
+    ../jupiter_ace-corpus/catalog.json \
+    --rom build/synthetic-16k.rom --map build/synthetic-16k.sym \
+    --fixups src/fixups16.asm
+```
+
+The extra words (`0>`, `VIS`, `IN`, `OUT`, `DNEGATE`, `I'`, `ASCII`,
+`RETYPE`) removed 35 unknown cells.  The remaining named gaps are floating
+point (`F*`/`F/`, `INT`/`UFLOAT`), `BSAVE`/`BLOAD`, and the compiler code
+value `$1108`; the eight unknown headers are dictionaries whose newest word
+is a `DOES>` stub (the single-word stock/ours test in FIX_DICT) plus
+`2literal`.
 
 The 41 load failures are largely tape-side: sampled failures (`AlienDefender`,
 `Chess`, …) also fail on the stock ROM with `ERROR 10`, i.e. they are not
