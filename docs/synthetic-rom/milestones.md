@@ -277,6 +277,25 @@ EPROM/EEPROM choices, socket order, programming and the boot check.  A
 fresh clone rebuilds byte-identically (`--check`) and boots in
 `run_headless.py`; the M6 audit and the 34-test suite pass.
 
+## Post-release — screen conformance
+
+`probes/synthetic-rom/screen_conformance.py` runs the stock ROM and SYNTON
+through the same script and compares rendered frames.  Same-frame indices
+drift because the kernels run the game loop at different speeds, so the
+probe captures every frame and reports (a) best-frame IoU against the
+archived stock SVG, (b) the stock ROM's own IoU against that SVG (oracle
+reproducibility), and (c) the number of byte-identical frames between the
+two live runs.
+
+Results: **Bouncing Bill is essentially conformant** (stock oracle 1.000,
+SYNTON 0.918, 59 pixel-identical frames); **Shell Shock has 75
+pixel-identical frames** even though its archived capture is the start
+screen; **ClaustroPhobia** has the right ink/bbox but a different maze
+(0.134, zero identical frames), consistent with a game-seed difference.
+The other archived captures are not reproducible from this script
+(stock baselines 0.28–0.86), so they are reported as `ORACLE` rather than
+SYNTON failures.  Details in `conformance.md`.
+
 ## Dependency graph
 
 ```

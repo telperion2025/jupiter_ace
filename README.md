@@ -160,6 +160,14 @@ Status:
   layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
   the boot check.  A fresh clone rebuilds byte-identically and boots in
   `run_headless.py`; the M6 audit and the 34-test suite still pass.
+- **Screen conformance (post-release):** `probes/synthetic-rom/
+  screen_conformance.py` runs the stock ROM and SYNTON through the same
+  script and compares frames.  Bouncing Bill is essentially conformant
+  (stock oracle 1.000, SYNTON 0.918, 59 pixel-identical frames); Shell
+  Shock has 75 pixel-identical frames even though its archived capture is
+  the start screen.  ClaustroPhobia draws the same ink but a different
+  maze (0.134, seed-dependent).  The other archived captures are not
+  reproducible from the script; see `docs/synthetic-rom/conformance.md`.
 
 
 ## Layout
@@ -191,8 +199,8 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
-probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape and
-                      contract-audit probes
+probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape,
+                      contract-audit and screen-conformance probes
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
@@ -209,8 +217,8 @@ LICENSE               MIT licence for the emulator, tools and SYNTON ROM
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
-                      build-process (production book), contract, hardware
-                      and release notes
+                      build-process (production book), contract, hardware,
+                      release and screen-conformance notes
 build/gorillas.tap    generated Gorillas dictionary (our own code)
 ```
 
@@ -221,6 +229,7 @@ python -m unittest discover -s tests -v          # tests
 python run_headless.py <rom.bin> --frames 120 --screen
 python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python3 probes/synthetic-rom/m6_audit.py build/synthetic.rom  # contract audit
+python3 probes/synthetic-rom/screen_conformance.py --stock-rom <rom.bin>  # screen diff
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --size 8192 --pad --pins src/pins.asm \
         --pinmap build/synthetic.pins --map build/synthetic.map \
