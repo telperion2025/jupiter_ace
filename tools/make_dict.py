@@ -24,13 +24,6 @@ import sys
 #   colon -> payload is a list of body items
 WORDS = [
     # threading / compiler support
-    ("EXIT", "prim", "P_EXIT"),
-    ("LIT", "prim", "P_LIT"),
-    ("BRANCH", "prim", "P_BRANCH"),
-    ("?BRANCH", "prim", "P_QBRANCH"),
-    ("(DO)", "prim", "P_DO"),
-    ("(LOOP)", "prim", "P_LOOP"),
-    ("(LEAVE)", "prim", "P_LEAVE"),
     # stack
     ("DUP", "prim", "P_DUP"),
     ("DROP", "prim", "P_DROP"),
@@ -124,8 +117,7 @@ def san(name: str) -> str:
     return "W_" + "".join(out)
 
 
-ALIASES = {"?BRANCH": "W_QBRANCH", "(DO)": "W_PARENDO",
-           "(LOOP)": "W_PARENLOOP"}
+ALIASES = {}
 
 
 def san_alias(name: str) -> str:
@@ -160,18 +152,15 @@ def build():
             lines.append("        DEFW DOCOLON")
             for item in payload:
                 if isinstance(item, int):
-                    lines.append("        DEFW W_LIT+1")
+                    lines.append("        DEFW H_LIT")
                     lines.append(f"        DEFW {item}")
                 else:
                     lines.append(f"        DEFW {san(item)}+1")
-            lines.append("        DEFW W_EXIT+1")
+            lines.append("        DEFW H_EXIT")
         else:
             raise SystemExit(f"bad kind {kind} for {name}")
         prev = san(name)
     lines += ["", f"ROM_LAST_LEN EQU {prev}", ""]
-    # readable aliases for names the kernel needs to reference
-    for word in ("?BRANCH", "(DO)", "(LOOP)"):
-        lines.append(f"{san_alias(word)} EQU {san(word)}")
     lines.append("")
     return "\n".join(lines)
 

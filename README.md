@@ -136,11 +136,12 @@ Status:
   operands (`$1271`/`$1288`/`$128D`) were being stubbed as unknown cells;
   the walker now treats the whole `$1271-$128D` cfa range as branch-like.
   Bouncing Bill and ClaustroPhobia now both stay running and draw. Current
-  game matrix: **3 PASS** (Bouncing Bill 960 px vs stock 1072,
-  ClaustroPhobia 278 vs 249, Road Toad 6273), **4 PARTIAL** (Death Ride,
-  Drunk Driver, Fire One, Shell Shock), 0 FAIL. Remaining: lower ink/visual
-  fidelity on the four partials, Fire One reports `?`, demo entries still
-  need recovery; ROM is at the font.
+  game matrix: **6 PASS** (Bouncing Bill, ClaustroPhobia, Death Ride,
+  Drunk Driver, Fire One, Road Toad), **1 PARTIAL** (Shell Shock), 0 FAIL.
+  The last core bug was `$133C` being `(+LOOP)`, not LEAVE; a real signed
+  +LOOP fixed Fire One's descending draw loop and lifted Death Ride/Drunk
+  Driver to PASS. Remaining: Shell Shock's 260 px vs 2102; demo entries;
+  ROM still tight (thread words now helper cfas).
 
 
 ## Layout
@@ -182,7 +183,7 @@ src/rom.asm           SYNTON M2-M6 ROM: vectors, boot, editor, keyscan
 src/kernel.asm        SYNTON M3-M6 kernel: NEXT, primitives, interpreter,
                       compiler, control words, AT/PLOT/BEEP/INKEY, SAVE/LOAD,
                       stock-compatibility words, LOAD relocation
-src/dict.asm          generated dictionary (80 words + helper cfas; tools/make_dict.py)
+src/dict.asm          generated dictionary (71 words + helper cfas; tools/make_dict.py)
 src/fixups.asm        generated relocation tables (tools/make_fixups.py)
 src/pins.asm          physical contract pins (M6)
 src/font.asm          generated 1 KB character set (tools/make_font.py)

@@ -82,12 +82,20 @@ HELPERS = {
     "H_SPACE": "P_SPACE",
     "H_ROT": "P_ROT",
     "H_OVER": "P_OVER",
+    "H_EXIT": "P_EXIT",
+    "H_LIT": "P_LIT",
+    "H_BRANCH": "P_BRANCH",
+    "H_QBRANCH": "P_QBRANCH",
+    "H_DO": "P_DO",
+    "H_LOOP": "P_LOOP",
+    "H_LEAVE": "P_LEAVE",
+    "H_PLOOP": "P_PLOOP",
 }
 
 # stock code-field address -> our expression (code-field address)
 INTERNAL = {
-    0x04B6: "W_EXIT+1",        # EXIT
-    0x1011: "W_LIT+1",         # LIT (two-byte operand)
+    0x04B6: "H_EXIT",          # EXIT
+    0x1011: "H_LIT",           # LIT (two-byte operand)
     0x1276: "H_SBRANCH",       # BRANCH (stock offset base)
     0x1283: "H_SQBRANCH",      # ?BRANCH (stock offset base)
     0x1396: "H_STRING",        # inline string (two-byte length)
@@ -99,7 +107,7 @@ INTERNAL = {
     0x12A4: "H_NOP",           # one-pop: continue the current thread
     0x1323: "H_SDO",           # stock (DO): no inline offset
     0x1332: "H_SLOOP",         # stock (LOOP) offset base
-    0x133C: "H_SLEAVE",        # stock (LEAVE) offset base
+    0x133C: "H_PLOOP",         # stock (+LOOP): adds n, may descend
     0x1610: "H_STOP",          # docolon-typed internal, not on a live path
 }
 
@@ -139,6 +147,7 @@ NAME_OVERRIDE = {
     "SPACE": "H_SPACE",
     "ROT": "H_ROT",
     "OVER": "H_OVER",
+    "EXIT": "H_EXIT",
 }
 
 
@@ -207,6 +216,13 @@ def build():
     ]
     for label, target in HELPERS.items():
         lines.append(f"{label}: DEFW {target}")
+    # compatibility names for tests and the kernel
+    for name, helper in (("W_EXIT", "H_EXIT"), ("W_LIT", "H_LIT"),
+                         ("W_BRANCH", "H_BRANCH"), ("W_QBRANCH", "H_QBRANCH"),
+                         ("W_PARENDO", "H_DO"), ("W_PARENLOOP", "H_LOOP"),
+                         ("W__28LOOP_29", "H_LOOP"),
+                         ("W__28LEAVE_29", "H_LEAVE")):
+        lines.append(f"{name} EQU {helper}-1")
     lines += ["", "; stock code-field address -> SYNTON code-field address"]
     lines.append("FIX_TAB:")
     for addr in sorted(pairs):

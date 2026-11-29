@@ -238,10 +238,11 @@ consumes its inline offset; the not-taken path previously executed the
 offset as a cell and jumped to 0, which was Bouncing Bill's reset. Headerless branch operands
 ($1271/$1288/$128D) were stubbed as unknown cells; the walker now treats the
 $1271-$128D cfa range as branch-like, and both Bouncing Bill and
-ClaustroPhobia stay running and draw. Game matrix now: 3 PASS (Bouncing Bill,
-ClaustroPhobia, Road Toad), 4 PARTIAL (Death Ride, Drunk Driver, Fire One,
-Shell Shock), 0 FAIL. Remaining: visual fidelity on the partials, Fire One's
-`?`, demo entries; ROM is at the font.
+ClaustroPhobia stay running and draw. Game matrix now: 6 PASS
+(Bouncing Bill, ClaustroPhobia, Death Ride, Drunk Driver, Fire One, Road
+Toad), 1 PARTIAL (Shell Shock), 0 FAIL. `$133C` is stock `(+LOOP)`, not
+LEAVE; the signed +LOOP fixed Fire One's descending loop and lifted Death
+Ride/Drunk Driver. Remaining: Shell Shock fidelity; demo entries.
 
 ## M8 — Conformance, packaging, hardware notes
 

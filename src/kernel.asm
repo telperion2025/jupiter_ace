@@ -850,6 +850,57 @@ sloop_cont:
         ADD IX,DE
         JP NEXT
 
+; Stock (+LOOP): add n to the counter and exit when it crosses the limit.
+P_PLOOP:
+        RST $18
+        LD (T4),DE             ; step n
+        LD HL,0
+        ADD HL,SP
+        LD C,(HL)
+        INC HL
+        LD B,(HL)              ; BC = counter
+        LD H,B
+        LD L,C
+        LD DE,(T4)
+        ADD HL,DE              ; new counter
+        LD B,H
+        LD C,L
+        LD HL,0
+        ADD HL,SP
+        INC HL
+        INC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)              ; DE = limit
+        LD A,(T4+1)
+        BIT 7,A
+        JR NZ, ppl_neg
+        CALL SCMP              ; carry if new < limit
+        JR C, ppl_cont
+        JR ppl_exit
+ppl_neg:
+        CALL SCMP
+        JR NC, ppl_cont
+ppl_exit:
+        POP BC
+        POP BC
+        INC IX
+        INC IX
+        JP NEXT
+ppl_cont:
+        LD HL,0
+        ADD HL,SP
+        LD (HL),C
+        INC HL
+        LD (HL),B
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+        DEC IX
+        ADD IX,DE
+        JP NEXT
+
 P_SLEAVE:
         POP BC
         POP BC
@@ -1216,7 +1267,7 @@ P_EXECUTE:
         INC HL
         LD (HL),D
         INC HL
-        LD BC,W_EXIT+1
+        LD BC,H_EXIT
         LD (HL),C
         INC HL
         LD (HL),B
@@ -1422,7 +1473,7 @@ compile_cell:
 
 compile_lit:
         PUSH DE
-        LD DE,W_LIT+1
+        LD DE,H_LIT
         CALL compile_cell
         POP DE
         CALL compile_cell
@@ -1494,7 +1545,7 @@ c_colon_done:
         JP NEXT
 
 C_SEMI:
-        LD DE,W_EXIT+1
+        LD DE,H_EXIT
         CALL compile_cell
         LD HL,FLAGS
         RES 6,(HL)
@@ -1504,7 +1555,7 @@ C_SEMI:
         JP NEXT
 
 C_IF:
-        LD DE,W_QBRANCH+1
+        LD DE,H_QBRANCH
         CALL compile_cell
         LD HL,(STKBOT)
         CALL cpush
@@ -1523,7 +1574,7 @@ C_THEN:
         JP NEXT
 
 C_ELSE:
-        LD DE,W_BRANCH+1
+        LD DE,H_BRANCH
         CALL compile_cell
         LD HL,(STKBOT)
         PUSH HL
@@ -1550,7 +1601,7 @@ C_BEGIN:
         JP NEXT
 
 C_UNTIL:
-        LD DE,W_QBRANCH+1
+        LD DE,H_QBRANCH
         CALL compile_cell
         LD BC,(STKBOT)
         PUSH BC
@@ -1567,7 +1618,7 @@ C_UNTIL:
         JP NEXT
 
 C_DO:
-        LD DE,W_PARENDO+1
+        LD DE,H_DO
         CALL compile_cell
         LD HL,(STKBOT)
         CALL cpush
@@ -1580,7 +1631,7 @@ C_DO:
         JP NEXT
 
 C_LOOP:
-        LD DE,W_PARENLOOP+1
+        LD DE,H_LOOP
         CALL compile_cell
         LD BC,(STKBOT)
         PUSH BC
