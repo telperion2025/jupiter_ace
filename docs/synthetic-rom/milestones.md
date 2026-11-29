@@ -233,11 +233,12 @@ no inline operand; stock `(LOOP)`/`(LEAVE)` and `BRANCH`/`?BRANCH` offset
 bases; the `$104B` one-byte literal. Current game matrix: **2 PASS**
 (ClaustroPhobia, RoadToad), **5 PARTIAL** (Bouncing Bill, Death Ride, Drunk
 Driver, Fire One, Shell Shock), 0 FAIL. The `$129F`/`$12A4`
-mapping conflict is resolved: both are stock one-pop words and map to a
-no-op, so Bouncing Bill now draws 992 px and runs ~5 s. Remaining: both
-Bouncing Bill and ClaustroPhobia return to the prompt after a short run
-(game start/input/timing); demo entry words must be recovered from the
-demo tape's card; ROM space is at the font again.
+mapping conflict is resolved (stock one-pop = no-op). `?BRANCH` now always
+consumes its inline offset; the not-taken path previously executed the
+offset as a cell and jumped to 0, which was Bouncing Bill's reset. Remaining:
+ClaustroPhobia still crashes later with a wild thread pointer ($5524), so a
+branch/loop target is still wrong; demo entries need recovery; ROM is at the
+font.
 
 ## M8 — Conformance, packaging, hardware notes
 

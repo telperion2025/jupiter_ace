@@ -894,30 +894,29 @@ P_SQBRANCH:
         RST $18
         LD A,D
         OR E
-        JR NZ, sqb_skip
         LD E,(IX+0)
         LD D,(IX+1)
         INC IX
         INC IX
+        JR Z, sqb_take
+        JP NEXT
+sqb_take:
         DEC IX
         ADD IX,DE
-sqb_skip:
         JP NEXT
 
 P_QBRANCH:
         RST $18
         LD A,D
         OR E
-        JR NZ, qb_skip
         LD E,(IX+0)
         LD D,(IX+1)
         INC IX
         INC IX
-        ADD IX,DE
+        JR Z, qb_take
         JP NEXT
-qb_skip:
-        INC IX
-        INC IX
+qb_take:
+        ADD IX,DE
         JP NEXT
 
 ; ---------------------------------------------------------------------------

@@ -129,11 +129,12 @@ Status:
   `BRANCH`/`?BRANCH` offset bases; and the `$104B` one-byte literal.
   Current matrix: Road Toad passes; ClaustroPhobia, Bouncing Bill, Death
   Ride, Drunk Driver, Fire One and Shell Shock load and draw partially.
-  The headerless `$129F`/`$12A4` conflict is resolved: both are stock
-  one-pop words, so they map to a no-op. Bouncing Bill now draws 992 px and
-  runs ~5 s. Remaining M7 work: both Bouncing Bill and ClaustroPhobia return
-  to the prompt after a short run (game start/input/timing); demo entries
-  still need recovery from the demo card; ROM space is at the font again.
+  The headerless `$129F`/`$12A4` conflict is resolved (stock one-pop = no-op).
+  A second core bug is fixed: `?BRANCH` only consumed its inline offset when
+  taken, so the not-taken path executed the offset as a thread cell and
+  jumped to 0; Bouncing Bill no longer resets. ClaustroPhobia still crashes
+  later (thread pointer runs to `$5524`), which is the next branch/loop
+  target to chase; demo entries still need recovery; ROM is at the font.
 
 
 ## Layout
