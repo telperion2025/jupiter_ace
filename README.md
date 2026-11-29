@@ -67,20 +67,24 @@ Status:
   win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
   pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
   the 16 K pack, the spec's documented fallback (docs/gorillas §11).
-- **Project SYNTON, M4 complete:** the clean-room replacement ROM is a
-  working Forth. `probes/synthetic-rom/m0_contract.py` LOADs all 20
-  dictionary files from the preserved tapes and confirms **88 ROM code-field
-  references** (74 named + 14 internal), so T2 via pinning is viable; the
-  in-repo Z80 assembler and build driver are in `tools/`. `src/rom.asm` +
-  `src/kernel.asm` build an 8 KB image with RST vectors, RAM probe, sysvars,
-  CLS, 1 KB font, IM1 keyboard scan, a 77-word dictionary, an interpreter and
-  a compiler (IF/ELSE/THEN, BEGIN/UNTIL, DO/LOOP). M4 adds `AT`, `PLOT` (the
-  stock 64x48 chunky grid), `BEEP` (8*m us), `INKEY`, character-RAM
-  redefinition and the shifted editor keys. **31/31** M3 conformance,
-  **19/19** M4 I/O probe, **164** tests. Screenshots:
-  `screenshots/synton-m2-boot.svg`, `-echo.svg`, `-m3-session.svg`,
-  `-m4-session.svg`. See `docs/synthetic-rom/`.
-- **Next:** SYNTON M5 (SAVE/LOAD tape words), then the pygame visual pass.
+- **Project SYNTON, M5 complete:** the clean-room replacement ROM is a
+  working Forth with tape I/O, so T1 is complete. `probes/synthetic-rom/
+  m0_contract.py` LOADs all 20 dictionary files from the preserved tapes and
+  confirms **88 ROM code-field references** (74 named + 14 internal), so T2
+  via pinning is viable; the in-repo Z80 assembler and build driver are in
+  `tools/`. `src/rom.asm` + `src/kernel.asm` build an 8 KB image with RST
+  vectors, RAM probe, sysvars, CLS, 1 KB font, IM1 keyboard scan, a 79-word
+  dictionary, an interpreter and a compiler (IF/ELSE/THEN, BEGIN/UNTIL,
+  DO/LOOP). M4 adds `AT`, `PLOT` (the stock 64x48 chunky grid), `BEEP`
+  (8*m us), `INKEY`, character-RAM redefinition and the shifted editor keys;
+  M5 adds `SAVE`/`LOAD` in the stock two-block tape law with the 25-byte
+  header, and the captured tape round-trips through `.tap`. **31/31** M3
+  conformance, **19/19** M4 I/O probe, **6/6** M5 tape probe, **170** tests.
+  Screenshots: `screenshots/synton-m2-boot.svg`, `-echo.svg`,
+  `-m3-session.svg`, `-m4-session.svg`, `-m5-tape.svg`. See
+  `docs/synthetic-rom/`.
+- **Next:** SYNTON M6 (pin the T2 contract addresses), then M7 game acceptance
+  and the pygame visual pass.
 
 ## Layout
 
@@ -111,16 +115,16 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
-probes/synthetic-rom/ SYNTON M0-M4: contract extractor, boot, Forth and I/O probes
+probes/synthetic-rom/ SYNTON M0-M5: contract, boot, Forth, I/O and tape probes
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, 2x4K split)
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
-src/rom.asm           SYNTON M2-M4 ROM: vectors, boot, editor, keyscan
-src/kernel.asm        SYNTON M3/M4 kernel: NEXT, primitives, interpreter,
-                      compiler, control words, AT/PLOT/BEEP/INKEY
-src/dict.asm          generated dictionary (77 words; tools/make_dict.py)
+src/rom.asm           SYNTON M2-M5 ROM: vectors, boot, editor, keyscan
+src/kernel.asm        SYNTON M3-M5 kernel: NEXT, primitives, interpreter,
+                      compiler, control words, AT/PLOT/BEEP/INKEY, SAVE/LOAD
+src/dict.asm          generated dictionary (79 words; tools/make_dict.py)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
-build/synthetic.rom   SYNTON M4 image (8 KB, our own code; md5 3b1ca3b0...)
+build/synthetic.rom   SYNTON M5 image (8 KB, our own code; md5 2e64986b...)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract
 build/gorillas.tap    generated Gorillas dictionary (our own code)

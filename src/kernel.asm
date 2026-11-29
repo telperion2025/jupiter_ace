@@ -31,6 +31,31 @@ PLOT_ADDR EQU $3C12
 CTRLSTK EQU $2780
 PAD     EQU $2700
 
+; Tape state, held in the PAD (free while SAVE/LOAD runs; the CTRLSTK at
+; $2780 is above it).  TAPE_HDR is the 25-byte stock header.
+TAPE_LVL   EQU $2710           ; current port high byte ($00/$08)
+TAPE_BYTE  EQU $2711
+TAPE_BITS  EQU $2712
+TAPE_SUM   EQU $2713
+TAPE_CNT   EQU $2714           ; 2 bytes
+TAPE_LEN   EQU $2716           ; 2 bytes
+TAPE_PTR   EQU $2718           ; 2 bytes
+TAPE_PREV  EQU $271A           ; EAR level at the last edge
+TAPE_PULS  EQU $271B           ; 2 bytes: pilot pulse count
+TAPE_REQ   EQU $271D           ; requested name, 10 bytes
+TAPE_HDR   EQU $2730           ; 25-byte header
+
+; Pulse counts (tape_pulse delays ~26 T per unit, plus ~60 T of call
+; overhead; the stock durations are 2011/601/791/801/1591/917/1083 T).
+PILOT_N    EQU 75
+SYNC1_N    EQU 21
+SYNC2_N    EQU 28
+BIT0_N     EQU 28
+BIT1_N     EQU 59
+TAIL_N     EQU 33
+MARK_N     EQU 39
+PILOT_MIN  EQU 45              ; read-side classifier, loop units
+
 ; ---------------------------------------------------------------------------
         ORG $0300
 NEXT:
@@ -1877,6 +1902,391 @@ ed_right:
         INC HL
         LD (SCRPOS),HL
         RET
+
+
+; ---------------------------------------------------------------------------
+; M5 tape: SAVE and LOAD (stock pulse law, our own dictionary layout)
+; ---------------------------------------------------------------------------
+; tape_pulse: HL = delay units; toggles the tape output and holds it.
+TAPE_PULSE:
+        LD A,(TAPE_LVL)
+        XOR $08
+        LD (TAPE_LVL),A
+        LD B,A
+        LD C,$FE
+        OUT (C),A
+TP_DELAY:
+        DEC HL
+        LD A,H
+        OR L
+        JR NZ, TP_DELAY
+        RET
+
+; Pilot: TAPE_PULS pulses of PILOT_N units.
+WRITE_PILOT:
+        LD HL,(TAPE_PULS)
+WP_LOOP:
+        PUSH HL
+        LD HL,PILOT_N
+        CALL TAPE_PULSE
+        POP HL
+        DEC HL
+        LD A,H
+        OR L
+        JR NZ, WP_LOOP
+        RET
+
+WRITE_SYNC:
+        LD HL,SYNC1_N
+        CALL TAPE_PULSE
+        LD HL,SYNC2_N
+        CALL TAPE_PULSE
+        RET
+
+; A = byte, MSB first as two equal pulses per bit.
+TAPE_WRITE_BYTE:
+        LD (TAPE_BYTE),A
+        LD A,8
+        LD (TAPE_BITS),A
+TWB_LOOP:
+        LD A,(TAPE_BYTE)
+        SLA A                  ; carry = MSB
+        LD (TAPE_BYTE),A
+        JR C, TWB_ONE
+        LD HL,BIT0_N
+        JR TWB_EMIT
+TWB_ONE:
+        LD HL,BIT1_N
+TWB_EMIT:
+        PUSH HL
+        CALL TAPE_PULSE
+        POP HL
+        ; the second half also carries the bit-loop bookkeeping before the
+        ; next pulse, so trim it to keep both halves the same length.  The
+        ; last bit of a byte also carries the next-byte setup, so trim more.
+        LD DE,2
+        LD A,(TAPE_BITS)
+        CP 1
+        JR NZ, TWB_TRIM
+        LD DE,9
+TWB_TRIM:
+        OR A
+        SBC HL,DE
+        CALL TAPE_PULSE
+        LD A,(TAPE_BITS)
+        DEC A
+        LD (TAPE_BITS),A
+        JR NZ, TWB_LOOP
+        RET
+
+; HL = source, BC = count; writes the bytes then the XOR checksum.
+TAPE_WRITE_PAYLOAD:
+        XOR A
+        LD (TAPE_SUM),A
+TWP_LOOP:
+        LD A,B
+        OR C
+        JR Z, TWP_DONE
+        LD A,(HL)
+        PUSH HL
+        PUSH BC
+        CALL TAPE_WRITE_BYTE
+        POP BC
+        POP HL
+        LD A,(HL)
+        LD D,A
+        LD A,(TAPE_SUM)
+        XOR D
+        LD (TAPE_SUM),A
+        INC HL
+        DEC BC
+        JR TWP_LOOP
+TWP_DONE:
+        LD A,(TAPE_SUM)
+        CALL TAPE_WRITE_BYTE
+        RET
+
+; wait for the next edge; TAPE_PREV becomes the level after it, i.e. the
+; start of a pulse.
+TAPE_WAIT_EDGE:
+        LD A,(TAPE_PREV)
+        LD D,A
+        LD BC,$7FFE
+TWE_LOOP:
+        IN A,(C)
+        AND $20
+        CP D
+        JR Z, TWE_LOOP
+        LD (TAPE_PREV),A
+        RET
+
+; measure the pulse that starts at the last edge.  Returns HL = loop units
+; (~41 T each); TAPE_PREV is left at the next pulse's start, so the next
+; call measures immediately (no pulse is skipped).
+TAPE_MEASURE:
+        LD A,(TAPE_PREV)
+        LD D,A
+        LD BC,$7FFE
+        LD HL,0
+TRP_MEAS:
+        INC HL
+        IN A,(C)
+        AND $20
+        CP D
+        JR Z, TRP_MEAS
+        LD (TAPE_PREV),A
+        RET
+
+; Wait out the leader and the two sync pulses.
+READ_BLOCK_START:
+        CALL TAPE_SYNC_PREV
+        CALL TAPE_WAIT_EDGE
+RBS_WAIT:
+        CALL TAPE_MEASURE
+        LD A,H
+        OR A
+        JR NZ, RBS_RUN         ; > 255 units: a leader pulse
+        LD A,L
+        CP PILOT_MIN
+        JR C, RBS_WAIT
+RBS_RUN:
+        CALL TAPE_MEASURE
+        LD A,H
+        OR A
+        JR NZ, RBS_RUN
+        LD A,L
+        CP PILOT_MIN
+        JR NC, RBS_RUN
+        ; the pulse that ended the leader was sync 1; take sync 2
+        CALL TAPE_MEASURE
+        RET
+
+TAPE_SYNC_PREV:
+        LD BC,$7FFE
+        IN A,(C)
+        AND $20
+        LD (TAPE_PREV),A
+        RET
+
+; A = byte read (MSB first; every bit is two pulses).
+TAPE_READ_BYTE:
+        XOR A
+        LD (TAPE_BYTE),A
+        LD A,8
+        LD (TAPE_BITS),A
+TRB_LOOP:
+        CALL TAPE_MEASURE
+        LD A,H
+        OR A
+        JR NZ, TRB_ONE
+        LD A,L
+        CP 30
+        JR C, TRB_ZERO
+TRB_ONE:
+        LD A,(TAPE_BYTE)
+        SLA A
+        OR 1
+        LD (TAPE_BYTE),A
+        JR TRB_HALF
+TRB_ZERO:
+        LD A,(TAPE_BYTE)
+        SLA A
+        LD (TAPE_BYTE),A
+TRB_HALF:
+        CALL TAPE_MEASURE     ; second half
+        LD A,(TAPE_BITS)
+        DEC A
+        LD (TAPE_BITS),A
+        JR NZ, TRB_LOOP
+        LD A,(TAPE_BYTE)
+        RET
+
+; HL = destination, BC = count; checksum in TAPE_SUM.
+TAPE_READ_PAYLOAD:
+        XOR A
+        LD (TAPE_SUM),A
+TRP_LOOP:
+        LD A,B
+        OR C
+        JR Z, TRP_DONE
+        PUSH HL
+        PUSH BC
+        CALL TAPE_READ_BYTE
+        POP BC
+        POP HL
+        LD (HL),A
+        INC HL
+        LD D,A
+        LD A,(TAPE_SUM)
+        XOR D
+        LD (TAPE_SUM),A
+        DEC BC
+        JR TRP_LOOP
+TRP_DONE:
+        RET
+
+; SAVE <name>: write the dictionary [$3C51,HERE) as two stock blocks.
+P_SAVE:
+        CALL word
+        LD A,(PAD)
+        OR A
+        JP Z, tape_err
+        DI
+        CALL TAPE_NAME_IN_HDR
+        XOR A
+        LD (TAPE_HDR),A        ; type 0 = dictionary
+        LD HL,(STKBOT)
+        LD DE,$3C51
+        OR A
+        SBC HL,DE
+        LD (TAPE_LEN),HL
+        LD (TAPE_HDR+11),HL
+        LD HL,$3C51
+        LD (TAPE_HDR+13),HL
+        LD HL,($3C4C)          ; word-list head (latest len byte)
+        LD (TAPE_HDR+15),HL
+        LD HL,(CURRENT)
+        LD (TAPE_HDR+17),HL
+        LD HL,(CONTEXT)
+        LD (TAPE_HDR+19),HL
+        LD HL,(VOCLNK)
+        LD (TAPE_HDR+21),HL
+        LD HL,(STKBOT)
+        LD (TAPE_HDR+23),HL
+        XOR A
+        LD (TAPE_LVL),A
+        LD HL,8192
+        LD (TAPE_PULS),HL
+        CALL WRITE_PILOT
+        CALL WRITE_SYNC
+        XOR A
+        CALL TAPE_WRITE_BYTE   ; header marker 0
+        LD HL,TAPE_HDR
+        LD BC,25
+        CALL TAPE_WRITE_PAYLOAD
+        LD HL,1024
+        LD (TAPE_PULS),HL
+        CALL WRITE_PILOT
+        CALL WRITE_SYNC
+        LD A,$FF
+        CALL TAPE_WRITE_BYTE   ; data marker $FF
+        LD HL,$3C51
+        LD BC,(TAPE_LEN)
+        CALL TAPE_WRITE_PAYLOAD
+        LD HL,TAIL_N
+        CALL TAPE_PULSE
+        LD HL,MARK_N
+        CALL TAPE_PULSE
+        CALL print_ok
+        EI
+        JP NEXT
+
+; LOAD <name>: read a header and data block, restore the dictionary.
+P_LOAD:
+        CALL word
+        LD A,(PAD)
+        OR A
+        JP Z, tape_err
+        DI
+        CALL TAPE_NAME_IN_REQ
+        CALL READ_BLOCK_START
+        CALL TAPE_READ_BYTE
+        CP 0
+        JP NZ, tape_err
+        LD HL,TAPE_HDR
+        LD BC,25
+        CALL TAPE_READ_PAYLOAD
+        CALL TAPE_READ_BYTE
+        LD D,A
+        LD A,(TAPE_SUM)
+        CP D
+        JP NZ, tape_err
+        ; name must match the one requested
+        LD HL,TAPE_HDR+1
+        LD DE,TAPE_REQ
+        LD B,10
+LD_CMP:
+        LD A,(DE)
+        CP (HL)
+        JP NZ, tape_err
+        INC HL
+        INC DE
+        DJNZ LD_CMP
+        CALL READ_BLOCK_START
+        CALL TAPE_READ_BYTE
+        CP $FF
+        JP NZ, tape_err
+        LD HL,(TAPE_HDR+13)
+        LD (TAPE_PTR),HL
+        LD HL,(TAPE_HDR+11)
+        LD (TAPE_LEN),HL
+        LD HL,(TAPE_PTR)
+        LD BC,(TAPE_LEN)
+        CALL TAPE_READ_PAYLOAD
+        CALL TAPE_READ_BYTE
+        LD D,A
+        LD A,(TAPE_SUM)
+        CP D
+        JP NZ, tape_err
+        ; restore the dictionary chain and stack base
+        LD HL,(TAPE_HDR+15)
+        LD ($3C4C),HL
+        LD HL,(TAPE_HDR+17)
+        LD (CURRENT),HL
+        LD HL,(TAPE_HDR+19)
+        LD (CONTEXT),HL
+        LD HL,(TAPE_HDR+21)
+        LD (VOCLNK),HL
+        LD HL,(TAPE_HDR+23)
+        LD (STKBOT),HL
+        CALL ADJUST_SPARE
+        CALL print_ok
+        EI
+        JP NEXT
+
+; copy the parsed name (PAD) into the header name field, space-padded.
+TAPE_NAME_IN_HDR:
+        LD DE,TAPE_HDR+1
+        JR TAPE_NAME_COPY
+; ... and into the LOAD request buffer.
+TAPE_NAME_IN_REQ:
+        LD DE,TAPE_REQ
+TAPE_NAME_COPY:
+        LD H,D
+        LD L,E
+        LD B,10
+        LD A,32
+TNP_FILL:
+        LD (HL),A
+        INC HL
+        DJNZ TNP_FILL
+        LD A,(PAD)
+        CP 11
+        JR C, TNP_LEN
+        LD A,10
+TNP_LEN:
+        LD B,A
+        OR A
+        RET Z
+        LD HL,PAD+1
+TNP_LOOP:
+        LD A,(HL)
+        LD (DE),A
+        INC HL
+        INC DE
+        DJNZ TNP_LOOP
+        RET
+
+print_ok:
+        LD DE,MSG_OK
+        LD BC,3
+        CALL print_type
+        RET
+
+tape_err:
+        CALL print_q
+        EI
+        JP NEXT
 
 ; ---------------------------------------------------------------------------
 ; screen helpers

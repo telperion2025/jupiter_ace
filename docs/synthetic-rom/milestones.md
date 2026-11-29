@@ -145,14 +145,26 @@ returned.
 
 ## M5 — Tape words (synthetic-native)
 
-SAVE/LOAD using our established tape laws (pilot/sync/bit law [C], 25-byte header,
-our own CURRENT/VOCLNK layout). Round-trip our own definitions.
+**Status: COMPLETE 2026-11-29.** `SAVE <name>` and `LOAD <name>` write and
+read the stock two-block tape law: an 8192-pulse header leader and a 1024-pulse
+data leader at ~2011 T, 601/791 T sync, 801/1591 T bits as two equal pulses,
+917 T tail and 1083 T gap, with the 25-byte header
+`[type][name 10][length][start][current word][CURRENT][CONTEXT][VOCLNK]
+[STKBOT]`. The payload is our dictionary from `$3C51` to `HERE`; the header
+carries our word-list head and the four sysvars, so a cold `LOAD` restores the
+chain, `STKBOT` and `SPARE` and the word answers.
 
-- **Exit:** SAVE under synthetic ROM → cold boot → LOAD → word answers.
-- **Acceptance:** `probes/synthetic-rom/m5_tape.py`; .tap container interop via
-  ace/tape.py helpers.
+- **Exit:** SAVE under the synthetic ROM → cold boot → LOAD → word answers.
+  PASS.
+- **Acceptance:** `probes/synthetic-rom/m5_tape.py` (6/6),
+  `tests/test_rom_m5.py` (6 tests). Suite total: 170 tests.
+- **Notes:** the loader disables interrupts during the transfer; the writer
+  trims the second half of each bit (and the last bit of each byte, which
+  carries the next-byte setup) so every pair lands in the stock decoder's
+  bands. The captured tape also round-trips through the `.tap` container via
+  `ace.tape.tap_to_pulses`.
+- **Deferred:** `BSAVE`/`BLOAD`/`VERIFY` (not M5 gate conditions).
 - **Effort:** 1 session.
-- **T1 COMPLETE here.**
 
 ## M6 — Contract pinning
 

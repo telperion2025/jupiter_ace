@@ -84,6 +84,8 @@ WORDS = [
     ("PLOT", "prim", "P_PLOT"),
     ("BEEP", "prim", "P_BEEP"),
     ("INKEY", "prim", "P_INKEY"),
+    ("SAVE", "prim", "P_SAVE"),
+    ("LOAD", "prim", "P_LOAD"),
     ("'", "prim", "P_TICK"),
     # colon words
     ("1+", "colon", [1, "+"]),

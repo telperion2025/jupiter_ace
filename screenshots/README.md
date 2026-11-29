@@ -106,3 +106,9 @@ The M4 I/O words and editor are exercised by `probes/synthetic-rom/m4_io.py`:
 | File | Moment |
 | --- | --- |
 | `synton-m4-session.svg` | PLOT quadrants, `AT`, `INKEY`, `BEEP`, a redefined glyph and the shifted editor keys in one session |
+
+The M5 tape words are exercised by `probes/synthetic-rom/m5_tape.py`:
+
+| File | Moment |
+| --- | --- |
+| `synton-m5-tape.svg` | Cold boot, `LOAD TEST` from the captured tape (`LOAD TEST OK`) and `21 DOUBLE .` -> 42 |

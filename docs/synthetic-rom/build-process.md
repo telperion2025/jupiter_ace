@@ -17,7 +17,7 @@ the earlier design docs specify.
 | M2 | bootable ROM skeleton (vectors, RAM probe, sysvars, CLS, font) | **implemented** (`src/rom.asm`, `src/font.asm`) |
 | M3 | Forth kernel (NEXT, stacks, dictionary, core words) | **implemented** (`src/kernel.asm`, `src/dict.asm`) |
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | **implemented** (`src/kernel.asm`, `src/rom.asm`) |
-| M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | planned |
+| M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | **implemented** (SAVE/LOAD; `src/kernel.asm`) |
 | M6 | pin the contract addresses (T2) | planned |
 | M7 | per-tape game acceptance against stock-ROM oracles | planned |
 | M8 | packaging: 8K image, 2×4K split, licence, hardware notes | planned |
@@ -430,19 +430,54 @@ python3 -m unittest tests.test_rom_m4 -v
 verified by a pixel probe; `100 100 BEEP` measures a 401 us half-period;
 `INKEY` returns 0/digits/ENTER. PASS.
 
-## 10. Stage M5 — tape words **[planned]**
+## 10. Stage M5 — tape words **[implemented 2026-11-29]**
 
-Tape laws are already measured and implemented in `ace/tape.py`: pilot 2011 T
-(8192 header / 1024 data pulses), sync 601/791 T, bits 801/1591 T as two pulses
-each MSB-first, tail 917 T, gap 1083 T, checksum = XOR of the data bytes;
-25-byte header `[type][name 10][length 2][start 2][current word 2][CURRENT 2]
-[CONTEXT 2][VOCLNK 2][STKBOT 2]`.
+**Law.** `SAVE`/`LOAD` use the stock two-block format: the leader is 8192
+pulses for the header and 1024 for the data block (`~2011 T` each), then two
+sync pulses (601/791 T), then bytes MSB-first as two equal pulses per bit
+(801 T for 0, 1591 T for 1), then a 917 T tail and a 1083 T gap. Each block
+is `[marker][payload][xor checksum]`, marker `$00` for the header and `$FF`
+for the data block. The 25-byte header is
+`[type][name 10][length][start][current word][CURRENT][CONTEXT][VOCLNK]
+[STKBOT]`, all little-endian.
 
-**Gate.** `SAVE OURDICT` on the synthetic ROM → cold boot → `LOAD OURDICT` →
-the word answers; the captured tape parses with `ace.tape.tap_to_pulses` and
-the `.tap` container round-trips. **T1 is complete here.**
+**Implementation.**
+- `P_SAVE` parses the filename with the interpreter's `word`, builds the
+  header (type 0, start `$3C51`, length `HERE-$3C51`, our head cell at
+  `$3C4C`, CURRENT/CONTEXT/VOCLNK/STKBOT), and writes the header and data
+  blocks through `tape_pulse`.
+- `P_LOAD` finds the leader, skips the sync pulses, reads the header, checks
+  the marker, checksum and requested name, reads the data block to the
+  header's start address, then restores the head cell and the four sysvars
+  (`ADJUST_SPARE` moves the data stack to `STKBOT+12`).
+- Both disable interrupts for the transfer. The writer trims the second half
+  of each bit by 2 units and the last bit of each byte by 9, because that
+  pulse also carries the next-byte setup; the reader measures every pulse
+  with one fixed 41-T frame (pilot ~50 units, 1 ~41, 0 ~21).
 
----
+**Result.**
+- `probes/synthetic-rom/m5_tape.py`: **6/6** - SAVE decodes with
+  `ace.tape.decode_blocks`/`split_blocks` (one file, name `TEST`, type 0,
+  length 19, start `$3C51`, payload = the dictionary image); cold-boot LOAD
+  runs `21 DOUBLE .` -> 42; the same file as a `.tap` round-trips through
+  `tap_to_pulses`; a wrong name prints `?`.
+- `tests/test_rom_m5.py`: 6 tests; whole suite 170 tests.
+- Screenshot: `screenshots/synton-m5-tape.svg`.
+
+**Commands.**
+
+```
+python3 tools/make_dict.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --split --lst build/synthetic.lst \
+        --sym build/synthetic.sym --map build/synthetic.map --check
+python3 probes/synthetic-rom/m5_tape.py
+python3 -m unittest tests.test_rom_m5 -v
+```
+
+**Gate.** SAVE → cold boot → LOAD → the word answers; the captured tape
+parses with `ace.tape.tap_to_pulses` and the `.tap` container round-trips.
+PASS. **T1 is complete here.**
 
 ## 11. Stage M6 — contract pinning (T2) **[planned]**
 
@@ -514,7 +549,7 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | Boots on stock + packs | M2 | `synthetic.rom` | boot probe, RAMTOP check |
 | Forth system to `ok` | M3 | kernel | 40-line conformance |
 | Editor, PLOT, BEEP, INKEY, char RAM | M4 | words | pixel/period/key probes, 19/19 |
-| SAVE/LOAD round trip | M5 | tape words | tape probe |
+| SAVE/LOAD round trip | M5 | tape words | tape probe, 6/6 |
 | Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
 | Games run | M7 | — | screenshot diffs vs stock |
 | Hardware + licence | M8 | 8K, 2×4K, header | flash notes, md5 |
@@ -550,3 +585,4 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | 2026-11-29 | M2 complete: 8 KB bootable skeleton (vectors, RAM probe, sysvars, CLS, font, IM1 scan, QUERY echo); md5 9cb3c5ab...; PASS=8 probe, 10 tests. |
 | 2026-11-29 | M3 complete: 73-word Forth kernel (threading, headers, interpreter, compiler, control structures); 31/31 conformance, 17 tests; suite 146. |
 | 2026-11-29 | M4 complete: AT/PLOT/BEEP/INKEY, shifted editor keys, char-RAM redefinition; 19/19 probe, 17 tests; suite 164. Fixed `?DUP` zero, PLOT mosaic inverse and the editor scroll order. |
+| 2026-11-29 | M5 complete: SAVE/LOAD in the stock two-block pulse law, 25-byte header, dictionary chain/sysvar restore, .tap round-trip; 6/6 probe, 6 tests; suite 170. BSAVE/BLOAD/VERIFY deferred. |

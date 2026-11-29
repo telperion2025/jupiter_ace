@@ -325,10 +325,22 @@ W_BEEP: DEFB 4
         DEFW W_BEEP
 W_INKEY: DEFB 5
         DEFW P_INKEY
+; SAVE
+        DB $53,$41,$56,$C5
+        DEFW 0
+        DEFW W_INKEY
+W_SAVE: DEFB 4
+        DEFW P_SAVE
+; LOAD
+        DB $4C,$4F,$41,$C4
+        DEFW 0
+        DEFW W_SAVE
+W_LOAD: DEFB 4
+        DEFW P_LOAD
 ; '
         DB $A7
         DEFW 0
-        DEFW W_INKEY
+        DEFW W_LOAD
 W__27: DEFB 1
         DEFW P_TICK
 ; 1+
