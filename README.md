@@ -1,5 +1,7 @@
 # Jupiter Ace Emulator (Python)
 
+[![CI](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml/badge.svg)](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml)
+
 From-scratch emulator of the standard Jupiter Ace (Jupiter Cantab, 1982):
 Z80A @ 3.25 MHz, 8 KB ROM (Ace Forth), 3 KB internal RAM in a
 partially-decoded map with CPU/video-priority mirrors, 32×24 monochrome
@@ -233,6 +235,11 @@ python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
 python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
 python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
 ```
+
+CI (`.github/workflows/ci.yml`) runs the 194-test suite and a deterministic
+`--check` rebuild on every push and pull request.  The 12-program
+preserved-software batch runs weekly and on manual dispatch, and uploads its
+SVG screens as artifacts.
 
 The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
