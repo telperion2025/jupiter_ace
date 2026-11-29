@@ -254,7 +254,11 @@ machine code. The loader now walks `DEFINER` bodies, recognises the
 three-byte stub, retargets it to `P_DOBODY` and relocates the action
 thread. The M7 batch is **12 PASS** (5 demos + 7 games), 0 PARTIAL,
 0 FAIL; demos are judged on running/changing the screen, games against
-their stock captures.
+their stock captures.  Each game also runs the authentic card path (LOAD
+the instruction card, `INS`/`B`, `FORGET` its oldest word, LOAD the game);
+the ink metric uses a separate direct reference load because the card
+leaves custom glyphs and advances FRAMES, which changes the startup
+animation.
 
 ## M8 — Conformance, packaging, hardware notes
 

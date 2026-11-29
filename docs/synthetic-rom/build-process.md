@@ -545,10 +545,13 @@ ink/bbox with the stock SVGs.  **12 PASS, 0 PARTIAL, 0 FAIL**: 5 demos
 Road Toad, Shell Shock).  Demos have no stock oracle and are judged on
 running/changing the screen without reset; games use the ink oracle.
 Shell Shock's stock "playing" capture is identical to its start screen,
-so that oracle is weak.  The batch exposed and fixed `J` (`$1302`), the
-no-offset stock `LEAVE`, `(+LOOP)` and the `DOES>` action-thread
-relocation.  Run time is ~8 minutes, so the batch stays a probe rather
-than a unit test.
+so that oracle is weak.  Each game also runs the authentic card path (LOAD
+the instruction card, `INS`/`B`, `FORGET` its oldest word, LOAD the game);
+the ink metric stays on a separate direct reference load because the card
+leaves custom glyphs and advances FRAMES, changing the startup animation.
+The batch exposed and fixed `J` (`$1302`), the no-offset stock `LEAVE`,
+`(+LOOP)` and the `DOES>` action-thread relocation.  Run time is ~12
+minutes, so the batch stays a probe rather than a unit test.
 
 ---
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """M7 - per-tape acceptance on the synthetic ROM.
 
-For every preserved program: cold boot SYNTON, perform the authentic load
-sequence (instruction-card dictionary, FORGET, game dictionary), run the
-entry word, answer the Speed? prompt where asked, play a few keys, and
-report what the screen/CPU did.  Game captures are compared with the stock
-SVG oracles by ink and bounding box; demos are checked for a live screen.
+For every preserved program: cold boot SYNTON, run the entry word, answer
+the Speed? prompt where asked, play a few keys, and report what the
+screen/CPU did.  Games also get an authentic-path run first: LOAD the
+instruction card, page it with INS and B, FORGET its oldest word, then LOAD
+the game.  Game captures are compared with the stock SVG oracles by ink and
+bounding box on a separate direct load (the card's custom glyphs and frame
+count change the startup animation); demos are checked for a live screen.
 
 Usage:
     python3 probes/synthetic-rom/m7_games.py [build/synthetic.rom]
@@ -45,25 +47,25 @@ PROGRAMS = [
          card=None, forget=None, entry="LUNAR", keys=(), oracle=None),
     # games: card dictionary, FORGET, game dictionary, P
     dict(name="BILL", tape="BouncingBill-086/BouncingBill-086.tap",
-         card=None, forget=None, entry="P", keys=(),
+         card="BOUNCING", forget="D", entry="P", keys=(),
          oracle="screenshots/06-bouncing-bill-playing.svg"),
     dict(name="PHOBIA", tape="ClaustroPhobia-087/ClaustroPhobia-087.tap",
-         card=None, forget=None, entry="P", keys=("Z", "X", "K", "M"),
+         card="CLAUSTRO", forget="A", entry="P", keys=("Z", "X", "K", "M"),
          speed=True, oracle="screenshots/claustrophobia-game-playing.svg"),
     dict(name="RIDE", tape="Death-Ride-089/DeathRide-089.tap",
-         card=None, forget=None, entry="P", keys=("Z", "X", "K"),
+         card="DEATH", forget="A", entry="P", keys=("Z", "X", "K"),
          speed=True, oracle="screenshots/deathride-game-playing.svg"),
     dict(name="DRIVER", tape="Drunkdriver-088/DrunkDdriver-088.tap",
-         card=None, forget=None, entry="P", keys=("Z", "X"),
+         card="DRUNK", forget="A", entry="P", keys=("Z", "X"),
          speed=True, oracle="screenshots/drunkdriver-game-playing.svg"),
     dict(name="ONE", tape="FireOne-091/FireOne-091.tap",
-         card=None, forget=None, entry="P", keys=("Q", "A", "P"),
+         card="FIRE", forget="A", entry="P", keys=("Q", "A", "P"),
          speed=True, oracle="screenshots/fireone-game-playing.svg"),
     dict(name="TOAD", tape="RoadToad-092/RoadToad-092.tap",
-         card=None, forget=None, entry="P", keys=("Z", "X", "K"),
+         card="ROAD", forget="A", entry="P", keys=("Z", "X", "K"),
          speed=True, oracle="screenshots/roadtoad-game-playing.svg"),
     dict(name="SHOCK", tape="ShellShock-093/ShellShock-093.tap",
-         card=None, forget=None, entry="P", keys=("Q",),
+         card="SHELL", forget="P", entry="P", keys=("Q",),
          speed=True, oracle="screenshots/shellshock-game-playing.svg"),
 ]
 
@@ -135,6 +137,53 @@ def stock_metrics(path):
     }
 
 
+def run_card_flow(rom, cfg, pulses):
+    """Authentic path: LOAD card, INS, B, FORGET, LOAD game, entry.
+
+    This checks the sequence the games' own cards document.  It does not
+    feed the ink metric: the card program leaves custom glyphs in char RAM
+    and advances FRAMES, which changes the game's startup animation.
+    """
+    if not cfg.get("card"):
+        return {"ok": True, "detail": "", "spare": None}
+    ace = Ace(rom, boot_frames=120)
+    if not digital_load(ace, cfg["card"], pulses, frames=2600):
+        return {"ok": False, "detail": f"LOAD {cfg['card']} failed",
+                "spare": ace.spare}
+    inject_line(ace, "INS")
+    ace.m.run(200)
+    if ace.err != 0xFF:
+        return {"ok": False, "detail": "INS errored", "spare": ace.spare}
+    inject_line(ace, "B")
+    ace.m.run(200)
+    if ace.err != 0xFF:
+        return {"ok": False, "detail": "B errored", "spare": ace.spare}
+    inject_line(ace, "FORGET " + cfg["forget"])
+    if ace.err != 0xFF:
+        return {"ok": False, "detail": f"FORGET {cfg['forget']} errored",
+                "spare": ace.spare}
+    if not digital_load(ace, cfg["name"], pulses, frames=4000):
+        return {"ok": False,
+                "detail": f"LOAD {cfg['name']} after card failed",
+                "spare": ace.spare}
+    before = bytes(ace.screen())
+    inject_line(ace, cfg["entry"], settle=2)
+    answered = False
+    for _ in range(5):
+        ace.m.run(8)
+        screen_text = text(ace)
+        if cfg.get("speed") and ("SPEED" in screen_text.upper()
+                                 or "EED?" in screen_text.upper()):
+            inject_line(ace, "3", settle=2)
+            answered = True
+            break
+    ace.m.run(80 if answered else 40)
+    ok = (ace.err == 0xFF and ace.spare != 0x3C5D
+          and bytes(ace.screen()) != before)
+    return {"ok": ok, "detail": "" if ok else "card flow did not start",
+            "spare": ace.spare}
+
+
 def run_program(rom, cfg, svg_dir, frames):
     tap_path = os.path.join(ROOT, "resources", cfg["tape"])
     if not os.path.exists(tap_path):
@@ -142,14 +191,10 @@ def run_program(rom, cfg, svg_dir, frames):
                 "detail": "tape missing"}
     pulses = tape.tap_to_pulses(open(tap_path, "rb").read())
     ace = Ace(rom, boot_frames=120)
-    if cfg["card"]:
-        if not digital_load(ace, cfg["card"], pulses, frames=2600):
-            return {"name": cfg["name"], "status": "FAIL",
-                    "detail": f"LOAD {cfg['card']} failed"}
-        inject_line(ace, "FORGET " + cfg["forget"])
-        if ace.err != 0xFF:
-            return {"name": cfg["name"], "status": "FAIL",
-                    "detail": f"FORGET {cfg['forget']} errored"}
+    # The ink/bbox metric uses a direct load: the stock oracles were
+    # captured from the game screen, and the card program's custom glyphs
+    # and frame timing change the startup animation.  run_card_flow()
+    # exercises the authentic card path separately.
     if not digital_load(ace, cfg["name"], pulses, frames=frames):
         return {"name": cfg["name"], "status": "FAIL",
                 "detail": f"LOAD {cfg['name']} failed"}
@@ -248,6 +293,16 @@ def main(argv=None):
         if only and cfg["name"].upper() not in only:
             continue
         r = run_program(rom, cfg, args.svg_dir, args.frames)
+        if cfg.get("card") and r["status"] != "SKIP":
+            tap_path = os.path.join(ROOT, "resources", cfg["tape"])
+            card = run_card_flow(rom, cfg, tape.tap_to_pulses(
+                open(tap_path, "rb").read()))
+            if not card["ok"]:
+                r["status"] = "FAIL"
+                r["detail"] = card["detail"]
+            else:
+                r["detail"] = ("card OK; " + r["detail"]) \
+                    if r["detail"] != "ok" else "card OK"
         results.append(r)
         line = (f"{r['name']:10s} {r['status']:7s} "
                 f"ink start={r.get('start_ink', '-'):>4} "

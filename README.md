@@ -147,6 +147,9 @@ Status:
   `DOBODY`, and the action thread was never walked. The loader now walks
   `DEFINER` bodies, retargets the stub and relocates the action thread.
   M7 batch: **12 PASS** (5 demo programs + 7 games), 0 PARTIAL, 0 FAIL.
+  Each game also runs the authentic instruction-card path (`LOAD` card,
+  `INS`/`B`, `FORGET` its oldest word, `LOAD` game); the ink metric uses a
+  separate direct reference load because the card changes glyphs/timing.
 - **Project SYNTON, M8 complete (release):** the clean-room ROM is packaged
   under the MIT licence (`LICENSE`), with a clean-room authorship header in
   `src/rom.asm`/`src/kernel.asm`.  `build/synthetic.rom` is 8192 bytes, md5
