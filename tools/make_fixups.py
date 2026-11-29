@@ -60,21 +60,41 @@ HELPERS = {
     "H_INVIS": "P_INVIS",
     "H_FAST": "P_FAST",
     "H_SLOW": "P_SLOW",
+    "H_ABORT": "P_ABORT",
+    "H_QUERY": "P_QUERY",
+    "H_LINE": "P_LINE",
+    "H_CALL": "P_CALL",
+    "H_BLOAD": "P_BLOAD",
+    "H_FPLUS": "P_FPLUS",
+    "H_EXECUTE": "P_EXECUTE",
+    "H_WORD": "P_WORD",
+    "H_HERE": "P_HERE",
+    "H_SPACES": "P_SPACES",
+    "H_HOLD": "P_HOLD",
+    "H_DECIMAL": "P_DECIMAL",
+    "H_NOP": "P_VOC",
+    "H_SBRANCH": "P_SBRANCH",
+    "H_SQBRANCH": "P_SQBRANCH",
+    "H_BASE": "P_BASE",
+    "H_FIND": "P_FIND",
+    "H_NUMBER": "P_NUMBER",
+    "H_CR": "P_CR",
+    "H_SPACE": "P_SPACE",
 }
 
 # stock code-field address -> our expression (code-field address)
 INTERNAL = {
     0x04B6: "W_EXIT+1",        # EXIT
     0x1011: "W_LIT+1",         # LIT (two-byte operand)
-    0x1276: "W_BRANCH+1",      # BRANCH
-    0x1283: "W_QBRANCH+1",     # ?BRANCH
+    0x1276: "H_SBRANCH",       # BRANCH (stock offset base)
+    0x1283: "H_SQBRANCH",      # ?BRANCH (stock offset base)
     0x1396: "H_STRING",        # inline string (two-byte length)
     0x104B: "H_BLIT",          # stk-data: one-byte literal, odd alignment
-    0x1271: "W_BRANCH+1",      # headerless branch
-    0x1288: "W_QBRANCH+1",     # headerless ?branch
-    0x128D: "W_QBRANCH+1",     # ?branch code field
-    0x129F: "W_EXIT+1",        # headerless EXIT (code field = interpreter)
-    0x12A4: "W_EXIT+1",
+    0x1271: "H_SBRANCH",       # headerless branch
+    0x1288: "H_SQBRANCH",      # headerless ?branch
+    0x128D: "H_SQBRANCH",      # ?branch code field
+    0x129F: "W_EXIT+1",        # headerless return (PHOBIA's K)
+    0x12A4: "W_EXIT+1",        # headerless return (BSAVE/BILL data words)
     0x1323: "H_SDO",           # stock (DO): no inline offset
     0x1332: "H_SLOOP",         # stock (LOOP) offset base
     0x133C: "H_SLEAVE",        # stock (LEAVE) offset base
@@ -97,6 +117,24 @@ NAME_OVERRIDE = {
     "INVIS": "H_INVIS",
     "FAST": "H_FAST",
     "SLOW": "H_SLOW",
+    "ABORT": "H_ABORT",
+    "QUERY": "H_QUERY",
+    "LINE": "H_LINE",
+    "CALL": "H_CALL",
+    "BLOAD": "H_BLOAD",
+    "F+": "H_FPLUS",
+    "EXECUTE": "H_EXECUTE",
+    "WORD": "H_WORD",
+    "HERE": "H_HERE",
+    "LEAVE": "H_SLEAVE",
+    "SPACES": "H_SPACES",
+    "HOLD": "H_HOLD",
+    "DECIMAL": "H_DECIMAL",
+    "BASE": "H_BASE",
+    "FIND": "H_FIND",
+    "NUMBER": "H_NUMBER",
+    "CR": "H_CR",
+    "SPACE": "H_SPACE",
 }
 
 

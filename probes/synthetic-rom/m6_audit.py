@@ -199,17 +199,14 @@ def main(argv):
     code_ok = {sym[n] for n in
                ("DOCOLON", "P_DOBODY", "P_DOCONST", "P_VOC") if n in sym}
     ours = {sym[n] + 1 for n in sym if n.startswith("W_")}
-    ours |= {sym[n] for n in
-             ("H_STRING", "H_STOP", "H_BLIT", "H_SDO", "H_UNKNOWN",
-              "H_SLOOP", "H_SLEAVE", "H_VLIST", "H_INVIS", "H_FAST",
-              "H_SLOW")
-             if n in sym}
+    # every headerless helper code field is a valid target
+    ours |= {v for n, v in sym.items() if n.startswith("H_")}
     ctx = {
         "docolon": docolon,
         "code_ok": code_ok,
         "ours": ours,
-        "operand": {sym["W_LIT"] + 1, sym["W_BRANCH"] + 1,
-                    sym["W_QBRANCH"] + 1,
+        "operand": {sym["W_LIT"] + 1,
+                    sym["H_SBRANCH"], sym["H_SQBRANCH"],
                     sym["H_SLOOP"], sym["H_SLEAVE"]},
         "string_cf": sym["H_STRING"],
         "byte_cf": sym["H_BLIT"],

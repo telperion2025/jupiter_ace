@@ -225,6 +225,19 @@ stock-ROM run (compare against the existing 43 SVG screenshots as oracles).
 - **Acceptance:** `probes/synthetic-rom/m7_games.py` batch runner.
 - **Effort:** 1-2 sessions (expect per-game debugging).
 
+**Status: STARTED 2026-11-29.** `probes/synthetic-rom/m7_games.py` is the
+batch runner (load, entry, Speed prompt, keys, ink/bbox against the stock
+SVGs). Stock semantics added on the way: `FORGET`; the `CALL $0FF0`
+CODE-word stub (shim runs the machine-code body directly); stock `(DO)` with
+no inline operand; stock `(LOOP)`/`(LEAVE)` and `BRANCH`/`?BRANCH` offset
+bases; the `$104B` one-byte literal. Current game matrix: **2 PASS**
+(ClaustroPhobia, RoadToad), **5 PARTIAL** (Bouncing Bill, Death Ride, Drunk
+Driver, Fire One, Shell Shock), 0 FAIL. Open blockers: `$129F`/`$12A4` act
+as EXIT in some games and as a no-op in Bouncing Bill (a single mapping
+cannot satisfy both; the thread parse around them needs review); Bouncing
+Bill resets its stack after ~3 s; demo entry words must be recovered from
+the demo tape's card; ROM space is at the font again.
+
 ## M8 — Conformance, packaging, hardware notes
 
 ROM md5 recorded, clean-room authorship header, docs pass, README, optional

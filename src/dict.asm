@@ -199,28 +199,10 @@ W_C_40: DEFB 2
         DEFW W_C_40
 W_C_21: DEFB 2
         DEFW P_CSTORE
-; HERE
-        DB $48,$45,$52,$C5
-        DEFW 0
-        DEFW W_C_21
-W_HERE: DEFB 4
-        DEFW P_HERE
-; ALLOT
-        DB $41,$4C,$4C,$4F,$D4
-        DEFW 0
-        DEFW W_HERE
-W_ALLOT: DEFB 5
-        DEFW P_ALLOT
-; ,
-        DB $AC
-        DEFW 0
-        DEFW W_ALLOT
-W__2C: DEFB 1
-        DEFW P_COMMA
 ; EMIT
         DB $45,$4D,$49,$D4
         DEFW 0
-        DEFW W__2C
+        DEFW W_C_21
 W_EMIT: DEFB 4
         DEFW P_EMIT
 ; .
@@ -229,34 +211,16 @@ W_EMIT: DEFB 4
         DEFW W_EMIT
 W__2E: DEFB 1
         DEFW P_DOT
-; CR
-        DB $43,$D2
-        DEFW 0
-        DEFW W__2E
-W_CR: DEFB 2
-        DEFW P_CR
-; SPACE
-        DB $53,$50,$41,$43,$C5
-        DEFW 0
-        DEFW W_CR
-W_SPACE: DEFB 5
-        DEFW P_SPACE
 ; TYPE
         DB $54,$59,$50,$C5
         DEFW 0
-        DEFW W_SPACE
+        DEFW W__2E
 W_TYPE: DEFB 4
         DEFW P_TYPE
-; SPACES
-        DB $53,$50,$41,$43,$45,$D3
-        DEFW 0
-        DEFW W_TYPE
-W_SPACES: DEFB 6
-        DEFW P_SPACES
 ; >R
         DB $3E,$D2
         DEFW 0
-        DEFW W_SPACES
+        DEFW W_TYPE
 W__3ER: DEFB 2
         DEFW P_TOR
 ; R>
@@ -277,34 +241,28 @@ W_I: DEFB 1
         DEFW W_I
 W_BASE: DEFB 4
         DEFW P_BASE
-; WORD
-        DB $57,$4F,$52,$C4
-        DEFW 0
-        DEFW W_BASE
-W_WORD: DEFB 4
-        DEFW P_WORD
 ; FIND
         DB $46,$49,$4E,$C4
         DEFW 0
-        DEFW W_WORD
+        DEFW W_BASE
 W_FIND: DEFB 4
         DEFW P_FIND
+; FORGET
+        DB $46,$4F,$52,$47,$45,$D4
+        DEFW 0
+        DEFW W_FIND
+W_FORGET: DEFB 6
+        DEFW P_FORGET
 ; NUMBER
         DB $4E,$55,$4D,$42,$45,$D2
         DEFW 0
-        DEFW W_FIND
+        DEFW W_FORGET
 W_NUMBER: DEFB 6
         DEFW P_NUMBER
-; EXECUTE
-        DB $45,$58,$45,$43,$55,$54,$C5
-        DEFW 0
-        DEFW W_NUMBER
-W_EXECUTE: DEFB 7
-        DEFW P_EXECUTE
 ; AT
         DB $41,$D4
         DEFW 0
-        DEFW W_EXECUTE
+        DEFW W_NUMBER
 W_AT: DEFB 2
         DEFW P_AT
 ; PLOT
@@ -337,34 +295,10 @@ W_SAVE: DEFB 4
         DEFW W_SAVE
 W_LOAD: DEFB 4
         DEFW P_LOAD
-; '
-        DB $A7
-        DEFW 0
-        DEFW W_LOAD
-W__27: DEFB 1
-        DEFW P_TICK
-; ABORT
-        DB $41,$42,$4F,$52,$D4
-        DEFW 0
-        DEFW W__27
-W_ABORT: DEFB 5
-        DEFW P_ABORT
-; QUERY
-        DB $51,$55,$45,$52,$D9
-        DEFW 0
-        DEFW W_ABORT
-W_QUERY: DEFB 5
-        DEFW P_QUERY
-; LINE
-        DB $4C,$49,$4E,$C5
-        DEFW 0
-        DEFW W_QUERY
-W_LINE: DEFB 4
-        DEFW P_LINE
 ; CLS
         DB $43,$4C,$D3
         DEFW 0
-        DEFW W_LINE
+        DEFW W_LOAD
 W_CLS: DEFB 3
         DEFW P_CLS
 ; PICK
@@ -397,34 +331,10 @@ W_U_2A: DEFB 2
         DEFW W_U_2A
 W_D_2B: DEFB 2
         DEFW P_DPLUS
-; CALL
-        DB $43,$41,$4C,$CC
-        DEFW 0
-        DEFW W_D_2B
-W_CALL: DEFB 4
-        DEFW P_CALL
-; LEAVE
-        DB $4C,$45,$41,$56,$C5
-        DEFW 0
-        DEFW W_CALL
-W_LEAVE: DEFB 5
-        DEFW P_LEAVE
-; BLOAD
-        DB $42,$4C,$4F,$41,$C4
-        DEFW 0
-        DEFW W_LEAVE
-W_BLOAD: DEFB 5
-        DEFW P_BLOAD
-; F+
-        DB $46,$AB
-        DEFW 0
-        DEFW W_BLOAD
-W_F_2B: DEFB 2
-        DEFW P_FPLUS
 ; <#
         DB $3C,$A3
         DEFW 0
-        DEFW W_F_2B
+        DEFW W_D_2B
 W__3C_23: DEFB 2
         DEFW P_LESSNUM
 ; #>
@@ -445,16 +355,10 @@ W__23: DEFB 1
         DEFW W__23
 W__23S: DEFB 2
         DEFW P_NUMS
-; HOLD
-        DB $48,$4F,$4C,$C4
-        DEFW 0
-        DEFW W__23S
-W_HOLD: DEFB 4
-        DEFW P_HOLD
 ; SIGN
         DB $53,$49,$47,$CE
         DEFW 0
-        DEFW W_HOLD
+        DEFW W__23S
 W_SIGN: DEFB 4
         DEFW P_SIGN
 ; 1+
@@ -516,31 +420,10 @@ W_MOD: DEFB 3
         DEFW W__2FMOD+1
         DEFW W_DROP+1
         DEFW W_EXIT+1
-; 0>
-        DB $30,$BE
-        DEFW 0
-        DEFW W_MOD
-W_0_3E: DEFB 2
-        DEFW DOCOLON
-        DEFW W_LIT+1
-        DEFW 0
-        DEFW W__3E+1
-        DEFW W_EXIT+1
-; DECIMAL
-        DB $44,$45,$43,$49,$4D,$41,$CC
-        DEFW 0
-        DEFW W_0_3E
-W_DECIMAL: DEFB 7
-        DEFW DOCOLON
-        DEFW W_LIT+1
-        DEFW 10
-        DEFW W_BASE+1
-        DEFW W__21+1
-        DEFW W_EXIT+1
 ; :
         DB $BA
         DEFW 0
-        DEFW W_DECIMAL
+        DEFW W_MOD
 W__3A: DEFB 65
         DEFW C_COLON
 ; ;

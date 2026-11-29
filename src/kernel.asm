@@ -880,6 +880,30 @@ P_BRANCH:
         ADD IX,DE
         JP NEXT
 
+; Stock BRANCH/?BRANCH offsets are relative to offset_addr+1, like LOOP.
+P_SBRANCH:
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+        DEC IX
+        ADD IX,DE
+        JP NEXT
+
+P_SQBRANCH:
+        RST $18
+        LD A,D
+        OR E
+        JR NZ, sqb_skip
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+        DEC IX
+        ADD IX,DE
+sqb_skip:
+        JP NEXT
+
 P_QBRANCH:
         RST $18
         LD A,D
@@ -960,6 +984,11 @@ P_VOC:
 P_BASE:
         LD DE,$3C3F
         RST $10
+        JP NEXT
+
+P_DECIMAL:
+        LD A,10
+        LD (BASE),A
         JP NEXT
 
 ; ---------------------------------------------------------------------------
@@ -1210,6 +1239,47 @@ P_TICK:
         RST $10
         JP NEXT
 tick_none:
+        CALL print_q
+        JP NEXT
+
+; FORGET <name>: drop the word and everything newer, stock style.
+P_FORGET:
+        CALL word
+        LD A,(PAD)
+        OR A
+        JP Z, print_q_next
+        CALL search
+        LD A,E
+        OR D
+        JP Z, print_q_next
+        LD (T0),DE             ; cfa
+        LD H,D
+        LD L,E
+        DEC HL                 ; length field
+        LD A,(HL)
+        AND $3F
+        LD B,A
+        PUSH HL
+        LD E,B
+        LD D,0
+        OR A
+        SBC HL,DE
+        DEC HL
+        DEC HL
+        DEC HL
+        DEC HL                 ; header start
+        LD (STKBOT),HL
+        POP HL
+        DEC HL
+        DEC HL                 ; link field
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD ($3C4C),DE          ; new word-list head
+        CALL ADJUST_SPARE
+        JP NEXT
+
+print_q_next:
         CALL print_q
         JP NEXT
 
@@ -2761,6 +2831,54 @@ P_DPLUS:
         CALL pushhl
         JP NEXT
 
+; Stock CODE-word stub target.  A CODE word's entry does CALL $0FF0 with
+; DE = body; the stock routine pushes DE and re-enters the thread, whose
+; inline CALL then jumps to the body.  We skip that dance and run the body
+; directly, returning through our NEXT at its JP (IY).
+STOCK_0FF0:
+        POP HL                  ; discard the inline-thread return address
+        LD H,D
+        LD L,E                  ; HL = machine-code body
+        LD IY,NEXT
+        JP (HL)
+
+; Patch CALL/JP $0FF0 in a CODE body (HL = start, scan 48 bytes).
+PATCH_CODE:
+        LD B,48
+PC_LOOP:
+        LD A,(HL)
+        CP $CD
+        JR Z, PC_MAYBE
+        CP $C3
+        JR Z, PC_MAYBE
+        INC HL
+        DJNZ PC_LOOP
+        RET
+PC_MAYBE:
+        PUSH HL
+        INC HL
+        LD A,(HL)
+        CP $F0
+        JR NZ, PC_POP
+        INC HL
+        LD A,(HL)
+        CP $0F
+        JR NZ, PC_POP
+        POP HL
+        INC HL
+        LD DE,STOCK_0FF0
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        INC HL
+        DJNZ PC_LOOP
+        RET
+PC_POP:
+        POP HL
+        INC HL
+        DJNZ PC_LOOP
+        RET
+
 ; CALL ( addr -- ) enter a machine-code routine.  The stock convention is
 ; that the routine ends with JP (IY); we point IY at our NEXT.
 P_CALL:
@@ -3108,6 +3226,15 @@ FIXW_HDR_OK:
 FIXW_NOCODE:
         POP HL
 FIXW_THREAD:
+        ; CODE words: patch the stock CALL $0FF0 stub in the RAM body
+        LD HL,(FIXW)
+        LD A,H
+        CP $3C
+        JR C, FIXW_COLON
+        CP $40
+        JR NC, FIXW_COLON
+        CALL PATCH_CODE
+FIXW_COLON:
         ; only colon words carry a thread we understand
         LD HL,(FIXW)
         LD A,H

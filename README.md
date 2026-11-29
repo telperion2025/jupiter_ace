@@ -120,9 +120,20 @@ Status:
   dictionaries and checks every relocated header/thread cell and contract
   coverage. ClaustroPhobia loads as `PHOBIA`, prints the Speed prompt, and
   draws its full-screen maze after `3`.
-- **Next:** M7 (per-game screens and PLOT/AT behaviour against the stock
-  captures), then the pygame visual pass. The first game starts but does
-  not yet draw; that is M7 work.
+- **M7 (in progress):** `probes/synthetic-rom/m7_games.py` is the batch
+  runner. It loads each program from the tape, runs its entry, answers the
+  Speed prompt, plays keys and compares ink/bbox with the stock SVG
+  oracles. Supporting stock semantics landed with it: `FORGET`; the
+  `CALL $0FF0` CODE-word stub (a shim runs the machine-code body directly);
+  stock `(DO)` with no inline operand; stock `(LOOP)`/`(LEAVE)` and
+  `BRANCH`/`?BRANCH` offset bases; and the `$104B` one-byte literal.
+  Current matrix: Road Toad passes; ClaustroPhobia, Bouncing Bill, Death
+  Ride, Drunk Driver, Fire One and Shell Shock load and draw partially.
+  Open M7 blockers: the headerless `$129F`/`$12A4` words behave as EXIT in
+  some games and as a no-op in Bouncing Bill, so a single mapping cannot
+  satisfy all five; Bouncing Bill resets its stack after ~3 s; the demo
+  entries need recovery from the demo tape's card. ROM space is at the
+  font again, so a font/layout pass may be needed before more words land.
 
 
 ## Layout
@@ -164,7 +175,7 @@ src/rom.asm           SYNTON M2-M6 ROM: vectors, boot, editor, keyscan
 src/kernel.asm        SYNTON M3-M6 kernel: NEXT, primitives, interpreter,
                       compiler, control words, AT/PLOT/BEEP/INKEY, SAVE/LOAD,
                       stock-compatibility words, LOAD relocation
-src/dict.asm          generated dictionary (98 words; tools/make_dict.py)
+src/dict.asm          generated dictionary (80 words + helper cfas; tools/make_dict.py)
 src/fixups.asm        generated relocation tables (tools/make_fixups.py)
 src/pins.asm          physical contract pins (M6)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
