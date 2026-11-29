@@ -39,7 +39,7 @@ jobs:
 
       - name: Verify release fingerprint
         run: |
-          echo "92e9545d2d70537bac3825d6b18693bd  build/synthetic.rom" | md5sum -c -
+          echo "9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom" | md5sum -c -
 
       - name: No generated drift
         run: |

@@ -46,7 +46,7 @@ from that font difference.
 | PHOBIA | card | 1.000 | 0.134 | **0.975** | 0 | **PASS** |
 | RIDE | card | 0.708 | 0.703 | **0.996** | 0 | **PASS** |
 | DRIVER | card | 0.516 | 0.037 | 0.922 | 2 | **PHASE** |
-| ONE | card | 0.275 | 0.192 | **0.977** | 0 | **PASS** |
+| ONE | card | 0.275 | 0.255 | **0.986** | 0 | **PASS** |
 | TOAD | card | 0.856 | 0.487 | 0.900 | 0 | **PHASE** |
 | SHOCK | card | 0.001 | 0.002 | **0.997** | 75 | **PASS** |
 
@@ -59,18 +59,18 @@ from that font difference.
 
 ## Interpretation
 
-- **Bouncing Bill is conformant.**  Code equality 0.995, 59 pixel-identical
+- **Bouncing Bill is conformant.**  Code equality 0.995, 58 pixel-identical
   frames.  The 96 extra pixels in the best oracle frame are one extra wall
   segment in a scrolled frame; the level scrolls at each kernel's own speed
   and the oracle catches a different phase.  A horizontal shift does not
-  improve it, and the 59 exact frames rule out a drawing bug.
+  improve it, and the 58 exact frames rule out a drawing bug.
 - **ClaustroPhobia is conformant at the code level (0.975).**  The earlier
   pixel gap is the font plus 19 differing cells: 13 are a one-character
   shift/digit in a row-10 status line, and 6 are the editor row.  The maze
   and layout match; there is no seed bug.  (Normalising `FRAMES`, zeroing
   the stack and copying the stock FP workspace were tried; the code metric
   explains the result without a seed.)
-- **RIDE (0.996), ONE (0.977) and SHOCK (0.997) match.**  SHOCK also has 75
+- **RIDE (0.996), ONE (0.986) and SHOCK (0.997) match.**  SHOCK also has 75
   pixel-identical frames even though its archived "playing" capture is the
   start screen.
 - **DRIVER (0.922) is a lifecycle phase.**  The stock oracle frame is

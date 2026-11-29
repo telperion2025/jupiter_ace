@@ -560,7 +560,7 @@ minutes, so the batch stays a probe rather than a unit test.
 **Deliverables.**
 - MIT licence (`LICENSE`) and a clean-room authorship header at the top of
   `src/rom.asm` and `src/kernel.asm`.
-- Release image md5 `92e9545d2d70537bac3825d6b18693bd` (8192 bytes) plus the
+- Release image md5 `9dc0b0fb6ed6fd19fc93b4f5bf36154f` (8192 bytes) plus the
   2×4K halves `build/synthetic-a.rom` / `build/synthetic-b.rom`.
 - `docs/synthetic-rom/hardware.md`: EPROM/EEPROM options, socket order,
   programming and boot check.
@@ -624,6 +624,7 @@ the M3/M5/M6 suite is 34 tests OK (1 skipped).
 | Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
 | Games run | M7 | `m7_games.py` | 12/12 PASS; ink/bbox vs stock |
 | Screen fidelity | post-M8 | `screen_conformance.py` | paired stock run: code grid + exact pixels |
+| Corpus compatibility | post-M8 | `corpus_audit.py` | 128/169 dictionaries load; 0 unrelocated |
 | Hardware + licence | M8 | 8K, 2×4K, `LICENSE`, `hardware.md` | fresh build boots; md5 recorded |
 
 ---
@@ -665,3 +666,5 @@ the M3/M5/M6 suite is 34 tests OK (1 skipped).
 | 2026-11-29 | Paired reference frames committed (`screenshots/paired/`) with `--paired-dir` mode; Bouncing Bill's 96-pixel gap explained as a scroll-phase artifact (59 exact frames). |
 | 2026-11-29 | Video stall model (TBD #2) added off by default with tests; `tools/rom_space.py` reports 0 free bytes before the font and keeps the `F+` pin inactive. |
 | 2026-11-29 | Screen conformance now compares the 32×24 character-code grid (font-independent). Five games PASS at ≥0.975 (BILL 0.995, RIDE 0.996, SHOCK 0.997, ONE 0.977, PHOBIA 0.975); DRIVER 0.922 / TOAD 0.900 are PHASE (game-over/scroll timing). Paired codes committed. |
+| 2026-11-29 | External corpus fetched (278 tapes, uncommitted). Fixed constant-dictionary relocation: FIX_DICT uses CODE_LOOKUP, so `$0FF5` dictionaries relocate; added PAD/PLOT/WORD/SAVE. Unknown headers 53→8, unknown cells 208→180; Hangman runs. |
+| 2026-11-29 | SYNTON+ banked 16 KB support in the emulator (port `$1F`, two 8 KB banks, snapshot) with tests; design for font-in-bank-1 + monitor. |

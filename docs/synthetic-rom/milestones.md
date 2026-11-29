@@ -271,7 +271,7 @@ real-hardware flash notes (EPROM/flash cart).
 **Status: COMPLETE 2026-11-29.** The ROM and repo are MIT-licensed
 (`LICENSE`) with a clean-room authorship header in `src/rom.asm` and
 `src/kernel.asm`.  Release image `build/synthetic.rom`: 8192 bytes, md5
-`92e9545d2d70537bac3825d6b18693bd`; `build/synthetic-a.rom`/`-b.rom` are
+`9dc0b0fb6ed6fd19fc93b4f5bf36154f`; `build/synthetic-a.rom`/`-b.rom` are
 the 4 KB halves for the stock two-socket layout.  `hardware.md` covers
 EPROM/EEPROM choices, socket order, programming and the boot check.  A
 fresh clone rebuilds byte-identically (`--check`) and boots in
@@ -285,8 +285,8 @@ character-code grid.  The code grid is font-independent: the clean-room font
 deliberately differs from the stock glyphs, so text screens cannot be
 pixel-identical without copying it.
 
-Results: BILL 0.995 (59 pixel-identical frames), RIDE 0.996, SHOCK 0.997,
-ONE 0.977, PHOBIA 0.975 — all **PASS**; DRIVER 0.922 and TOAD 0.900 are
+Results: BILL 0.995 (58 pixel-identical frames), RIDE 0.996, SHOCK 0.997,
+ONE 0.986, PHOBIA 0.975 — all **PASS**; DRIVER 0.922 and TOAD 0.900 are
 **PHASE** (game-over timing, scores and a one-column scroll phase, not
 rendering).  The old pixel-only 0.918/0.134 results were dominated by the
 font and a scroll phase.  Paired stock/SYNTON frames and code grids are in
@@ -298,6 +298,28 @@ The emulator's TBD #2 stall model is implemented as an off-by-default option
 numeric penalty still awaits hardware measurement.  `tools/rom_space.py`
 reports zero free bytes before the font and confirms `$1BB1` is occupied, so
 the physical contract pin stays inactive (`rom-space.md`).
+
+## Post-release — external corpus and SYNTON+
+
+The jupiter-ace.co.uk software archive was fetched into an external,
+uncommitted corpus (278 tapes; 169 `.tap` dictionaries).
+`probes/synthetic-rom/corpus_audit.py` loads each dictionary on SYNTON and
+flags load failures, unrelocated cells and unknown stock words.
+
+The first audit found a real loader bug: when the newest word is a constant
+(`$0FF5`), FIX_DICT's hard-coded stock-code whitelist rejected the whole
+dictionary, so nothing was relocated.  FIX_DICT now uses `CODE_LOOKUP`.
+`PAD`, `PLOT`, `WORD` and `SAVE` mappings were added.  Unknown headers fell
+53→8 and unknown cells 208→180; 128/169 dictionaries load (the 41 failures
+are largely tape-side — sampled ones fail on the stock ROM too).  Hangman
+now loads and runs.
+
+The remaining corpus words (`0>`, `VIS`, `ASCII`, `IN`/`OUT`, `DNEGATE`,
+`I'`, `RETYPE`, `F*`/`F/`) need space, so `synton-plus.md` proposes a banked
+16 KB image: 8 KB stock-compatible window, bank latch on port `$1F`, the
+font moved to bank 1, and a monitor.  The emulator's banked-ROM support and
+tests are implemented; the build and monitor are the next phase.  Corpus and
+design details are in `corpus.md` and `synton-plus.md`.
 
 ## Dependency graph
 

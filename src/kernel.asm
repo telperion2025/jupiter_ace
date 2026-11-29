@@ -748,6 +748,12 @@ P_J:
         LD HL,4
         JR pi_copy
 
+; PAD: the stock scratch address ($2701).
+P_PAD:
+        LD DE,$2701
+        RST $10
+        JP NEXT
+
 P_DO:
         RST $18
         CALL popbc
@@ -3152,35 +3158,17 @@ CL_NO:
 
 FIX_DICT:
         ; Our own SAVE writes our header code values.  A stock dictionary
-        ; still has DOCOLON/body-address/does> from the 1982 ROM.  Skip the
-        ; relocation entirely for our own tapes so our cfas are never stubbed.
+        ; still has DOCOLON/body-address/constant/does> code values from the
+        ; 1982 ROM.  Use the code-value table so every stock form is covered
+        ; (including $0FF5 constants), and skip relocation for our own tapes.
         LD HL,($3C4C)
         INC HL
         LD E,(HL)
         INC HL
         LD D,(HL)
-        LD A,D
-        CP $0E
-        JR NZ, FIXD_STOCKCHK
-        LD A,E
-        CP $C3
-        JP Z, FIXD_STOCK
-FIXD_STOCKCHK:
-        LD A,D
-        CP $0F
-        JR NZ, FIXD_STOCKCHK2
-        LD A,E
-        CP $F0
-        JP Z, FIXD_STOCK
-FIXD_STOCKCHK2:
-        LD A,D
-        CP $10
-        JR NZ, FIXD_OURS
-        LD A,E
-        CP $85
-        JP Z, FIXD_STOCK
-FIXD_OURS:
-        RET                     ; our own dictionary: nothing to relocate
+        EX DE,HL
+        CALL CODE_LOOKUP
+        RET NC                  ; not a stock code value: our dictionary
 FIXD_STOCK:
         LD HL,($3C4C)          ; latest word's length-field address
         LD (FIXL),HL

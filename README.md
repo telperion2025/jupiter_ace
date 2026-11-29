@@ -160,7 +160,7 @@ Status:
 - **Project SYNTON, M8 complete (release):** the clean-room ROM is packaged
   under the MIT licence (`LICENSE`), with a clean-room authorship header in
   `src/rom.asm`/`src/kernel.asm`.  `build/synthetic.rom` is 8192 bytes, md5
-  `92e9545d2d70537bac3825d6b18693bd`; `build/synthetic-a.rom` and
+  `9dc0b0fb6ed6fd19fc93b4f5bf36154f`; `build/synthetic-a.rom` and
   `build/synthetic-b.rom` are the 4 KB halves for the stock two-socket
   layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
   the boot check.  A fresh clone rebuilds byte-identically and boots in
@@ -169,13 +169,25 @@ Status:
   screen_conformance.py` runs the stock ROM and SYNTON through the same
   script and compares pixels **and** the 32×24 character-code grid (the
   latter is font-independent).  Five games reach ≥0.975 code equality:
-  BILL 0.995 (59 pixel-identical frames), RIDE 0.996, ONE 0.977, SHOCK
+  BILL 0.995 (58 pixel-identical frames), RIDE 0.996, ONE 0.986, SHOCK
   0.997 and PHOBIA 0.975.  DRIVER (0.922) and TOAD (0.900) differ only in
   animation/lifecycle phase (game-over timing, scores, one-column scroll).
   Pixel-exact text screens are bounded by the clean-room font.  Paired
   stock/SYNTON references are committed under `screenshots/paired/`, and
   `--paired-dir` compares without the stock ROM; see
   `docs/synthetic-rom/conformance.md`.
+- **External corpus (post-release):** the jupiter-ace.co.uk software archive
+  was fetched into an external, uncommitted corpus (278 tapes).  Auditing
+  every `.tap` dictionary found a real loader bug: dictionaries whose newest
+  word is a constant (`$0FF5`) were misclassified as ours and not relocated.
+  FIX_DICT now uses `CODE_LOOKUP`; `PAD`, `PLOT`, `WORD` and `SAVE` were also
+  mapped.  Unknown headers fell 53→8 and unknown cells 208→180; Hangman now
+  loads and runs.  See `docs/synthetic-rom/corpus.md`.
+- **SYNTON+ (proposed):** a banked 16 KB image (8 KB window, bank latch on
+  port `$1F`, font moved to bank 1, monitor) to give the remaining corpus
+  words room without breaking the stock map.  Emulator bank support and
+  tests are in place; the build/monitor is the next phase.  Design in
+  `docs/synthetic-rom/synton-plus.md`.
 
 
 ## Layout
@@ -209,10 +221,11 @@ capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
 probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape,
-                      contract-audit and screen-conformance probes
+                      contract-audit, screen-conformance and corpus audits
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/rom_space.py    free-space and pin-address report from the listing
+tools/fetch_corpus.py fetch the external software archive (not committed)
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
 src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan
@@ -228,7 +241,7 @@ build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
-                      release and screen-conformance notes
+                      release, screen-conformance, corpus and SYNTON+ notes
 build/gorillas.tap    generated Gorillas dictionary (our own code)
 ```
 
@@ -240,6 +253,8 @@ python run_headless.py <rom.bin> --frames 120 --screen
 python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python3 probes/synthetic-rom/m6_audit.py build/synthetic.rom  # contract audit
 python3 probes/synthetic-rom/screen_conformance.py --stock-rom <rom.bin>  # screen diff
+python3 tools/fetch_corpus.py                    # external archive -> ../jupiter_ace-corpus
+python3 probes/synthetic-rom/corpus_audit.py ../jupiter_ace-corpus/catalog.json
 python3 tools/rom_space.py build/synthetic.lst   # free bytes before the font
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --size 8192 --pad --pins src/pins.asm \

@@ -40,7 +40,8 @@ plumbing point.
 
 from typing import Optional
 
-ROM_SIZE = 0x2000          # 8 KB
+ROM_SIZE = 0x2000          # 8 KB stock window
+ROM16_SIZE = 0x4000        # SYNTON+ banked image (two 8 KB banks)
 SCREEN_SIZE = 0x400         # 1 KB window (768 visible bytes + workspace)
 CHAR_SIZE = 0x400           # 1 KB: 128 glyphs x 8 bytes
 USER_SIZE = 0x400            # 1 KB canonical user RAM
@@ -65,11 +66,17 @@ class AceBus:
 
     def __init__(self, rom: bytes, ram_pack_kb: int = 0,
                  strict_echoes: bool = False) -> None:
-        if len(rom) != ROM_SIZE:
-            raise ValueError(f"ROM image must be exactly {ROM_SIZE} bytes, got {len(rom)}")
+        if len(rom) not in (ROM_SIZE, ROM16_SIZE):
+            raise ValueError(
+                f"ROM image must be {ROM_SIZE} or {ROM16_SIZE} bytes, "
+                f"got {len(rom)}")
         if ram_pack_kb not in (0, 16, 32, 48):
             raise ValueError("ram_pack_kb must be one of 0, 16, 32, 48")
         self.rom = bytes(rom)
+        # SYNTON+ banked ROM: bit 0 of port $1F selects the visible 8 KB
+        # bank at $0000-$1FFF.  Reset leaves bank 0 selected, so the stock
+        # 8 KB image boots unchanged.
+        self.rom_bank = 0
         self.screen = bytearray(SCREEN_SIZE)      # 1 KB screen store
         self.charram = bytearray(CHAR_SIZE)      # 1 KB char generator store
         self.userram = bytearray(USER_SIZE)      # 1 KB user RAM store
@@ -165,6 +172,8 @@ class AceBus:
     # floats high / is swallowed.
     def port_in(self, port: int) -> int:
         port &= 0xFFFF
+        if (port & 0xFF) == 0x1F:
+            return 0xFE | (self.rom_bank & 1)
         if (port & 0xFF) == 0xFE:
             hi = (port >> 8) & 0xFF
             if hi in self.KEY_ROW_ADDR:
@@ -249,6 +258,10 @@ class AceBus:
         tape signal for recorders; ``speaker_level`` the diaphragm.
         """
         port &= 0xFFFF
+        if (port & 0xFF) == 0x1F:
+            if len(self.rom) == ROM16_SIZE:
+                self.rom_bank = value & 1
+            return                       # SYNTON+ bank latch
         if (port & 0xFF) != 0xFE:
             return                       # no other port block is decoded
         self.tape_level = (port >> 11) & 1
@@ -284,7 +297,7 @@ class AceBus:
         if addr >= self.exp_base:
             return self._exp_read(addr)
         if addr < ROM_SIZE:
-            return self.rom[addr]
+            return self.rom[(self.rom_bank << 13) + addr]
         store, off, cpu_priority = self._decode(addr)
         if store == "screen":
             self.cpu_priority_hits += 1 if cpu_priority else 0

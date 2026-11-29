@@ -110,6 +110,7 @@ class AceMachine:
             "ix": c.ix, "iy": c.iy, "sp": c.sp, "pc": c.pc,
             "i": c.i, "r": c.r, "iff1": c.iff1, "iff2": c.iff2,
             "im": c.im, "halted": c.halted,
+            "rom_bank": self.bus.rom_bank,
             "screen": bytes(self.bus.screen),
             "charram": bytes(self.bus.charram),
             "userram": bytes(self.bus.userram),

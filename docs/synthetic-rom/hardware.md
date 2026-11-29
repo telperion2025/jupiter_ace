@@ -18,7 +18,7 @@ The two halves are the low and high halves of the 8 KB image in that order.
 Release fingerprint:
 
 ```
-md5 92e9545d2d70537bac3825d6b18693bd  build/synthetic.rom
+md5 9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom
 ```
 
 ## Building from source
@@ -71,6 +71,18 @@ At the prompt: `1 2 + .` prints `3`, and `VLIST` lists the dictionary.
 - Base 3 KB RAM is enough for the ROM and the demos/games.  Gorillas needs a
   16 KB RAM pack (a 32 KB dictionary does not fit the stock 1 KB).
 - No other hardware modification is required beyond the ROM device(s).
+
+## SYNTON+ 16 KB banked option
+
+The standard image is 8 KB.  A development variant maps two 8 KB banks into
+`$0000-$1FFF`; a write to port `$1F` selects the bank (`OUT ($1F),A`,
+bit 0), and reset leaves bank 0 selected so the stock-compatible image boots
+unchanged.  Hardware: a 27C128/28C256 with A13 from a 74HC273/574 latch
+decoded from the port.  Bank 1 carries the monitor and, in the 16K build, the
+1 KB font (copied to RAM at boot), freeing `$1C00-$1FFF` in bank 0 for extra
+words.  The emulator accepts a 16 KB image (`rom_bank` on port `$1F`); the
+design and monitor plan are in `synton-plus.md`.  `build/synthetic.rom`
+remains the stock-compatible release.
 
 ## Licence and provenance
 

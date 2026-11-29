@@ -44,6 +44,7 @@ H_LOOP: DEFW P_LOOP
 H_LEAVE: DEFW P_SLEAVE
 H_PLOOP: DEFW P_PLOOP
 H_J: DEFW P_J
+H_PAD: DEFW P_PAD
 W_EXIT EQU H_EXIT-1
 W_LIT EQU H_LIT-1
 W_BRANCH EQU H_BRANCH-1
@@ -58,9 +59,11 @@ FIX_TAB:
         DEFW $00AB, H_ABORT
         DEFW $0460, H_HERE
         DEFW $048A, H_BASE
+        DEFW $0499, H_PAD
         DEFW $04B6, H_EXIT
         DEFW $0506, H_LINE
         DEFW $058C, H_QUERY
+        DEFW $05AB, H_WORD
         DEFW $062D, H_VLIST
         DEFW $063D, H_FIND
         DEFW $06A9, H_NUMBER
@@ -95,6 +98,7 @@ FIX_TAB:
         DEFW $0A95, H_CR
         DEFW $0AA3, W_EMIT+1
         DEFW $0B19, W_AT+1
+        DEFW $0B4A, W_PLOT+1
         DEFW $0B98, W_BEEP+1
         DEFW $0BDB, W_INKEY+1
         DEFW $0C0D, W_ABS+1
@@ -143,6 +147,7 @@ FIX_TAB:
         DEFW $1396, H_STRING
         DEFW $13F0, H_EXIT
         DEFW $1610, H_STOP
+        DEFW $1934, W_SAVE+1
         DEFW $1954, H_BLOAD
         DEFW $1BB1, H_FPLUS
         DEFW $FFFF, 0
@@ -152,5 +157,6 @@ CODE_TAB:
         DEFW $0EC3, DOCOLON
         DEFW $0FEC, P_DOBODY
         DEFW $0FF0, P_DOBODY
+        DEFW $0FF5, P_DOCONST
         DEFW $1085, P_DOBODY
         DEFW $FFFF, 0

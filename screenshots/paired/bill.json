@@ -5,7 +5,7 @@
  "stock_iou": 1.0,
  "synton_iou": 0.9178082191780822,
  "code_equality": 0.9947916666666666,
- "exact_pixel_frames": 59,
+ "exact_pixel_frames": 58,
  "stock_frame": 213,
  "synton_frame": 60,
  "stock_ink": 1072,

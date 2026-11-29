@@ -91,6 +91,7 @@ HELPERS = {
     "H_LEAVE": "P_SLEAVE",
     "H_PLOOP": "P_PLOOP",
     "H_J": "P_J",
+    "H_PAD": "P_PAD",
 }
 
 # stock code-field address -> our expression (code-field address)
@@ -106,17 +107,23 @@ INTERNAL = {
     0x128D: "H_SQBRANCH",      # ?branch code field
     0x129F: "H_NOP",           # one-pop: continue the current thread
     0x12A4: "H_NOP",           # one-pop: continue the current thread
+    0x0499: "H_PAD",           # PAD: scratch address $2701
+    0x05AB: "H_WORD",          # WORD
+    0x0B4A: "W_PLOT+1",        # PLOT
     0x1302: "H_J",             # J: outer loop index
     0x1323: "H_SDO",           # stock (DO): no inline offset
     0x1332: "H_SLOOP",         # stock (LOOP) offset base
     0x133C: "H_PLOOP",         # stock (+LOOP): adds n, may descend
-    0x1610: "H_STOP",          # docolon-typed internal, not on a live path
+    0x1610: "H_STOP",
+    0x1934: "W_SAVE+1",         # SAVE          # docolon-typed internal, not on a live path
 }
 
 # Stock header code values -> our code addresses.  These are code addresses,
 # not code-field addresses (they live in the code field itself).
 CODE_VALUES = {
     0x0EC3: "DOCOLON",
+    0x0FF5: "P_DOCONST",   # constant: push the body cell
+
     0x0FF0: "P_DOBODY",
     0x0FEC: "P_DOBODY",   # JR to the same body-address action
     0x1085: "P_DOBODY",
