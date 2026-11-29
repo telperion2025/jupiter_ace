@@ -3465,12 +3465,24 @@ FIXW_NEXT:
 FIXD_END:
         RET
 
+IFDEF SYNTON16
+        INCLUDE "kernel16.asm"
+ENDIF
+
 ; ---------------------------------------------------------------------------
 ; M6 tables first, then the dictionary, so the stock pin area $1BB1 stays
 ; free.  The tables reference the dictionary labels symbolically.
 M6_CODE_END:
         ORG M6_CODE_END+$10
+IFDEF SYNTON16
+        INCLUDE "fixups16.asm"
+ELSE
         INCLUDE "fixups.asm"
+ENDIF
 M6_TABLES_END:
         ORG M6_TABLES_END+$10
+IFDEF SYNTON16
+        INCLUDE "dict16.asm"
+ELSE
         INCLUDE "dict.asm"
+ENDIF

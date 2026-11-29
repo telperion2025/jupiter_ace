@@ -414,9 +414,17 @@ class Assembler:
         self.data = bytearray()
 
     # ---- source loading ------------------------------------------------
-    def _read_lines(self, path: str, seen: Optional[List[str]] = None):
-        """Expand INCLUDEs into (file, number, text) tuples."""
+    def _read_lines(self, path: str, seen: Optional[List[str]] = None,
+                    state: Optional[dict] = None):
+        """Expand INCLUDEs and conditionals into (file, number, text) tuples.
+
+        Conditionals: IFDEF name / IFNDEF name / ELSE / ENDIF.  A name counts
+        as defined once an EQU line assigning it has been seen in an active
+        branch (the prelude ``SYNTON16 EQU 1`` is the intended use).
+        """
         seen = seen or []
+        state = state or {"defined": set(), "cond": []}
+        base = len(state["cond"])
         apath = os.path.abspath(path)
         if apath in seen:
             raise AsmError(f"recursive INCLUDE of {path!r}")
@@ -426,15 +434,49 @@ class Assembler:
                 raw = fh.readlines()
         except OSError as exc:
             raise AsmError(f"cannot read {path!r}: {exc}")
+
+        def active():
+            return all(p and c for p, c in state["cond"])
+
         for n, line in enumerate(raw, 1):
             line = line.rstrip("\r\n")
             instr = self._strip_comment(line)
+            m = re.match(r'^\s*IFDEF\s+(\w+)\s*$', instr, re.I)
+            if m:
+                parent = active()
+                state["cond"].append(
+                    (parent, m.group(1).upper() in state["defined"]))
+                continue
+            m = re.match(r'^\s*IFNDEF\s+(\w+)\s*$', instr, re.I)
+            if m:
+                parent = active()
+                state["cond"].append(
+                    (parent, m.group(1).upper() not in state["defined"]))
+                continue
+            if re.match(r'^\s*ELSE\s*$', instr, re.I):
+                if not state["cond"]:
+                    raise AsmError("ELSE without IFDEF")
+                parent, taken = state["cond"][-1]
+                state["cond"][-1] = (parent, not taken)
+                continue
+            if re.match(r'^\s*ENDIF\s*$', instr, re.I):
+                if not state["cond"]:
+                    raise AsmError("ENDIF without IFDEF")
+                state["cond"].pop()
+                continue
+            if not active():
+                continue
+            m = re.match(r'^\s*(\w+)\s+EQU\s+', instr, re.I)
+            if m:
+                state["defined"].add(m.group(1).upper())
             m = re.match(r'^\s*INCLUDE\s+"([^"]+)"\s*$', instr, re.I)
             if m:
                 inc = os.path.join(os.path.dirname(path) or ".", m.group(1))
-                lines.extend(self._read_lines(inc, seen + [apath]))
+                lines.extend(self._read_lines(inc, seen + [apath], state))
             else:
                 lines.append((path, n, line))
+        if len(state["cond"]) != base:
+            raise AsmError(f"unterminated IFDEF in {path!r}")
         return lines
 
     @staticmethod

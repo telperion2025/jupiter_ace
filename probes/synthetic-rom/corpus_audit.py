@@ -27,9 +27,12 @@ sys.path.insert(0, os.path.join(REPO, "probes", "gorillas"))
 from ace import tape                              # noqa: E402
 import m6_audit as A                              # noqa: E402
 
-ROM_PATH = os.path.join(REPO, "build", "synthetic.rom")
-FIXUPS = os.path.join(REPO, "src", "fixups.asm")
-MAP = os.path.join(REPO, "build", "synthetic.map")
+ROM_PATH = os.environ.get("CORPUS_ROM",
+                          os.path.join(REPO, "build", "synthetic.rom"))
+FIXUPS = os.environ.get("CORPUS_FIXUPS",
+                        os.path.join(REPO, "src", "fixups.asm"))
+MAP = os.environ.get("CORPUS_MAP",
+                     os.path.join(REPO, "build", "synthetic.map"))
 
 G = {}
 
@@ -115,15 +118,33 @@ def main():
     ap.add_argument("catalog", nargs="?",
                     default="jupiter_ace-corpus/catalog.json")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--rom", default="")
+    ap.add_argument("--map", default="")
+    ap.add_argument("--fixups", default="")
+    ap.add_argument("--only", default="")
     args = ap.parse_args()
+    global ROM_PATH, MAP, FIXUPS
+    if args.rom:
+        ROM_PATH = args.rom
+        os.environ["CORPUS_ROM"] = args.rom
+    if args.map:
+        MAP = args.map
+        os.environ["CORPUS_MAP"] = args.map
+    if args.fixups:
+        FIXUPS = args.fixups
+        os.environ["CORPUS_FIXUPS"] = args.fixups
     cat = json.load(open(args.catalog))
+    base = os.path.dirname(os.path.abspath(args.catalog))
     taps = {}
     for c in cat:
         if c["file"].lower().endswith(".tap"):
             taps.setdefault(c["sha256"], c)
     tasks = []
     for sha, c in taps.items():
-        raw = open(c["path"], "rb").read()
+        raw_path = c["path"]
+        if not os.path.isabs(raw_path):
+            raw_path = os.path.join(base, raw_path)
+        raw = open(raw_path, "rb").read()
         try:
             blocks = list(tape.tap_blocks(raw))
         except Exception:
@@ -133,7 +154,13 @@ def main():
                 continue
             name = payload[1:11].decode("ascii", "replace").strip()
             if name:
-                tasks.append((c["path"], name, sha))
+                path = c["path"]
+                if not os.path.isabs(path):
+                    path = os.path.join(base, path)
+                tasks.append((path, name, sha))
+    if args.only:
+        names = {x.strip().upper() for x in args.only.split(",") if x.strip()}
+        tasks = [t for t in tasks if t[1].upper() in names]
     print(f"tapes={len(taps)} dictionaries={len(tasks)}", flush=True)
     workers = args.workers
     results = []

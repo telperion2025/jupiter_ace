@@ -156,3 +156,7 @@ TRAMPJ_CODE_END:
 MSG_BANNER:
         DB "SYNTON+ MON",13,10
         DB "D=DUMP R=RETURN",13,10,0
+
+; Bank 1 also carries the 1 KB font, copied to RAM by the bank-0 boot.
+        ORG $1C00
+        INCLUDE "font.asm"

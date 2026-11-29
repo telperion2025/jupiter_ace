@@ -30,16 +30,15 @@ def main(argv=None):
     ap.add_argument("--sym-dir", default=os.path.join(ROOT, "build"))
     args = ap.parse_args(argv)
 
-    bank0 = bytearray(open(args.bank0, "rb").read())
-    if len(bank0) != BANK:
-        print("error: bank 0 must be exactly 8192 bytes", file=sys.stderr)
+    # Bank 0 is the 16K kernel (font removed, extra words in $1C00-$1FFF).
+    res0 = assemble_file(os.path.join(ROOT, "src", "rom16.asm"))
+    end0 = res0.origin + len(res0.data)
+    if end0 > BANK:
+        print("error: bank 0 exceeds 8 KB", file=sys.stderr)
         return 1
-
-    sym = {}
-    for line in open(os.path.join(args.sym_dir, "synthetic.sym")):
-        p = line.split()
-        if len(p) == 2:
-            sym[p[1]] = int(p[0], 16)
+    bank0 = bytearray(BANK)
+    bank0[res0.origin:end0] = res0.data
+    sym = res0.symbols
     need = {"EMIT": "EMIT_ADDR", "CLS": "CLS_ADDR",
             "KEYSCAN": "KEYSCAN_ADDR", "FORTH": "FORTH_ADDR",
             "CRLF": "CRLF_ADDR"}
@@ -66,7 +65,12 @@ def main(argv=None):
     image = bytes(bank0) + bytes(bank1)
     with open(args.out, "wb") as fh:
         fh.write(image)
+    sym_path = os.path.join(args.sym_dir, "synthetic-16k.sym")
+    with open(sym_path, "w") as fh:
+        for name, value in sorted(res0.symbols.items(), key=lambda kv: kv[1]):
+            fh.write(f"{value:04X} {name}\n")
     print(f"{args.out}: {len(image)} bytes, md5 {hashlib.md5(image).hexdigest()}")
+    print(f"{sym_path}: {len(res0.symbols)} symbols")
     return 0
 
 

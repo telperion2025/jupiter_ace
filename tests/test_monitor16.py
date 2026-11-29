@@ -5,8 +5,12 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "probes", "gorillas"))
+sys.path.insert(0, os.path.join(ROOT, "probes", "synthetic-rom"))
 
 from ace.machine import AceMachine                 # noqa: E402
+from ace_drive import Ace                           # noqa: E402
+import m6_audit as A                                # noqa: E402
 from tools import build_16k                        # noqa: E402
 
 ROM16 = os.path.join(ROOT, "build", "synthetic-16k.rom")
@@ -39,6 +43,17 @@ class TestMonitor16(unittest.TestCase):
         m.run(300)
         self.assertEqual(m.bus.rom_bank, 0)
         self.assertLess(m.cpu.pc, 0x2000)   # back in the bank-0 interpreter
+
+    def test_mon_word_and_zero_greater(self):
+        self.assertEqual(build_16k.main([]), 0)
+        ace = Ace(open(ROM16, "rb").read())
+        ace.m.run(120)
+        A.fast_line(ace, "5 0> ."); ace.m.run(60)
+        self.assertIn("1", A.text(ace))
+        A.fast_line(ace, "0 0> ."); ace.m.run(60)
+        self.assertIn("0", A.text(ace))
+        A.fast_line(ace, "MON"); ace.m.run(60)
+        self.assertIn("SYNTON+ MON", A.text(ace))
 
 
 if __name__ == "__main__":

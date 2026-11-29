@@ -3858,6 +3858,7 @@
         FIXD_END:
 1706  C9                     RET
         
+        
         ; ---------------------------------------------------------------------------
         ; M6 tables first, then the dictionary, so the stock pin area $1BB1 stays
         ; free.  The tables reference the dictionary labels symbolically.

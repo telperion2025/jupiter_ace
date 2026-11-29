@@ -117,12 +117,33 @@ cls:
         LD (YCOORD),A
         RET
 
+IFDEF SYNTON16
+; 16 KB build: the font lives in bank 1 at $1C00.  Copy a trampoline to the
+; screen pad, switch to bank 1, copy the font to RAM, switch back.
+fontcopy:
+        LD HL,FONT16_TRAMP
+        LD DE,$2700
+        LD BC,FONT16_TRAMP_END-FONT16_TRAMP
+        LDIR
+        CALL $2700
+        RET
+FONT16_TRAMP:
+        DB $3E,$01,$D3,$1F      ; LD A,1 / OUT ($1F),A
+        DB $21,$00,$1C          ; LD HL,$1C00 (bank 1)
+        DB $11,$00,$2C          ; LD DE,$2C00
+        DB $01,$00,$04          ; LD BC,1024
+        DB $ED,$B0              ; LDIR
+        DB $3E,$00,$D3,$1F      ; LD A,0 / OUT ($1F),A
+        DB $C9                  ; RET
+FONT16_TRAMP_END:
+ELSE
 fontcopy:
         LD HL,FONT
         LD DE,$2C00
         LD BC,1024
         LDIR
         RET
+ENDIF
 
 ; EMIT: A -> (SCRPOS), advance, wrap at the bottom of the screen.
 emit:
@@ -396,5 +417,7 @@ SHIFTTAB:
 ; ---------------------------------------------------------------------------
 ; Character set, exactly 1 KB
 ; ---------------------------------------------------------------------------
+IFNDEF SYNTON16
         ORG $1C00
         INCLUDE "font.asm"
+ENDIF

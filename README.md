@@ -183,12 +183,14 @@ Status:
   FIX_DICT now uses `CODE_LOOKUP`; `PAD`, `PLOT`, `WORD` and `SAVE` were also
   mapped.  Unknown headers fell 53→8 and unknown cells 208→180; Hangman now
   loads and runs.  See `docs/synthetic-rom/corpus.md`.
-- **SYNTON+ (prototype working):** a banked 16 KB image (8 KB window, bank
-  latch on port `$1F`) with a bank-1 monitor.  `tools/build_16k.py` builds
-  `build/synthetic-16k.rom`; the patched `RST $30` enters the monitor (`D`
-  dump, `R` return to Forth), tested by `tests/test_monitor16.py`.  Moving
-  the font to bank 1 (freeing 1 KB for the remaining corpus words) and a
-  `MON`/`CALL` word are the next phase.  Design in
+- **SYNTON+ (complete):** a banked 16 KB image (8 KB window, bank latch on
+  port `$1F`) with the font in bank 1 and a bank-1 monitor.  Bank 0 uses
+  `$1C00-$1FFF` for `MON` and the corpus words `0>`, `VIS`, `ASCII`, `IN`,
+  `OUT`, `DNEGATE`, `I'`, `RETYPE`.  `MON` enters the monitor (`D` dump,
+  `R` return to Forth).  `tools/build_16k.py` builds
+  `build/synthetic-16k.rom` (md5 `8f43000e…`); `tests/test_monitor16.py`
+  covers the font copy, monitor, `MON` and `0>`.  Remaining optional work:
+  floating point, `BSAVE`/`BLOAD`, TZX-only tapes.  Design in
   `docs/synthetic-rom/synton-plus.md`.
 
 
@@ -228,7 +230,11 @@ tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/rom_space.py    free-space and pin-address report from the listing
 tools/fetch_corpus.py fetch the external software archive (not committed)
-tools/build_16k.py    build the 16K banked image + bank-1 monitor
+tools/build_16k.py    build the 16K banked image + bank-1 monitor + font
+src/rom16.asm         SYNTON+ bank 0 (same kernel, font moved to bank 1)
+src/kernel16.asm      SYNTON+ primitives (0>, VIS, IN, OUT, DNEGATE, MON)
+src/dict16.asm        generated dictionary for SYNTON+ (80 words)
+src/fixups16.asm      generated relocation tables for SYNTON+
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
 src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan

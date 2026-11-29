@@ -70,8 +70,9 @@ both banks can be added later for cross-bank helpers.
 6. Regression: 198 tests, M6 audit, M7 batch, paired conformance; update
    md5/CI/docs.
 
-**Status: prototype working.**  The emulator accepts a 16 KB image, bank
-selection works, and the bank-1 monitor runs:
+**Status: complete for the first SYNTON+ scope.**  The emulator accepts a
+16 KB image, bank selection works, the font lives in bank 1, and the bank-1
+monitor runs:
 
 - bank-0 entry: the 16 KB build patches `RST $30` (`$0030`) with
   `LD A,1 / OUT ($1F),A`; the next fetch continues at `$0034` in bank 1
@@ -83,6 +84,14 @@ selection works, and the bank-1 monitor runs:
 - implemented commands: `D` dump `$3C00-$3C3F` in hex, `R` return to Forth.
   Keyboard interrupts are disabled in the monitor and re-enabled on return;
   the key is released before returning so it does not echo.
+- the 1 KB font is in bank 1 at `$1C00`; the bank-0 boot copies a trampoline
+  to the screen pad, switches banks, copies the font to `$2C00`, and switches
+  back.  Bank 0 therefore uses `$1C00-$1FFF` for code/dictionary.
+- bank 0 now carries `MON` (`P_MON` jumps to the patched `RST $30`), plus the
+  corpus words `0>`, `VIS`, `ASCII` (no-op), `IN`, `OUT`, `DNEGATE`, `I'`
+  and `RETYPE` (no-op), with stock code fields mapped to their helpers in
+  `fixups16.asm`.  The dictionary ends at `$1D02`; about 750 bytes remain
+  before `$2000`.
 
 Build and test:
 
@@ -91,8 +100,10 @@ python3 tools/build_16k.py         # build/synthetic-16k.rom (16 KB)
 python3 -m unittest tests.test_monitor16
 ```
 
-Next: move the 1 KB font to bank 1 (free `$1C00-$1FFF` in bank 0) and add a
-`MON`/`CALL` word so the monitor is reachable from Forth without setting PC.
+Remaining optional work: floating point (`F*`, `F/`, `SIN`…), byte-file
+`BSAVE`/`BLOAD`, and the TZX-only corpus tapes.
 
-The 8 KB image remains the stock-compatible release; `synthetic-16k.rom` is
-the development/SYNTON+ image.
+The 8 KB image remains the stock-compatible release (md5
+`9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
+`8f43000e…`).  `python3 -m unittest tests.test_monitor16` builds and checks
+the monitor, the `MON` word and `0>`.
