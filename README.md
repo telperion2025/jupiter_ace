@@ -135,9 +135,12 @@ Status:
   jumped to 0; Bouncing Bill no longer resets. Headerless branch
   operands (`$1271`/`$1288`/`$128D`) were being stubbed as unknown cells;
   the walker now treats the whole `$1271-$128D` cfa range as branch-like.
-  Bouncing Bill and ClaustroPhobia now both stay running for 300+ frames
-  (SPARE `$3F83`/`$3FA2`). Remaining: game start/input and the lower ink
-  counts; demo entries still need recovery; ROM is at the font.
+  Bouncing Bill and ClaustroPhobia now both stay running and draw. Current
+  game matrix: **3 PASS** (Bouncing Bill 960 px vs stock 1072,
+  ClaustroPhobia 278 vs 249, Road Toad 6273), **4 PARTIAL** (Death Ride,
+  Drunk Driver, Fire One, Shell Shock), 0 FAIL. Remaining: lower ink/visual
+  fidelity on the four partials, Fire One reports `?`, demo entries still
+  need recovery; ROM is at the font.
 
 
 ## Layout
