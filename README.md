@@ -29,6 +29,11 @@ Status:
   display backend so everything is testable headless. Verified against the
   real ROM: types on the Forth prompt and the kernel answers `ok`.
   (The actual pygame window needs a machine with pygame installed.)
+- **Stage 3 (logic complete):** character-RAM redefinition and the chunky
+  `PLOT`/`UNPLOT` paths, verified against the real ROM by
+  `probes/stage3_chars.py` (10/10: `C!` glyph redefinition, `$2800`/`$2C00`
+  mirror alias, normal and inverse rendering, PLOT set/unset/quadrants/
+  corners). Screenshot: `screenshots/stage3-char-ram-plot.svg`.
 - **Stage 4 (logic complete):** cassette codec (`ace/tape.py`) with the
   tape law measured from the real ROM's write routine at $1820: pilot
   2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T

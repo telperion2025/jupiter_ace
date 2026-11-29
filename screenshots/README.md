@@ -57,6 +57,21 @@ python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-08
 python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
 ```
 
+## Stage 3 — character RAM + PLOT
+
+The stock ROM redefining a glyph from Forth, rendering it in normal and
+inverse video, and drawing on the 64x48 chunky grid with `PLOT`:
+
+| File | Moment |
+| --- | --- |
+| `stage3-char-ram-plot.svg` | `Z` redefined via `C!` with a solid top row (then emitted four times), plus a diagonal drawn with `PLOT` |
+
+Regenerate with:
+
+```
+python3 probes/stage3_chars.py <rom.bin> --svg screenshots/stage3-char-ram-plot.svg
+```
+
 ## Gorillas
 
 The from-scratch Ace Forth game (`probes/gorillas/gorillas.fth`), captured
