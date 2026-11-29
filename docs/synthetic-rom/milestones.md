@@ -176,6 +176,46 @@ trampolines), fill gaps with kernel/util words, keep a build-time link map.
   addresses dispatch to pinned implementations.
 - **Effort:** 2-3 sessions (sized by M0's N; risk: pinned neighbours crowd the 8 KB).
 
+**Status: COMPLETE 2026-11-29, hybrid policy.** The ROM answers every live
+contract reference two ways:
+
+- **Relocation at LOAD (88 addresses).** `tools/make_fixups.py` turns
+  `contract.json` into `src/fixups.asm`: stock code-field -> our code-field
+  pairs plus three stock header-code translations (DOCOLON, body-address,
+  does>). Our `LOAD` walks the loaded dictionary, rewrites header code fields
+  and colon-thread cells, and skips the inline operands of LIT, BRANCH,
+  ?BRANCH, STRING, (DO), (LOOP) and (LEAVE). Five M0 "internal" addresses are
+  header/data noise and are deliberately not rewritten.
+- **Physical pins (machinery present, none active).** `src/pins.asm` uses
+  `PIN <stock>, <our code>`; `build_rom.py --pins` resolves the symbol,
+  refuses any overlap with emitted code, and writes
+  `build/synthetic.pins`. The M6 dictionary now fills the ROM to the font at
+  `$1C00`, so the only named contract address above the dictionary, `F+` at
+  `$1BB1`, falls inside a word body. The pin is left inactive and `F+` is
+  relocated instead; a future layout pass can reserve a hole at a word
+  boundary.
+
+Supporting work: `LOAD` searches past non-matching tape blocks (games are the
+second dictionary), `QUERY` is callable and returns after one line, and 23
+stock words were implemented (CLS, QUERY, LINE, PICK, ROLL, U<, U*, D+, CALL,
+LEAVE, BLOAD, F+, ABORT, FAST, SLOW, INVIS, VLIST, pictured numeric).  The
+walker also understands the stock thread forms that a naive parser misses:
+stk-data (a one-byte literal that flips alignment), `(DO)` with no inline
+operand, and `(LOOP)`/`(LEAVE)` offsets relative one byte earlier than ours.
+It detects our own tapes from the header code value and stubs unresolved
+stock cells instead of executing an unrelated address.  The character ROM
+gained the eight stock block patterns at `$00-$1F` (four copies), so PLOT and
+game walls are visible.
+
+**Acceptance:** `probes/synthetic-rom/m6_audit.py` loads every preserved
+dictionary through the synthetic ROM and checks headers, thread cells, pins
+and table coverage. **Gate PASS on all 20 dictionaries**; ClaustroPhobia runs from
+`LOAD PHOBIA` through `P` to the Speed prompt and draws its full-screen maze
+after `3`. The machine-code CODE words used by Bouncing Bill and FireOne
+(five across the collection) remain the M7 compatibility frontier; they call
+stock ROM entry points directly.
+
+
 ## M7 — Per-tape game acceptance
 
 Each preserved program: cold boot synthetic ROM → LOAD → entry word → plays like the

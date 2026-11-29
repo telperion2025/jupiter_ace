@@ -202,6 +202,10 @@ class TestErrors(unittest.TestCase):
     def test_ld_hl_hl(self):
         self.assert_fails("LD (HL),(HL)", "halt")
 
+    def test_org_backwards(self):
+        # A backward ORG used to overlap emitted bytes silently.
+        self.assert_fails("ORG $100\nNOP\nORG $80\nNOP", "backwards")
+
 
 def run_program(code, max_steps=2000):
     bus = Bus()

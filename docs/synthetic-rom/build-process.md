@@ -18,7 +18,7 @@ the earlier design docs specify.
 | M3 | Forth kernel (NEXT, stacks, dictionary, core words) | **implemented** (`src/kernel.asm`, `src/dict.asm`) |
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | **implemented** (`src/kernel.asm`, `src/rom.asm`) |
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | **implemented** (SAVE/LOAD; `src/kernel.asm`) |
-| M6 | pin the contract addresses (T2) | planned |
+| M6 | pin/relocate the contract addresses (T2) | **implemented** (hybrid: `src/fixups.asm`, `src/pins.asm`) |
 | M7 | per-tape game acceptance against stock-ROM oracles | planned |
 | M8 | packaging: 8K image, 2×4K split, licence, hardware notes | planned |
 
@@ -83,7 +83,7 @@ the listing to the ROM's directory.
 | Contract table | `docs/synthetic-rom/contract.md` | M0 extractor | Markdown | yes |
 | Contract data | `docs/synthetic-rom/contract.json` | M0 extractor | JSON | yes |
 | Assembler | `tools/asm.py` | M1 | Python (stdlib) | yes |
-| ROM source | `src/rom.asm`, `src/kernel.asm`, `src/dict.asm`, `src/font.asm` (M6 adds `pins.asm`) | M2–M6 | annotated assembly | yes |
+| ROM source | `src/rom.asm`, `src/kernel.asm`, `src/dict.asm`, `src/font.asm`, `src/fixups.asm`, `src/pins.asm` | M2–M6 | annotated assembly | yes |
 | Font generator | `tools/make_font.py` | M2 | Python (stdlib) | yes |
 | Dictionary generator | `tools/make_dict.py` | M3 | Python (stdlib) | yes |
 | Build driver | `tools/build_rom.py` | M1 | Python (stdlib) | yes |
@@ -479,30 +479,48 @@ python3 -m unittest tests.test_rom_m5 -v
 parses with `ace.tape.tap_to_pulses` and the `.tap` container round-trips.
 PASS. **T1 is complete here.**
 
-## 11. Stage M6 — contract pinning (T2) **[planned]**
+## 11. Stage M6 — contract pinning (T2) **[implemented, hybrid]**
 
 **Input.** `contract.json` (88 confirmed; review set empty after the M0
 triage), and the M3–M5 kernel.
 
-**Method.**
-- For each confirmed address, implement the stock word's semantics in our own
-  code and place its code field at that address (assembler `ORG` pins or a
-  relocation table). Code bodies are ours; only the entry addresses are fixed.
-- Where two stock words share a headerless helper, point both at one
-  implementation (aliasing), or use a 3-byte trampoline (`JP`).
-- Fill the remaining ROM with the T1 kernel; never let a pin overlap.
-- Emit `build/synthetic.map` (address → our symbol → stock name).
-- Free space: `$1D7A–$1FFB` is the stock font area; the synthetic font may live
-  elsewhere, but if any tape points there as data, reserve it.
+**Method adopted (2026-11-29):** load-time relocation plus a small physical
+pin set. Physical pinning of all 88 code fields would require splitting the
+kernel into dozens of relocatable sections (the largest pin-free run is under
+1 KB); relocation gives the same T2 behaviour without that relink.
 
-**Gate — audit mode.** Re-run the M0 extractor against the *synthetic* ROM:
+- `tools/make_fixups.py` reads `contract.json` and emits `src/fixups.asm`:
+  stock code-field -> our code-field pairs (sorted, `$FFFF` sentinel; 89
+  entries including headerless helpers) and three stock header-code values
+  -> our code addresses.
+- `FIX_DICT` in `src/kernel.asm` runs inside `LOAD` after the payload is read.
+  It walks the dictionary top-down, translates header code values, parses
+  colon threads and rewrites each stock cell. Operand-bearing words are skipped
+  (LIT and stk-data, the latter a one-byte literal that changes alignment;
+  BRANCH/?BRANCH; STRING with a 16-bit length; `(DO)` with no inline operand;
+  `(LOOP)`/`(LEAVE)` with the stock one-byte-earlier offset base). The walk is
+  bounded by STKBOT and validates length bytes, skips our own tapes (detected
+  from the header code value), and stubs unresolved stock cells instead of
+  letting them execute an unrelated address.
+- Addresses whose cell falls in free ROM may be pinned instead: `src/pins.asm`
+  lists `PIN <stock>, <our code>`; `build_rom.py --pins` resolves symbols,
+  rejects overlaps with emitted bytes or other pins, and writes
+  `build/synthetic.pins`. The dictionary now fills the ROM to the font, so no
+  pin is active today; `F+` is relocated instead. The mechanism is kept for a
+  layout pass that reserves a hole at a word boundary.
+- Five M0 "internal" addresses are header bytes/literal data, not code fields;
+  they are left untouched (documented in the generator's `NOISE` set).
+
+**Gate — audit mode.** `probes/synthetic-rom/m6_audit.py`:
 
 ```
-python3 probes/synthetic-rom/m0_contract.py build/synthetic.rom
+python3 probes/synthetic-rom/m6_audit.py build/synthetic.rom
 ```
 
-Every address in `contract.json` must resolve to a word whose behaviour matches
-the stock entry in the audit table. 100% of confirmed addresses, 0 regressions.
+It loads all 20 dictionaries through the synthetic ROM and checks that every
+header code value is ours, every colon-thread cell resolves, no stock contract
+reference remains, the pins point at our code, and every confirmed contract
+address is accounted for. **PASS** on the retained collection.
 
 ---
 

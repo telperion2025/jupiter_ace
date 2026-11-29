@@ -842,6 +842,10 @@ def assemble_lines(asm: Assembler, lines: List[Tuple[str, int, str]],
                     raise AsmError("ORG needs one expression", ln.file,
                                    ln.number, ln.text)
                 v = asm._eval(ln.operands[0], pc, strict=True)
+                if emitted and v < pc:
+                    raise AsmError("ORG cannot move backwards "
+                                   f"(${v:04X} < ${pc:04X})", ln.file,
+                                   ln.number, ln.text)
                 if not emitted and pc == base:
                     base = v
                 pc = v
@@ -902,7 +906,12 @@ def assemble_lines(asm: Assembler, lines: List[Tuple[str, int, str]],
                 asm.listing.append(entry)
                 continue
             if m == "ORG":
-                pc = asm._eval(ln.operands[0], pc, strict=True)
+                v = asm._eval(ln.operands[0], pc, strict=True)
+                if v < pc and pc > base:
+                    raise AsmError("ORG cannot move backwards "
+                                   f"(${v:04X} < ${pc:04X})", ln.file,
+                                   ln.number, ln.text)
+                pc = v
                 asm.listing.append(entry)
                 continue
             if m == "END":

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Generate src/fixups.asm - the M6 stock -> SYNTON relocation tables.
+
+The preserved tapes are saved dictionary images: every compiled reference to
+a stock-ROM word is an inline code-field address.  Our LOAD walks the loaded
+dictionary and rewrites those cells through the tables produced here, so the
+tape runs against our own implementations without copying stock code.
+
+Inputs
+------
+docs/synthetic-rom/contract.json  (the M0 contract: 88 confirmed addresses)
+tools/make_dict.py                (our dictionary names)
+
+Output
+------
+src/fixups.asm
+  H_*        helper code fields for headerless stock words
+  FIX_TAB    (stock code-field address, our code-field address) pairs, sorted
+  CODE_TAB   (stock header code value, our code address) pairs, sorted
+
+Entries are terminated by an $FFFF sentinel.  Cells we cannot resolve are
+left alone; probes/synthetic-rom/m6_audit.py reports them.
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import make_dict  # noqa: E402
+
+CONTRACT = os.path.join(ROOT, "docs", "synthetic-rom", "contract.json")
+OUT = os.path.join(ROOT, "src", "fixups.asm")
+PINS = os.path.join(ROOT, "src", "pins.asm")
+
+# Addresses the M0 triage accepted from the listing but which are not live
+# code fields: they are header length bytes or literal data.  Rewriting them
+# would corrupt the loaded image, so they are deliberately left untouched.
+NOISE = {
+    0x00A9,   # inside the ABORT name field (link noise)
+    0x0E0C,   # 1+ name field / header byte
+    0x0E12,   # 2+ name length field
+    0x1012,   # inside the literal header, not the LIT code field ($1011)
+    0x11D4,   # WHILE name length field
+}
+
+# Headerless stock words that appear in compiled threads.  The value is our
+# own code-field label (a dictionary cfa or a helper cell below).
+HELPERS = {
+    "H_STRING": "P_SSTRING",
+    "H_STOP": "P_STOP",
+    "H_BLIT": "P_BLIT",
+    "H_SDO": "P_SDO",
+    "H_UNKNOWN": "P_UNKNOWN",
+    "H_SLOOP": "P_SLOOP",
+    "H_SLEAVE": "P_SLEAVE",
+    "H_VLIST": "P_VLIST",
+    "H_INVIS": "P_INVIS",
+    "H_FAST": "P_FAST",
+    "H_SLOW": "P_SLOW",
+}
+
+# stock code-field address -> our expression (code-field address)
+INTERNAL = {
+    0x04B6: "W_EXIT+1",        # EXIT
+    0x1011: "W_LIT+1",         # LIT (two-byte operand)
+    0x1276: "W_BRANCH+1",      # BRANCH
+    0x1283: "W_QBRANCH+1",     # ?BRANCH
+    0x1396: "H_STRING",        # inline string (two-byte length)
+    0x104B: "H_BLIT",          # stk-data: one-byte literal, odd alignment
+    0x1271: "W_BRANCH+1",      # headerless branch
+    0x1288: "W_QBRANCH+1",     # headerless ?branch
+    0x128D: "W_QBRANCH+1",     # ?branch code field
+    0x129F: "W_EXIT+1",        # headerless EXIT (code field = interpreter)
+    0x12A4: "W_EXIT+1",
+    0x1323: "H_SDO",           # stock (DO): no inline offset
+    0x1332: "H_SLOOP",         # stock (LOOP) offset base
+    0x133C: "H_SLEAVE",        # stock (LEAVE) offset base
+    0x1610: "H_STOP",          # docolon-typed internal, not on a live path
+}
+
+# Stock header code values -> our code addresses.  These are code addresses,
+# not code-field addresses (they live in the code field itself).
+CODE_VALUES = {
+    0x0EC3: "DOCOLON",
+    0x0FF0: "P_DOBODY",
+    0x0FEC: "P_DOBODY",   # JR to the same body-address action
+    0x1085: "P_DOBODY",
+}
+
+
+# Stock words kept as headerless code fields to save ROM space.
+NAME_OVERRIDE = {
+    "VLIST": "H_VLIST",
+    "INVIS": "H_INVIS",
+    "FAST": "H_FAST",
+    "SLOW": "H_SLOW",
+}
+
+
+def san(name: str) -> str:
+    return make_dict.san(name)
+
+
+def load_contract():
+    with open(CONTRACT) as fh:
+        doc = json.load(fh)
+    return doc["references"]
+
+
+def pinned_addresses():
+    """Addresses physically pinned in src/pins.asm are not relocated."""
+    out = set()
+    if not os.path.exists(PINS):
+        return out
+    with open(PINS) as fh:
+        for line in fh:
+            code = line.split(";", 1)[0].strip()
+            if not code:
+                continue
+            parts = code.upper().replace(",", " ").split()
+            if parts and parts[0] == "PIN" and len(parts) > 1:
+                raw = parts[1]
+                try:
+                    if raw.startswith("$"):
+                        out.add(int(raw[1:], 16))
+                    else:
+                        out.add(int(raw, 0))
+                except ValueError:
+                    pass
+    return out
+
+
+def build():
+    refs = load_contract()
+    pinned = pinned_addresses()
+    pairs = {}
+    unresolved = []
+    for key, entry in refs.items():
+        if entry["class"] not in ("named", "internal-confirmed"):
+            continue
+        addr = int(key[1:], 16)
+        if addr in NOISE or addr in pinned:
+            continue
+        name = entry.get("name")
+        if name:
+            pairs[addr] = NAME_OVERRIDE.get(name) or f"{san(name)}+1"
+        elif addr in INTERNAL:
+            pairs[addr] = INTERNAL[addr]
+        else:
+            unresolved.append(addr)
+    # helper words the contract did not classify as named (they are helpers,
+    # not dictionary entries)
+    for addr, expr in INTERNAL.items():
+        if addr not in NOISE and addr not in pinned:
+            pairs.setdefault(addr, expr)
+
+    lines = [
+        "; Generated by tools/make_fixups.py - M6 stock relocation tables.",
+        "; Do not edit by hand; edit the generator and rebuild.",
+        "",
+        "; Helper code fields for headerless stock words.",
+    ]
+    for label, target in HELPERS.items():
+        lines.append(f"{label}: DEFW {target}")
+    lines += ["", "; stock code-field address -> SYNTON code-field address"]
+    lines.append("FIX_TAB:")
+    for addr in sorted(pairs):
+        lines.append(f"        DEFW ${addr:04X}, {pairs[addr]}")
+    lines.append("        DEFW $FFFF, 0")
+    lines += ["", "; stock header code value -> SYNTON code address"]
+    lines.append("CODE_TAB:")
+    for addr in sorted(CODE_VALUES):
+        lines.append(f"        DEFW ${addr:04X}, {CODE_VALUES[addr]}")
+    lines.append("        DEFW $FFFF, 0")
+    lines.append("")
+    text = "\n".join(lines)
+    with open(OUT, "w") as fh:
+        fh.write(text)
+    print(f"{os.path.relpath(OUT, ROOT)}: {len(pairs)} references, "
+          f"{len(CODE_VALUES)} header code values, "
+          f"{len(unresolved)} unresolved")
+    if unresolved:
+        print("  unresolved: " + ", ".join(f"${a:04X}" for a in unresolved))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(build())

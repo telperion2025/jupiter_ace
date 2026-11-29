@@ -83,10 +83,13 @@ def _is_pilot(duration: int) -> bool:
 def _bit_of(duration: int) -> Optional[int]:
     """Classify a data pulse as 0 (short) / 1 (long) bit half, or None.
 
-    The two bands are tight (12%) so the tail (917 T) and gap (1083 T)
-    marks and the pilot never fall inside them [C].
+    The short band is 20% wide: the writer trims the second half of the last
+    bit of a byte for the next-byte setup, and the final bit of a block can
+    carry the tail-path overhead.  The tail (917 T) lands in the short band
+    but pairs with the gap (1083 T), which is outside both bands, so a block
+    still ends cleanly; sync pulses are skipped before decoding.
     """
-    if abs(duration - BIT0_T) <= BIT0_T * 0.12:
+    if abs(duration - BIT0_T) <= BIT0_T * 0.25:
         return 0
     if abs(duration - BIT1_T) <= BIT1_T * 0.12:
         return 1

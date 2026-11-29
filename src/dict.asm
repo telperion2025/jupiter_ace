@@ -343,10 +343,124 @@ W_LOAD: DEFB 4
         DEFW W_LOAD
 W__27: DEFB 1
         DEFW P_TICK
+; ABORT
+        DB $41,$42,$4F,$52,$D4
+        DEFW 0
+        DEFW W__27
+W_ABORT: DEFB 5
+        DEFW P_ABORT
+; QUERY
+        DB $51,$55,$45,$52,$D9
+        DEFW 0
+        DEFW W_ABORT
+W_QUERY: DEFB 5
+        DEFW P_QUERY
+; LINE
+        DB $4C,$49,$4E,$C5
+        DEFW 0
+        DEFW W_QUERY
+W_LINE: DEFB 4
+        DEFW P_LINE
+; CLS
+        DB $43,$4C,$D3
+        DEFW 0
+        DEFW W_LINE
+W_CLS: DEFB 3
+        DEFW P_CLS
+; PICK
+        DB $50,$49,$43,$CB
+        DEFW 0
+        DEFW W_CLS
+W_PICK: DEFB 4
+        DEFW P_PICK
+; ROLL
+        DB $52,$4F,$4C,$CC
+        DEFW 0
+        DEFW W_PICK
+W_ROLL: DEFB 4
+        DEFW P_ROLL
+; U<
+        DB $55,$BC
+        DEFW 0
+        DEFW W_ROLL
+W_U_3C: DEFB 2
+        DEFW P_ULT
+; U*
+        DB $55,$AA
+        DEFW 0
+        DEFW W_U_3C
+W_U_2A: DEFB 2
+        DEFW P_UMUL
+; D+
+        DB $44,$AB
+        DEFW 0
+        DEFW W_U_2A
+W_D_2B: DEFB 2
+        DEFW P_DPLUS
+; CALL
+        DB $43,$41,$4C,$CC
+        DEFW 0
+        DEFW W_D_2B
+W_CALL: DEFB 4
+        DEFW P_CALL
+; LEAVE
+        DB $4C,$45,$41,$56,$C5
+        DEFW 0
+        DEFW W_CALL
+W_LEAVE: DEFB 5
+        DEFW P_LEAVE
+; BLOAD
+        DB $42,$4C,$4F,$41,$C4
+        DEFW 0
+        DEFW W_LEAVE
+W_BLOAD: DEFB 5
+        DEFW P_BLOAD
+; F+
+        DB $46,$AB
+        DEFW 0
+        DEFW W_BLOAD
+W_F_2B: DEFB 2
+        DEFW P_FPLUS
+; <#
+        DB $3C,$A3
+        DEFW 0
+        DEFW W_F_2B
+W__3C_23: DEFB 2
+        DEFW P_LESSNUM
+; #>
+        DB $23,$BE
+        DEFW 0
+        DEFW W__3C_23
+W__23_3E: DEFB 2
+        DEFW P_NUMGREATER
+; #
+        DB $A3
+        DEFW 0
+        DEFW W__23_3E
+W__23: DEFB 1
+        DEFW P_NUM
+; #S
+        DB $23,$D3
+        DEFW 0
+        DEFW W__23
+W__23S: DEFB 2
+        DEFW P_NUMS
+; HOLD
+        DB $48,$4F,$4C,$C4
+        DEFW 0
+        DEFW W__23S
+W_HOLD: DEFB 4
+        DEFW P_HOLD
+; SIGN
+        DB $53,$49,$47,$CE
+        DEFW 0
+        DEFW W_HOLD
+W_SIGN: DEFB 4
+        DEFW P_SIGN
 ; 1+
         DB $31,$AB
         DEFW 0
-        DEFW W__27
+        DEFW W_SIGN
 W_1_2B: DEFB 2
         DEFW DOCOLON
         DEFW W_LIT+1

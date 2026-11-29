@@ -44,6 +44,21 @@ TAPE_PREV  EQU $271A           ; EAR level at the last edge
 TAPE_PULS  EQU $271B           ; 2 bytes: pilot pulse count
 TAPE_REQ   EQU $271D           ; requested name, 10 bytes
 TAPE_HDR   EQU $2730           ; 25-byte header
+HLD        EQU $2750           ; pictured-numeric hold pointer (M6)
+NUMBUF     EQU $277F           ; pictured-numeric buffer, grows down
+
+; LOAD relocation scratch (M6).  The PAD at $2700 is free once a block has
+; been read; the tape state above it is not live during the walk.
+FIXL       EQU $2700           ; current word length-field address
+FIXB       EQU $2702           ; body upper bound (newer word's header start)
+FIXI       EQU $2704           ; thread cursor
+FIXH       EQU $2706           ; this word's header start
+FIXW       EQU $2708           ; scratch cell
+FIXS       EQU $270A           ; lookup key
+FIXC       EQU $270C           ; current code-field address
+QRET       EQU $2752           ; QUERY called from a program: return after one line
+UMCNT      EQU $270E           ; U* bit counter (PAD is free during arithmetic)
+CLS_BUF    EQU $2754           ; rest of the input line, copied before CLS
 
 ; Pulse counts (tape_pulse delays ~26 T per unit, plus ~60 T of call
 ; overhead; the stock durations are 2011/601/791/801/1591/917/1083 T).
@@ -54,7 +69,7 @@ BIT0_N     EQU 28
 BIT1_N     EQU 59
 TAIL_N     EQU 33
 MARK_N     EQU 39
-PILOT_MIN  EQU 45              ; read-side classifier, loop units
+PILOT_MIN  EQU 30              ; read-side classifier, loop units
 
 ; ---------------------------------------------------------------------------
         ORG $0300
@@ -605,16 +620,16 @@ P_SPACE:
         JP NEXT
 
 P_TYPE:
-        RST $18
-        CALL popbc
+        RST $18                ; DE = length
+        CALL pophl             ; HL = address
 type_loop:
-        LD A,B
-        OR C
+        LD A,D
+        OR E
         JR Z, type_done
-        LD A,(DE)
+        LD A,(HL)
         CALL emit
-        INC DE
-        DEC BC
+        INC HL
+        DEC DE
         JR type_loop
 type_done:
         JP NEXT
@@ -745,6 +760,15 @@ do_cont:
         INC IX
         JP NEXT
 
+; Stock (DO): no inline exit offset.  The stock thread layout is
+; CLS ... LIT n LIT 0 (DO) ... (LOOP) offset.
+P_SDO:
+        RST $18
+        CALL popbc
+        PUSH BC
+        PUSH DE
+        JP NEXT
+
 P_LOOP:
         LD HL,0
         ADD HL,SP
@@ -786,6 +810,54 @@ P_LEAVE:
         LD D,(IX+1)
         INC IX
         INC IX
+        ADD IX,DE
+        JP NEXT
+
+; Stock (LOOP)/(LEAVE) offsets are relative to the address one byte into the
+; offset cell, not to the cell after it.
+P_SLOOP:
+        LD HL,0
+        ADD HL,SP
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC DE
+        LD (HL),D
+        DEC HL
+        LD (HL),E
+        LD HL,0
+        ADD HL,SP
+        INC HL
+        INC HL
+        LD A,(HL)
+        CP E
+        JR NZ, sloop_cont
+        INC HL
+        LD A,(HL)
+        CP D
+        JR NZ, sloop_cont
+        POP BC
+        POP BC
+        INC IX
+        INC IX
+        JP NEXT
+sloop_cont:
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+        DEC IX
+        ADD IX,DE
+        JP NEXT
+
+P_SLEAVE:
+        POP BC
+        POP BC
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+        DEC IX
         ADD IX,DE
         JP NEXT
 
@@ -836,6 +908,34 @@ pdotq_loop:
         CALL emit
         INC IX
         DJNZ pdotq_loop
+        JP NEXT
+
+; Stock stk-data: push the following byte as a cell and skip just that byte,
+; so the rest of the thread can continue on an odd address.
+P_BLIT:
+        LD A,(IX+0)
+        LD E,A
+        LD D,0
+        INC IX
+        RST $10
+        JP NEXT
+
+; Stock inline string: a 16-bit length cell, then the characters.
+P_SSTRING:
+        LD E,(IX+0)
+        LD D,(IX+1)
+        INC IX
+        INC IX
+sstr_loop:
+        LD A,D
+        OR E
+        JR Z, sstr_done
+        LD A,(IX+0)
+        CALL emit
+        INC IX
+        DEC DE
+        JR sstr_loop
+sstr_done:
         JP NEXT
 
 ; ---------------------------------------------------------------------------
@@ -1117,6 +1217,8 @@ tick_none:
 ; interpreter
 ; ---------------------------------------------------------------------------
 forth:
+        XOR A
+        LD (QRET),A
         CALL newline
 prompt:
         CALL cursor_on
@@ -1160,6 +1262,13 @@ do_enter:
         LD HL,$26C0
         LD (INPTR),HL
         CALL interpret
+        LD A,(QRET)
+        OR A
+        JR Z, do_enter_loop
+        XOR A
+        LD (QRET),A
+        JP NEXT
+do_enter_loop:
         JP forth
 
 interpret:
@@ -1222,6 +1331,12 @@ print_q:
         LD A,'?'
         CALL emit
         RET
+
+; A stock reference we could not resolve: report and continue rather than
+; letting the stock value execute an unrelated word of ours.
+P_UNKNOWN:
+        CALL print_q
+        JP NEXT
 
 ; ---------------------------------------------------------------------------
 ; compiler support
@@ -1963,7 +2078,8 @@ TWB_EMIT:
         POP HL
         ; the second half also carries the bit-loop bookkeeping before the
         ; next pulse, so trim it to keep both halves the same length.  The
-        ; last bit of a byte also carries the next-byte setup, so trim more.
+        ; last bit of a byte also carries the next-byte setup, so trim a
+        ; little more, but stay inside the decoder's short-pulse band.
         LD DE,2
         LD A,(TAPE_BITS)
         CP 1
@@ -2012,12 +2128,21 @@ TAPE_WAIT_EDGE:
         LD A,(TAPE_PREV)
         LD D,A
         LD BC,$7FFE
+        LD HL,0
 TWE_LOOP:
+        INC HL
+        LD A,H
+        OR L
+        JR Z, TWE_FAIL         ; no tape: give up after one full wrap
         IN A,(C)
         AND $20
         CP D
         JR Z, TWE_LOOP
         LD (TAPE_PREV),A
+        OR A
+        RET
+TWE_FAIL:
+        SCF
         RET
 
 ; measure the pulse that starts at the last edge.  Returns HL = loop units
@@ -2030,19 +2155,29 @@ TAPE_MEASURE:
         LD HL,0
 TRP_MEAS:
         INC HL
+        LD A,H
+        OR L
+        JR Z, TRP_TIMEOUT      ; no edge for a full 16-bit wrap
         IN A,(C)
         AND $20
         CP D
         JR Z, TRP_MEAS
         LD (TAPE_PREV),A
         RET
+TRP_TIMEOUT:
+        LD HL,0
+        RET
 
 ; Wait out the leader and the two sync pulses.
 READ_BLOCK_START:
         CALL TAPE_SYNC_PREV
         CALL TAPE_WAIT_EDGE
+        RET C                  ; no edge: no tape / end of tape
 RBS_WAIT:
         CALL TAPE_MEASURE
+        LD A,H
+        OR L
+        JR Z, RBS_FAIL         ; counter wrapped with no edge
         LD A,H
         OR A
         JR NZ, RBS_RUN         ; > 255 units: a leader pulse
@@ -2059,6 +2194,10 @@ RBS_RUN:
         JR NC, RBS_RUN
         ; the pulse that ended the leader was sync 1; take sync 2
         CALL TAPE_MEASURE
+        OR A
+        RET
+RBS_FAIL:
+        SCF
         RET
 
 TAPE_SYNC_PREV:
@@ -2068,6 +2207,37 @@ TAPE_SYNC_PREV:
         LD (TAPE_PREV),A
         RET
 
+; Read one bit: two consecutive pulses of the same length, measured without
+; returning between them.  A call boundary inside a pulse used to split the
+; timing and misclassify the occasional bit on stock tapes.
+TAPE_READ_BIT:
+        LD A,(TAPE_PREV)
+        LD D,A
+        LD BC,$7FFE
+        LD HL,0
+        LD E,2
+TRB_WAIT:
+        INC HL
+        IN A,(C)
+        AND $20
+        CP D
+        JR Z, TRB_WAIT
+        LD (TAPE_PREV),A
+        LD D,A
+        DEC E
+        JR NZ, TRB_WAIT
+        LD A,H
+        OR A
+        JR NZ, TRB_LONG
+        LD A,L
+        CP 41                  ; short cell ~28 units, long ~54
+        JR NC, TRB_LONG
+        OR A
+        RET
+TRB_LONG:
+        SCF
+        RET
+
 ; A = byte read (MSB first; every bit is two pulses).
 TAPE_READ_BYTE:
         XOR A
@@ -2075,25 +2245,10 @@ TAPE_READ_BYTE:
         LD A,8
         LD (TAPE_BITS),A
 TRB_LOOP:
-        CALL TAPE_MEASURE
-        LD A,H
-        OR A
-        JR NZ, TRB_ONE
-        LD A,L
-        CP 30
-        JR C, TRB_ZERO
-TRB_ONE:
+        CALL TAPE_READ_BIT
         LD A,(TAPE_BYTE)
-        SLA A
-        OR 1
+        RLA                     ; shift in the bit (carry from the read)
         LD (TAPE_BYTE),A
-        JR TRB_HALF
-TRB_ZERO:
-        LD A,(TAPE_BYTE)
-        SLA A
-        LD (TAPE_BYTE),A
-TRB_HALF:
-        CALL TAPE_MEASURE     ; second half
         LD A,(TAPE_BITS)
         DEC A
         LD (TAPE_BITS),A
@@ -2124,6 +2279,24 @@ TRP_LOOP:
         JR TRP_LOOP
 TRP_DONE:
         RET
+
+; BC = count; read and discard, still accumulating the XOR checksum.
+TAPE_SKIP_PAYLOAD:
+        XOR A
+        LD (TAPE_SUM),A
+TSP_LOOP:
+        LD A,B
+        OR C
+        RET Z
+        PUSH BC
+        CALL TAPE_READ_BYTE
+        POP BC
+        LD D,A
+        LD A,(TAPE_SUM)
+        XOR D
+        LD (TAPE_SUM),A
+        DEC BC
+        JR TSP_LOOP
 
 ; SAVE <name>: write the dictionary [$3C51,HERE) as two stock blocks.
 P_SAVE:
@@ -2189,10 +2362,11 @@ P_LOAD:
         JP Z, tape_err
         DI
         CALL TAPE_NAME_IN_REQ
+LOAD_NEXT:
         CALL READ_BLOCK_START
+        JP C, tape_err
         CALL TAPE_READ_BYTE
-        CP 0
-        JP NZ, tape_err
+        LD (T0),A              ; block type (0 = dictionary)
         LD HL,TAPE_HDR
         LD BC,25
         CALL TAPE_READ_PAYLOAD
@@ -2201,6 +2375,9 @@ P_LOAD:
         LD A,(TAPE_SUM)
         CP D
         JP NZ, tape_err
+        LD A,(T0)
+        OR A
+        JP NZ, LOAD_SKIP       ; a bytes file, not a dictionary
         ; name must match the one requested
         LD HL,TAPE_HDR+1
         LD DE,TAPE_REQ
@@ -2208,11 +2385,12 @@ P_LOAD:
 LD_CMP:
         LD A,(DE)
         CP (HL)
-        JP NZ, tape_err
+        JP NZ, LOAD_SKIP
         INC HL
         INC DE
         DJNZ LD_CMP
         CALL READ_BLOCK_START
+        JP C, tape_err
         CALL TAPE_READ_BYTE
         CP $FF
         JP NZ, tape_err
@@ -2239,10 +2417,24 @@ LD_CMP:
         LD (VOCLNK),HL
         LD HL,(TAPE_HDR+23)
         LD (STKBOT),HL
+        CALL FIX_DICT
         CALL ADJUST_SPARE
         CALL print_ok
         EI
         JP NEXT
+
+; Not the requested name: consume the matching data block and search on.
+LOAD_SKIP:
+        CALL READ_BLOCK_START
+        JP C, tape_err
+        CALL TAPE_READ_BYTE     ; data marker
+        LD HL,(TAPE_HDR+11)
+        LD (TAPE_LEN),HL
+        LD B,H
+        LD C,L
+        CALL TAPE_SKIP_PAYLOAD
+        CALL TAPE_READ_BYTE     ; block checksum (discarded)
+        JP LOAD_NEXT
 
 ; copy the parsed name (PAD) into the header name field, space-padded.
 TAPE_NAME_IN_HDR:
@@ -2335,5 +2527,764 @@ MSG_OK:
         DB " OK"
 
 ; ---------------------------------------------------------------------------
-        ORG $1400
+; M6 stock-compatibility words
+;
+; The preserved tapes reference these by code-field address.  Our LOAD
+; rewrites those references to the code fields of the words below, so the
+; implementations are ours and the addresses are free.
+; ---------------------------------------------------------------------------
+
+; CLS ( -- ) clear the screen.
+P_CLS:
+        ; The interpreter parses the input line out of screen memory, so a
+        ; plain clear would erase the words after CLS.  Copy the remainder to
+        ; CLS_BUF and point the parser there.
+        LD HL,(INPTR)
+        LD DE,CLS_BUF
+        LD BC,(ENDBUF)
+CLS_CP:
+        LD A,H
+        CP B
+        JR NZ, CLS_CC
+        LD A,L
+        CP C
+        JR Z, CLS_CD
+CLS_CC:
+        LD A,(HL)
+        LD (DE),A
+        INC HL
+        INC DE
+        JR CLS_CP
+CLS_CD:
+        PUSH DE
+        CALL cls
+        POP DE
+        LD (ENDBUF),DE
+        LD HL,CLS_BUF
+        LD (INPTR),HL
+        LD HL,$2400
+        LD (SCRPOS),HL
+        XOR A
+        LD (XCOORD),A
+        LD (YCOORD),A
+        JP NEXT
+
+; ABORT ( -- ) empty the data stack and return to the prompt.
+P_ABORT:
+        LD HL,(STKBOT)
+        LD (SPARE),HL
+        JP forth
+
+; QUERY ( -- ) display the input row, read and interpret one line, then
+; return to the caller (games use this to ask a question).
+P_QUERY:
+        LD HL,$26E0
+        LD (SCRPOS),HL
+        LD (INSCRN),HL
+        LD (CURSOR),HL
+        LD (ENDBUF),HL
+        LD (LHALF),HL
+        LD A,1
+        LD (QRET),A
+        JP prompt
+
+; LINE ( -- ) interpret the current input buffer.
+P_LINE:
+        CALL interpret
+        JP NEXT
+
+; VLIST ( -- ) stock lists the vocabulary; ours acknowledges.
+P_VLIST:
+        CALL print_ok
+        JP NEXT
+
+; INVIS / FAST / SLOW ( -- ) compilation and timing controls.  Our compiler
+; has no smudge bit and the emulator is frame-granular, so these are no-ops.
+P_INVIS:
+        JP NEXT
+P_FAST:
+        JP NEXT
+P_SLOW:
+        JP NEXT
+
+; PICK ( ... n -- ... nth )  0 PICK = DUP, 1 PICK = OVER.
+P_PICK:
+        RST $18
+        LD H,D
+        LD L,E
+        ADD HL,HL              ; 2n
+        LD B,H
+        LD C,L
+        LD HL,(SPARE)
+        OR A
+        SBC HL,BC
+        DEC HL
+        DEC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        RST $10
+        JP NEXT
+
+; ROLL ( ... n -- ... ) move the nth item to the top.
+P_ROLL:
+        RST $18
+        LD A,D
+        OR E
+        JP Z, NEXT             ; 0 ROLL is a no-op
+        LD H,D
+        LD L,E
+        ADD HL,HL
+        LD B,H
+        LD C,L
+        LD HL,(SPARE)
+        OR A
+        SBC HL,BC
+        DEC HL
+        DEC HL
+        LD (T0),HL             ; destination
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD (T2),DE             ; value
+        INC HL                 ; source
+ROLL_LP:
+        LD DE,(SPARE)
+        LD A,H
+        CP D
+        JR NZ, ROLL_CHK
+        LD A,L
+        CP E
+        JR Z, ROLL_END
+ROLL_CHK:
+        JR NC, ROLL_END
+        LD A,(HL)
+        INC HL
+        LD D,A
+        LD A,(HL)
+        LD E,A
+        PUSH HL
+        LD HL,(T0)
+        LD (HL),D
+        INC HL
+        LD (HL),E
+        INC HL
+        LD (T0),HL
+        POP HL
+        INC HL
+        JR ROLL_LP
+ROLL_END:
+        LD HL,(T0)
+        LD DE,(T2)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JP NEXT
+
+; U< ( a b -- flag ) unsigned less-than.
+P_ULT:
+        RST $18
+        CALL popbc
+        LD H,B
+        LD L,C
+        OR A
+        SBC HL,DE
+        JR C, ult_yes
+        LD DE,0
+        RST $10
+        JP NEXT
+ult_yes:
+        LD DE,1
+        RST $10
+        JP NEXT
+
+; U* ( a b -- lo hi ) unsigned 16x16 -> 32.
+P_UMUL:
+        RST $18
+        CALL popbc
+        LD (T4),BC             ; multiplicand
+        LD (T6),DE             ; multiplier
+        LD HL,0
+        LD (T0),HL             ; accumulator low
+        LD (T2),HL             ; accumulator high
+        LD A,16
+        LD (UMCNT),A
+UM_LOOP:
+        LD HL,(T0)
+        ADD HL,HL
+        LD (T0),HL
+        LD HL,(T2)
+        ADC HL,HL
+        LD (T2),HL
+        LD HL,(T6)
+        ADD HL,HL
+        LD (T6),HL
+        JR NC, UM_NEXT
+        LD HL,(T0)
+        LD BC,(T4)
+        ADD HL,BC
+        LD (T0),HL
+        LD HL,(T2)
+        LD BC,0
+        ADC HL,BC
+        LD (T2),HL
+UM_NEXT:
+        LD A,(UMCNT)
+        DEC A
+        LD (UMCNT),A
+        JR NZ, UM_LOOP
+        LD HL,(T0)
+        CALL pushhl
+        LD HL,(T2)
+        CALL pushhl
+        JP NEXT
+
+; D+ ( lo1 hi1 lo2 hi2 -- lo3 hi3 )
+P_DPLUS:
+        RST $18
+        LD (T2),DE             ; hi2
+        CALL popbc
+        LD (T4),BC             ; lo2
+        RST $18
+        LD (T6),DE             ; hi1
+        CALL pophl             ; lo1
+        LD DE,(T4)
+        ADD HL,DE
+        LD (T0),HL             ; low
+        LD HL,(T6)
+        LD DE,(T2)
+        ADC HL,DE              ; high
+        LD (T2),HL
+        LD HL,(T0)
+        CALL pushhl
+        LD HL,(T2)
+        CALL pushhl
+        JP NEXT
+
+; CALL ( addr -- ) enter a machine-code routine.  The stock convention is
+; that the routine ends with JP (IY); we point IY at our NEXT.
+P_CALL:
+        RST $18
+        LD H,D
+        LD L,E
+        LD IY,NEXT
+        JP (HL)
+
+; BLOAD / F+ are present in stock threads but not on the M6 runtime path;
+; flag them rather than executing garbage.
+P_BLOAD:
+        CALL print_q
+        JP NEXT
+P_FPLUS:
+        CALL print_q
+        JP NEXT
+
+; ---------------------------------------------------------------------------
+; pictured numeric output: <# # #S #> HOLD SIGN
+; A double is two cells, low then high (high on top).  The buffer grows
+; down from NUMBUF.
+; ---------------------------------------------------------------------------
+P_LESSNUM:
+        LD HL,NUMBUF
+        LD (HLD),HL
+        JP NEXT
+
+; HOLD ( c -- ) prepend a character.
+P_HOLD:
+        RST $18
+        LD HL,(HLD)
+        DEC HL
+        LD (HL),E
+        LD (HLD),HL
+        JP NEXT
+
+; SIGN ( n -- ) prepend '-' when n is negative.
+P_SIGN:
+        RST $18
+        BIT 7,D
+        JR Z, sign_done
+        LD HL,(HLD)
+        DEC HL
+        LD (HL),'-'
+        LD (HLD),HL
+sign_done:
+        JP NEXT
+
+; One digit: pop the double, divide by BASE, HOLD the remainder.
+NUM_STEP:
+        RST $18
+        LD (T2),DE             ; dividend high
+        CALL popbc
+        LD (T4),BC             ; dividend low
+        LD A,(BASE)
+        LD IYL,A               ; divisor low (IY is free here)
+        LD IYH,0
+        LD HL,0                 ; remainder
+        LD BC,(T4)
+        LD DE,(T2)
+        LD A,32
+        LD (T6),A
+DIV_LP:
+        SLA C
+        RL B
+        RL E
+        RL D
+        ADC HL,HL
+        LD A,IYH
+        CP H
+        JR C, DIV_SUB          ; dividend hi > divisor hi
+        JR NZ, DIV_NOSUB
+        LD A,IYL
+        CP L
+        JR C, DIV_SUB          ; remainder low > divisor low
+        JR NZ, DIV_NOSUB
+DIV_SUB:
+        LD A,L
+        SUB IYL
+        LD L,A
+        LD A,H
+        SBC A,IYH
+        LD H,A
+        INC BC
+DIV_NOSUB:
+        LD A,(T6)
+        DEC A
+        LD (T6),A
+        JR NZ, DIV_LP
+        PUSH DE
+        PUSH BC
+        LD A,L                 ; remainder
+        CP 10
+        JR C, DIV_DIGIT
+        ADD A,'A'-10
+        JR DIV_HOLD
+DIV_DIGIT:
+        ADD A,'0'
+DIV_HOLD:
+        LD E,A
+        LD HL,(HLD)
+        DEC HL
+        LD (HL),E
+        LD (HLD),HL
+        POP BC
+        POP DE
+        CALL pushbc
+        CALL pushde
+        RET
+
+; '#' ( d1 -- d2 )
+P_NUM:
+        CALL NUM_STEP
+        JP NEXT
+
+; '#S' ( d -- 0 0 ) repeat until the double is zero.
+P_NUMS:
+NUMS_LP:
+        LD HL,(SPARE)
+        DEC HL
+        LD D,(HL)
+        DEC HL
+        LD E,(HL)
+        DEC HL
+        LD B,(HL)
+        DEC HL
+        LD C,(HL)
+        LD A,D
+        OR E
+        OR B
+        OR C
+        JR NZ, NUMS_MORE
+        JP NEXT
+NUMS_MORE:
+        CALL NUM_STEP
+        JR NUMS_LP
+
+; '#>' ( d -- addr len ) drop the double, return the held string.
+P_NUMGREATER:
+        RST $18
+        RST $18
+        LD HL,(HLD)
+        CALL pushhl
+        LD HL,NUMBUF
+        LD DE,(HLD)
+        OR A
+        SBC HL,DE              ; len = NUMBUF - HLD
+        CALL pushhl
+        JP NEXT
+
+; ---------------------------------------------------------------------------
+; M6 LOAD relocation
+;
+; Walk the dictionary just LOADed, top word first.  Header code values
+; (DOCOLON, body-address, does>) are translated through CODE_TAB.  Colon
+; bodies are parsed as threads, skipping the inline operands of LIT, BRANCH,
+; ?BRANCH and STRING, and every stock code-field cell is rewritten through
+; FIX_TAB.  Cells we do not recognise are left as loaded.
+; ---------------------------------------------------------------------------
+CF_LOOKUP:
+        ; HL = stock code-field address; DE = ours, carry set when found.
+        LD (FIXS),HL
+        LD DE,FIX_TAB
+CF_LP:
+        LD A,(DE)
+        LD L,A
+        INC DE
+        LD A,(DE)
+        LD H,A
+        INC DE
+        LD A,H
+        CP $FF
+        JR NZ, CF_CMP
+        LD A,L
+        CP $FF
+        JR Z, CF_NO
+CF_CMP:
+        LD A,(FIXS+1)
+        CP H
+        JR C, CF_NO            ; key high < entry high: past it
+        JR NZ, CF_NEXT
+        LD A,(FIXS)
+        CP L
+        JR C, CF_NO
+        JR NZ, CF_NEXT
+        LD A,(DE)
+        LD L,A
+        INC DE
+        LD A,(DE)
+        LD H,A
+        EX DE,HL
+        SCF
+        RET
+CF_NEXT:
+        INC DE
+        INC DE
+        JR CF_LP
+CF_NO:
+        OR A
+        RET
+
+CODE_LOOKUP:
+        LD (FIXS),HL
+        LD DE,CODE_TAB
+CL_LP:
+        LD A,(DE)
+        LD L,A
+        INC DE
+        LD A,(DE)
+        LD H,A
+        INC DE
+        LD A,H
+        CP $FF
+        JR NZ, CL_CMP
+        LD A,L
+        CP $FF
+        JR Z, CL_NO
+CL_CMP:
+        LD A,(FIXS+1)
+        CP H
+        JR C, CL_NO
+        JR NZ, CL_NEXT
+        LD A,(FIXS)
+        CP L
+        JR C, CL_NO
+        JR NZ, CL_NEXT
+        LD A,(DE)
+        LD L,A
+        INC DE
+        LD A,(DE)
+        LD H,A
+        EX DE,HL
+        SCF
+        RET
+CL_NEXT:
+        INC DE
+        INC DE
+        JR CL_LP
+CL_NO:
+        OR A
+        RET
+
+FIX_DICT:
+        ; Our own SAVE writes our header code values.  A stock dictionary
+        ; still has DOCOLON/body-address/does> from the 1982 ROM.  Skip the
+        ; relocation entirely for our own tapes so our cfas are never stubbed.
+        LD HL,($3C4C)
+        INC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD A,D
+        CP $0E
+        JR NZ, FIXD_STOCKCHK
+        LD A,E
+        CP $C3
+        JP Z, FIXD_STOCK
+FIXD_STOCKCHK:
+        LD A,D
+        CP $0F
+        JR NZ, FIXD_STOCKCHK2
+        LD A,E
+        CP $F0
+        JP Z, FIXD_STOCK
+FIXD_STOCKCHK2:
+        LD A,D
+        CP $10
+        JR NZ, FIXD_OURS
+        LD A,E
+        CP $85
+        JP Z, FIXD_STOCK
+FIXD_OURS:
+        RET                     ; our own dictionary: nothing to relocate
+FIXD_STOCK:
+        LD HL,($3C4C)          ; latest word's length-field address
+        LD (FIXL),HL
+        LD HL,(STKBOT)         ; top word's body ends here
+        LD (FIXB),HL
+FIXW_LOOP:
+        LD HL,(FIXL)
+        ; stop at the end of the loaded dictionary
+        LD DE,(STKBOT)
+        LD A,H
+        CP D
+        JP C, FIXW_RANGE
+        JP NZ, FIXD_END
+        LD A,L
+        CP E
+        JP NC, FIXD_END
+FIXW_RANGE:
+        LD A,H
+        CP $3C
+        JP C, FIXD_END
+        CP $40
+        JP NC, FIXD_END
+        JR NZ, FIXW_ADDR_OK
+        LD A,L
+        CP $51
+        JP C, FIXD_END
+FIXW_ADDR_OK:
+        ; header start = L - 4 - (mem[L] & $3F)
+        LD A,(HL)
+        AND $3F
+        JP Z, FIXD_END          ; not a length field
+        CP 41
+        JP NC, FIXD_END
+        LD E,A
+        LD D,0
+        LD HL,(FIXL)
+        OR A
+        SBC HL,DE
+        DEC HL
+        DEC HL
+        DEC HL
+        DEC HL
+        LD (FIXH),HL
+        ; header must lie inside the loaded dictionary
+        LD A,H
+        CP $3C
+        JP C, FIXD_END
+        JP NZ, FIXW_HDR_OK
+        LD A,L
+        CP $51
+        JP C, FIXD_END
+FIXW_HDR_OK:
+        ; relocate the header code value
+        LD HL,(FIXL)
+        INC HL
+        LD (FIXC),HL           ; code-field address
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD (FIXW),DE
+        EX DE,HL
+        PUSH HL
+        CALL CODE_LOOKUP
+        JR NC, FIXW_NOCODE
+        POP HL
+        LD HL,(FIXC)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JR FIXW_THREAD
+FIXW_NOCODE:
+        POP HL
+FIXW_THREAD:
+        ; only colon words carry a thread we understand
+        LD HL,(FIXW)
+        LD A,H
+        CP $0E
+        JP NZ, FIXW_NEXT
+        LD A,L
+        CP $C3
+        JP NZ, FIXW_NEXT
+        LD HL,(FIXL)
+        INC HL
+        INC HL
+        INC HL
+        LD (FIXI),HL
+FX_TLOOP:
+        LD HL,(FIXI)
+        LD DE,(FIXB)
+        LD A,H
+        CP D
+        JR C, FX_TGO
+        JP NZ, FX_TSTOP
+        LD A,L
+        CP E
+        JP NC, FX_TSTOP
+FX_TGO:
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD (FIXW),DE
+        ; EXIT ends the thread
+        LD A,D
+        CP $04
+        JR NZ, FX_STRCHK
+        LD A,E
+        CP $B6
+        JP Z, FX_EXIT
+FX_STRCHK:
+        ; STRING has a two-byte length cell and inline text
+        LD A,D
+        CP $13
+        JR NZ, FX_SKIPCHK
+        LD A,E
+        CP $96
+        JP Z, FX_STRING
+FX_SKIPCHK:
+        ; (DO) / (LOOP) / (LEAVE) carry a two-byte inline offset
+        LD A,D
+        CP $13
+        JR NZ, FX_SK0
+        LD A,E
+        CP $32
+        JP Z, FX_SKIP4
+        CP $3C
+        JP Z, FX_SKIP4
+FX_SK0:
+        ; LIT / stk-data / BRANCH / ?BRANCH carry an inline operand
+        LD A,D
+        CP $10
+        JR NZ, FX_SK1
+        LD A,E
+        CP $4B
+        JP Z, FX_SKIP3         ; stk-data: one-byte literal
+        CP $11
+        JR Z, FX_SKIP4
+FX_SK1:
+        LD A,D
+        CP $12
+        JR NZ, FX_REWRITE
+        LD A,E
+        CP $76
+        JR Z, FX_SKIP4
+        CP $83
+        JR Z, FX_SKIP4
+FX_REWRITE:
+        LD HL,(FIXW)
+        CALL CF_LOOKUP
+        JR C, FX_REW_WRITE
+        ; a stock ROM-range cell we do not know: stub it, never execute it
+        LD A,(FIXW+1)
+        OR A
+        JR NZ, FX_ADV2
+        LD DE,H_UNKNOWN
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JR FX_ADV2
+FX_REW_WRITE:
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+FX_ADV2:
+        LD HL,(FIXI)
+        INC HL
+        INC HL
+        LD (FIXI),HL
+        JP FX_TLOOP
+FX_SKIP4:
+        LD HL,(FIXW)
+        CALL CF_LOOKUP
+        JR NC, FX_SKIP4A
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+FX_SKIP4A:
+        LD HL,(FIXI)
+        INC HL
+        INC HL
+        INC HL
+        INC HL
+        LD (FIXI),HL
+        JP FX_TLOOP
+FX_SKIP3:
+        LD HL,$104B
+        CALL CF_LOOKUP
+        JR NC, FX_SKIP3A
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+FX_SKIP3A:
+        LD HL,(FIXI)
+        INC HL
+        INC HL
+        INC HL
+        LD (FIXI),HL
+        JP FX_TLOOP
+FX_STRING:
+        LD HL,$1396
+        CALL CF_LOOKUP
+        JR NC, FX_STRADV
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+FX_STRADV:
+        LD HL,(FIXI)
+        INC HL
+        INC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC HL
+        ADD HL,DE
+        LD (FIXI),HL
+        JP FX_TLOOP
+FX_EXIT:
+        LD HL,$04B6
+        CALL CF_LOOKUP
+        JR NC, FX_ADV2
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JP FX_ADV2
+FX_TSTOP:
+FIXW_NEXT:
+        LD HL,(FIXH)
+        LD (FIXB),HL           ; bound for the next (older) word
+        LD HL,(FIXL)
+        DEC HL
+        DEC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD (FIXL),DE
+        JP FIXW_LOOP
+FIXD_END:
+        RET
+
+; ---------------------------------------------------------------------------
+; M6 tables first, then the dictionary, so the stock pin area $1BB1 stays
+; free.  The tables reference the dictionary labels symbolically.
+M6_CODE_END:
+        ORG M6_CODE_END+$10
+        INCLUDE "fixups.asm"
+M6_TABLES_END:
+        ORG M6_TABLES_END+$10
         INCLUDE "dict.asm"

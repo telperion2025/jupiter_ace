@@ -1,0 +1,173 @@
+"""M6 acceptance: hybrid contract (pins + LOAD-time relocation).
+
+The unit tests build the ROM with its physical pins, check the contract
+coverage and the pin map, exercise the new stock-compatibility words, and
+LOAD one preserved dictionary through the synthetic ROM to confirm that
+header code fields and thread cells were rewritten.
+"""
+import glob
+import json
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "probes", "gorillas"))
+sys.path.insert(0, os.path.join(ROOT, "probes", "synthetic-rom"))
+
+from tools.asm import assemble_file          # noqa: E402
+from tools.build_rom import apply_pins, load_pins  # noqa: E402
+from ace.machine import AceMachine           # noqa: E402
+from ace import tape                         # noqa: E402
+
+SRC = os.path.join(ROOT, "src", "rom.asm")
+PINS = os.path.join(ROOT, "src", "pins.asm")
+CONTRACT = os.path.join(ROOT, "docs", "synthetic-rom", "contract.json")
+FIXUPS = os.path.join(ROOT, "src", "fixups.asm")
+
+_BUILD = assemble_file(SRC)
+SYM = _BUILD.symbols
+_USED = [(e.address, len(e.bytes_)) for e in _BUILD.listing
+         if e.address is not None and e.bytes_]
+_PINS = load_pins(PINS, SYM)
+ROM = apply_pins(bytes(_BUILD.data), _PINS, _USED)
+
+SCRPOS = 0x3C1C
+STKBOT = 0x3C37
+BUF = 0x26E0
+NOISE = {0x00A9, 0x0E0C, 0x0E12, 0x1012, 0x104B, 0x11D4}
+
+
+def boot():
+    m = AceMachine(ROM)
+    m.run(150)
+    return m
+
+
+def fast_line(m, text, settle=40):
+    for i, ch in enumerate(text):
+        m.bus.write(BUF + i, ord(ch))
+    end = BUF + len(text)
+    m.bus.write(end, 0xA0)
+    m.bus.write(SCRPOS, end & 0xFF)
+    m.bus.write(SCRPOS + 1, end >> 8)
+    m.bus.key_down("ENTER")
+    m.run(6)
+    m.bus.key_up("ENTER")
+    m.run(settle)
+
+
+def text(m):
+    return "".join(chr(b) if 32 <= b < 127 else " "
+                   for b in m.bus.screen_text())
+
+
+def row(m, r):
+    return text(m)[r * 32:(r + 1) * 32]
+
+
+def run(*lines):
+    m = boot()
+    for line in lines:
+        fast_line(m, line)
+    return m
+
+
+def contract_addresses():
+    refs = json.load(open(CONTRACT))["references"]
+    return {int(k[1:], 16) for k, v in refs.items()
+            if v["class"] in ("named", "internal-confirmed")}
+
+
+def fixup_addresses():
+    out = set()
+    section = None
+    with open(FIXUPS) as fh:
+        for line in fh:
+            line = line.split(";", 1)[0].strip()
+            if line.startswith("FIX_TAB:"):
+                section = "fix"
+                continue
+            if line.startswith("CODE_TAB:"):
+                break
+            if section == "fix" and line.upper().startswith("DEFW $"):
+                a = int(line.split()[1].rstrip(",")[1:], 16)
+                if a != 0xFFFF:
+                    out.add(a)
+    return out
+
+
+class TestContractCoverage(unittest.TestCase):
+    def test_every_confirmed_address_is_accounted_for(self):
+        confirmed = contract_addresses()
+        pinned = {a for a, _v, _n in _PINS}
+        covered = fixup_addresses() | pinned | (confirmed & NOISE)
+        self.assertEqual(confirmed - covered, set())
+
+    def test_pin_holds_our_code(self):
+        if not _PINS:
+            self.skipTest("no free ROM slot for a physical pin")
+        addr, value, _name = _PINS[0]
+        self.assertEqual(addr, 0x1BB1)
+        self.assertEqual(ROM[addr] | (ROM[addr + 1] << 8), value)
+        self.assertEqual(value, SYM["P_FPLUS"])
+
+    def test_our_code_fields_do_not_collide_with_the_contract(self):
+        cfas = {v + 1 for k, v in SYM.items() if k.startswith("W_")}
+        self.assertEqual(cfas & contract_addresses(), set())
+
+
+class TestStockWords(unittest.TestCase):
+    def test_pick(self):
+        m = run("1 2 3 2 PICK .")
+        self.assertIn("1", row(m, 22))
+
+    def test_roll(self):
+        m = run("CLS 1 2 3 2 ROLL . . .")
+        self.assertIn("132", row(m, 0))
+
+    def test_unsigned_less_than(self):
+        m = run("CLS 5 3 U< . 3 5 U< .")
+        self.assertIn("01", row(m, 0))
+
+    def test_unsigned_multiply(self):
+        m = run("CLS 1000 1000 U* . .")
+        # 1,000,000 = $0F4240: high 15, low 16960.
+        self.assertIn("1516960", row(m, 0))
+
+    def test_double_add(self):
+        m = run("CLS 0 0 5 0 D+ . .")
+        self.assertIn("05", row(m, 0))
+
+    def test_pictured_numeric(self):
+        m = run("5 0 <# -5 SIGN #S #> TYPE")
+        self.assertIn("-5", row(m, 22))
+
+    def test_cls_homes_to_the_top(self):
+        m = run("CLS 0 5 AT 65 EMIT")
+        self.assertEqual(row(m, 0)[5], "A")
+
+
+CLAU = os.path.join(ROOT, "resources", "ClaustroPhobia-087",
+                    "ClaustroPhobia-087.tap")
+
+
+@unittest.skipUnless(os.path.exists(CLAU), "preserved tape not present")
+class TestLoadRelocation(unittest.TestCase):
+    def test_stock_dictionary_is_relocated(self):
+        m = boot()
+        fast_line(m, "LOAD CLAUSTRO", settle=2)
+        m.bus.set_tape_input(tape.tap_to_pulses(open(CLAU, "rb").read()))
+        m.run(2600)
+        self.assertIn("OK", text(m))
+        stk = m.bus.read(STKBOT) | (m.bus.read(STKBOT + 1) << 8)
+        self.assertGreater(stk, 0x3C51)
+        head = m.bus.read(0x3C4C) | (m.bus.read(0x3C4D) << 8)
+        code = m.bus.read(head + 1) | (m.bus.read(head + 2) << 8)
+        self.assertEqual(code, SYM["DOCOLON"])
+
+
+if __name__ == "__main__":
+    unittest.main()
