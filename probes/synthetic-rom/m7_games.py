@@ -155,11 +155,20 @@ def run_program(rom, cfg, svg_dir, frames):
                 "detail": f"LOAD {cfg['name']} failed"}
 
     before = bytes(ace.screen())
-    inject_line(ace, cfg["entry"], settle=30)
-    ace.m.run(100)
-    if cfg.get("speed") and ("Speed" in text(ace) or "eed?" in text(ace)):
-        inject_line(ace, "3", settle=30)
-        ace.m.run(100)
+    inject_line(ace, cfg["entry"], settle=2)
+    answered = False
+    for _ in range(5):
+        ace.m.run(8)
+        screen_text = text(ace)
+        if cfg.get("speed") and ("SPEED" in screen_text.upper()
+                                 or "EED?" in screen_text.upper()):
+            inject_line(ace, "3", settle=2)
+            answered = True
+            break
+    if answered:
+        ace.m.run(80)
+    else:
+        ace.m.run(40)
 
     start_ink = ink(ace)
     start_bbox = bbox(ace)
@@ -194,6 +203,9 @@ def run_program(rom, cfg, svg_dir, frames):
     if best < 200:
         status = "PARTIAL" if changed else "FAIL"
         notes.append(f"low ink ({best})")
+    if ace.spare == 0x3C5D:
+        status = "PARTIAL"
+        notes.append("reset to boot")
 
     oracle = stock_metrics(os.path.join(ROOT, cfg["oracle"])) \
         if cfg["oracle"] else None

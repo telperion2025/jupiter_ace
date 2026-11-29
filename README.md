@@ -140,8 +140,10 @@ Status:
   Drunk Driver, Fire One, Road Toad), **1 PARTIAL** (Shell Shock), 0 FAIL.
   The last core bug was `$133C` being `(+LOOP)`, not LEAVE; a real signed
   +LOOP fixed Fire One's descending draw loop and lifted Death Ride/Drunk
-  Driver to PASS. Remaining: Shell Shock's 260 px vs 2102; demo entries;
-  ROM still tight (thread words now helper cfas).
+  Driver to PASS. Shell Shock now answers its uppercase `SPEED?` prompt
+  and draws 1789 px vs 2102, but still resets after a bomb (Q); the runner
+  reports that as PARTIAL, not PASS. Remaining: Shell Shock's return-stack
+  underflow after Q; demo entries.
 
 
 ## Layout

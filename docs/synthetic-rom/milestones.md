@@ -242,7 +242,9 @@ ClaustroPhobia stay running and draw. Game matrix now: 6 PASS
 (Bouncing Bill, ClaustroPhobia, Death Ride, Drunk Driver, Fire One, Road
 Toad), 1 PARTIAL (Shell Shock), 0 FAIL. `$133C` is stock `(+LOOP)`, not
 LEAVE; the signed +LOOP fixed Fire One's descending loop and lifted Death
-Ride/Drunk Driver. Remaining: Shell Shock fidelity; demo entries.
+Ride/Drunk Driver. Shell Shock now answers
+its uppercase SPEED? prompt and draws 1789/2102, but still resets after Q
+(return-stack underflow); remaining work is that bug and demo entries.
 
 ## M8 — Conformance, packaging, hardware notes
 
