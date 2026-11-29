@@ -57,6 +57,12 @@ python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-08
 python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
 ```
 
+## Stage 6 — RAM packs
+
+Expansion RAM (16/32/48K) is covered by `probes/stage6_packs.py`; the
+evidence for "a larger program runs" is the Gorillas start screen already
+captured on a 16K pack (`gorillas-01-start.svg`, 2.9 KB dictionary).
+
 ## Stage 3 — character RAM + PLOT
 
 The stock ROM redefining a glyph from Forth, rendering it in normal and

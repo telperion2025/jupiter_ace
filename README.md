@@ -34,6 +34,12 @@ Status:
   `probes/stage3_chars.py` (10/10: `C!` glyph redefinition, `$2800`/`$2C00`
   mirror alias, normal and inverse rendering, PLOT set/unset/quadrants/
   corners). Screenshot: `screenshots/stage3-char-ram-plot.svg`.
+- **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is
+  open bus above the mounted size, the ROM's RAMTOP/SP probe follows the
+  pack, Forth can read/write expansion RAM, `ALLOT` grows the dictionary
+  past the stock 1 KB, and the 2.9 KB Gorillas dictionary loads and starts
+  on a 16K pack. `probes/stage6_packs.py` (14/14); the mirror-priority
+  stall penalty remains the S7/TBD #2 refinement.
 - **Stage 4 (logic complete):** cassette codec (`ace/tape.py`) with the
   tape law measured from the real ROM's write routine at $1820: pilot
   2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T
