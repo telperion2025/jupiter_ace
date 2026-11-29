@@ -771,7 +771,12 @@ class Z80:
 
         # ---------------- 0xC0-0xFF, hand-coded ----------------------------
         # RET cc
-        for cc in range(4):
+        # (Bug found 2026-11-29 via the Aquarius S1 BASIC ROM (see
+        # telperion2025/Mattel_Aquarius): this loop originally registered
+        # only cc 0-3, so RET PO/PE/P/M -- opcodes 0xE0/0xE8/0xF0/0xF8 --
+        # were missing from the table and the core raised KeyError.  All
+        # 8 conditions must be registered.)
+        for cc in range(8):
             def _retcc(c, cc=cc):
                 if c._cond(cc):
                     c.pc = c._pop()

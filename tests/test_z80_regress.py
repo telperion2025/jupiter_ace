@@ -221,3 +221,44 @@ class TestIndexedImmediateStore(unittest.TestCase):
         bus = self._run(0xFD, "iy")
         self.assertEqual(bus.ram[0x8002], 0x55)
         self.assertEqual(bus.ram[0x8055], 0x00)
+
+
+class TestRetConditions(unittest.TestCase):
+    """RET cc, all eight conditions.
+
+    Regression: the core's RET cc table only registered cc 0-3, so RET
+    PO/PE/P/M (0xE0/0xE8/0xF0/0xF8) raised KeyError instead of decoding.
+    Found 2026-11-29 via the Aquarius S1 BASIC ROM (which executes RET PE
+    at boot); the Ace core shares the same table builder.
+    """
+
+    CASES = [
+        (0xC0, F_Z, False), (0xC0, 0x00, True),    # RET NZ
+        (0xC8, F_Z, True),  (0xC8, 0x00, False),   # RET Z
+        (0xD0, F_C, False), (0xD0, 0x00, True),    # RET NC
+        (0xD8, F_C, True),  (0xD8, 0x00, False),   # RET C
+        (0xE0, F_PV, False), (0xE0, 0x00, True),   # RET PO
+        (0xE8, F_PV, True),  (0xE8, 0x00, False),  # RET PE
+        (0xF0, F_S, False),  (0xF0, 0x00, True),   # RET P
+        (0xF8, F_S, True),   (0xF8, 0x00, False),  # RET M
+    ]
+
+    def _ret_case(self, opcode, f, taken):
+        from z80.core import Bus, Z80
+        bus = Bus()
+        bus.ram[0x0000] = opcode
+        bus.ram[0x0100] = 0x34          # return address $1234 (little-endian)
+        bus.ram[0x0101] = 0x12
+        cpu = Z80(bus)
+        cpu.f = f
+        cpu.sp = 0x0100
+        cpu.step()
+        if taken:
+            self.assertEqual(cpu.pc, 0x1234)
+        else:
+            self.assertEqual(cpu.pc, 0x0001)
+
+    def test_ret_all_conditions(self):
+        for opcode, f, taken in self.CASES:
+            with self.subTest(opcode=hex(opcode), f=hex(f), taken=taken):
+                self._ret_case(opcode, f, taken)
