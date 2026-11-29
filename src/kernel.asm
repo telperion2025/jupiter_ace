@@ -1,5 +1,9 @@
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 Andrew Christison
+;
 ; SYNTON M3 - Forth kernel
-; Clean-room: our own code, executed by our own NEXT/docolon.
+; Clean-room: our own code, executed by our own NEXT/docolon.  The stock ROM
+; is an oracle only; see src/rom.asm for the provenance statement.
 ;
 ; Register model
 ;   IX  interpretation pointer (IP)

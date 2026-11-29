@@ -147,6 +147,14 @@ Status:
   `DOBODY`, and the action thread was never walked. The loader now walks
   `DEFINER` bodies, retargets the stub and relocates the action thread.
   M7 batch: **12 PASS** (5 demo programs + 7 games), 0 PARTIAL, 0 FAIL.
+- **Project SYNTON, M8 complete (release):** the clean-room ROM is packaged
+  under the MIT licence (`LICENSE`), with a clean-room authorship header in
+  `src/rom.asm`/`src/kernel.asm`.  `build/synthetic.rom` is 8192 bytes, md5
+  `92e9545d2d70537bac3825d6b18693bd`; `build/synthetic-a.rom` and
+  `build/synthetic-b.rom` are the 4 KB halves for the stock two-socket
+  layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
+  the boot check.  A fresh clone rebuilds byte-identically and boots in
+  `run_headless.py`; the M6 audit and the 34-test suite still pass.
 
 
 ## Layout
@@ -178,23 +186,26 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
-probes/synthetic-rom/ SYNTON M0-M6: contract, boot, Forth, I/O, tape and
+probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape and
                       contract-audit probes
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
-src/rom.asm           SYNTON M2-M6 ROM: vectors, boot, editor, keyscan
-src/kernel.asm        SYNTON M3-M6 kernel: NEXT, primitives, interpreter,
+src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan
+src/kernel.asm        SYNTON M3-M7 kernel: NEXT, primitives, interpreter,
                       compiler, control words, AT/PLOT/BEEP/INKEY, SAVE/LOAD,
                       stock-compatibility words, LOAD relocation
 src/dict.asm          generated dictionary (71 words + helper cfas; tools/make_dict.py)
 src/fixups.asm        generated relocation tables (tools/make_fixups.py)
 src/pins.asm          physical contract pins (M6)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
-build/synthetic.rom   SYNTON M6 image (8 KB, our own code)
+LICENSE               MIT licence for the emulator, tools and SYNTON ROM
+build/synthetic.rom   SYNTON release image (8 KB, our own code)
+build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
-                      build-process (production book), contract
+                      build-process (production book), contract, hardware
+                      and release notes
 build/gorillas.tap    generated Gorillas dictionary (our own code)
 ```
 
@@ -206,7 +217,10 @@ python run_headless.py <rom.bin> --frames 120 --screen
 python3 acceptance_stage5.py <rom.bin>   # BEEP + SAVE->LOAD round trip
 python3 probes/synthetic-rom/m6_audit.py build/synthetic.rom  # contract audit
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
-        --size 8192 --pad --pins src/pins.asm --pinmap build/synthetic.pins
+        --size 8192 --pad --pins src/pins.asm \
+        --pinmap build/synthetic.pins --map build/synthetic.map \
+        --lst build/synthetic.lst --sym build/synthetic.sym \
+        --split --check
 python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 python -m ace.tkfrontend <rom.bin> --scale 2    # GUI (tkinter, stdlib-only)
 python -m ace.tkfrontend --self-test            # headless GUI-logic battery
@@ -221,3 +235,12 @@ The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
 standard ROM set). Sample period software must come from your own legally
 obtained tape collection.
+
+## Licence
+
+MIT — see `LICENSE`.  The emulator, tools and the SYNTON replacement ROM
+are original work.  Stock ROM images and period tape images are not
+included; supply your own.  The replacement ROM is a functional
+reimplementation at the addresses the preserved software expects, not a
+copy of the original code.  There is no affiliation with, or endorsement
+by, the Jupiter Ace brand owner.

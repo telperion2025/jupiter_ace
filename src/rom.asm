@@ -1,5 +1,17 @@
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 Andrew Christison
+;
+; Project SYNTON - a clean-room replacement ROM for the Jupiter Ace.
+;
+; This source is original work.  No stock ROM bytes, and no
+; disassembly-derived code, are copied into it: the user-supplied standard
+; ROM is used only as a behavioural oracle (screen output, tape traffic and
+; the addresses recorded in the M0 contract).  The method and provenance are
+; documented in docs/synthetic-rom/build-process.md and
+; docs/synthetic-rom/research/dossier.md.  Released under the MIT licence in
+; LICENSE.
+;
 ; SYNTON M2 - ROM skeleton and boot
-; Clean-room: our own code.  The stock ROM is only an oracle.
 ;
 ; Layout
 ;   $0000-$003F  fixed restart vectors (T2 surface)

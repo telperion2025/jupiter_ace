@@ -264,6 +264,15 @@ real-hardware flash notes (EPROM/flash cart).
 - **Exit:** docs current; repo fresh-clone: build_rom.py → emulator boots it.
 - **Effort:** 1 session.
 
+**Status: COMPLETE 2026-11-29.** The ROM and repo are MIT-licensed
+(`LICENSE`) with a clean-room authorship header in `src/rom.asm` and
+`src/kernel.asm`.  Release image `build/synthetic.rom`: 8192 bytes, md5
+`92e9545d2d70537bac3825d6b18693bd`; `build/synthetic-a.rom`/`-b.rom` are
+the 4 KB halves for the stock two-socket layout.  `hardware.md` covers
+EPROM/EEPROM choices, socket order, programming and the boot check.  A
+fresh clone rebuilds byte-identically (`--check`) and boots in
+`run_headless.py`; the M6 audit and the 34-test suite pass.
+
 ## Dependency graph
 
 ```

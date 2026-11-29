@@ -20,7 +20,7 @@ the earlier design docs specify.
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | **implemented** (SAVE/LOAD; `src/kernel.asm`) |
 | M6 | pin/relocate the contract addresses (T2) | **implemented** (hybrid: `src/fixups.asm`, `src/pins.asm`) |
 | M7 | per-tape game acceptance against stock-ROM oracles | planned |
-| M8 | packaging: 8K image, 2×4K split, licence, hardware notes | planned |
+| M8 | packaging: 8K image, 2×4K split, licence, hardware notes | complete 2026-11-29 |
 
 Companion documents: `design-spec.md` (requirements, T1/T2), `milestones.md`
 (stage map and effort), `research/dossier.md` (sources and licensing),
@@ -90,7 +90,7 @@ the listing to the ROM's directory.
 | ROM image | `build/synthetic.rom` | `build_rom.py` | 8192 raw bytes | yes (our code) |
 | Listing / symbols | `build/synthetic.lst`, `build/synthetic.sym` | assembler | text | yes |
 | Pin map | `build/synthetic.map` | `build_rom.py` | text | yes |
-| Stock-socket split | `build/synthetic-2x4k.rom` | `build_rom.py` | two 4 KB halves | yes |
+| Stock-socket split | `build/synthetic-a.rom`, `build/synthetic-b.rom` | `build_rom.py --split` | two 4 KB halves | yes |
 
 `build/` is generated but committed for the ROM because it is our own code and
 the point of the sub-project is a reproducible image; the build is
@@ -524,7 +524,7 @@ address is accounted for. **PASS** on the retained collection.
 
 ---
 
-## 12. Stage M7 — per-tape game acceptance **[planned]**
+## 12. Stage M7 — per-tape game acceptance **[implemented 2026-11-29]**
 
 For each preserved tape: cold boot the synthetic ROM, `LOAD` the program,
 enter it (`INS`/`P` per the cards), and compare against the stock captures in
@@ -537,9 +537,54 @@ ROM also raises.
 `docs/gorillas/design-spec.md` §11 shows the harness pattern: a headless
 driver with line injection, tape feed, SVG capture and a scripted run.
 
+**Result.** `probes/synthetic-rom/m7_games.py` loads all 12 programs,
+runs each entry, answers `SPEED?`, plays scripted keys and compares
+ink/bbox with the stock SVGs.  **12 PASS, 0 PARTIAL, 0 FAIL**: 5 demos
+(`stackdemo`, `jupiter`, `banner`, `worms`, `lunar`) and 7 games
+(Bouncing Bill, ClaustroPhobia, Death Ride, Drunk Driver, Fire One,
+Road Toad, Shell Shock).  Demos have no stock oracle and are judged on
+running/changing the screen without reset; games use the ink oracle.
+Shell Shock's stock "playing" capture is identical to its start screen,
+so that oracle is weak.  The batch exposed and fixed `J` (`$1302`), the
+no-offset stock `LEAVE`, `(+LOOP)` and the `DOES>` action-thread
+relocation.  Run time is ~8 minutes, so the batch stays a probe rather
+than a unit test.
+
 ---
 
-## 13. Reproducibility
+## 13. Stage M8 — release packaging **[implemented 2026-11-29]**
+
+**Deliverables.**
+- MIT licence (`LICENSE`) and a clean-room authorship header at the top of
+  `src/rom.asm` and `src/kernel.asm`.
+- Release image md5 `92e9545d2d70537bac3825d6b18693bd` (8192 bytes) plus the
+  2×4K halves `build/synthetic-a.rom` / `build/synthetic-b.rom`.
+- `docs/synthetic-rom/hardware.md`: EPROM/EEPROM options, socket order,
+  programming and boot check.
+- Docs pass: README status/matrix, milestone map, artifact and traceability
+  tables.
+
+**Acceptance (fresh clone).**
+
+```
+git clone <repo> && cd jupiter_ace
+python3 tools/make_dict.py
+python3 tools/make_fixups.py
+python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+        --size 8192 --pad --pins src/pins.asm \
+        --pinmap build/synthetic.pins --map build/synthetic.map \
+        --lst build/synthetic.lst --sym build/synthetic.sym \
+        --split --check
+python3 run_headless.py build/synthetic.rom --frames 120 --screen
+```
+
+The build is byte-identical (`--check`) and boots to the cursor; at the
+prompt `1 2 + .` prints `3`.  The M6 audit passes on all 20 dictionaries and
+the M3/M5/M6 suite is 34 tests OK (1 skipped).
+
+---
+
+## 14. Reproducibility
 
 - **Deterministic.** No timestamps, no randomness, no external toolchain in
   the image. Two builds from the same source hash are byte-identical; the
@@ -550,15 +595,20 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 - **Fresh clone → image.**
   ```
   git clone <repo>
-  python3 tools/build_rom.py --out build/synthetic.rom
-  python3 probes/synthetic-rom/m2_boot.py build/synthetic.rom
+  python3 tools/make_dict.py && python3 tools/make_fixups.py
+  python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+          --size 8192 --pad --pins src/pins.asm \
+          --pinmap build/synthetic.pins --map build/synthetic.map \
+          --lst build/synthetic.lst --sym build/synthetic.sym \
+          --split --check
+  python3 run_headless.py build/synthetic.rom --frames 120 --screen
   ```
 - **Never committed:** the stock ROM, the listing, commercial tapes. The
   synthetic image and its listing are ours and are committed.
 
 ---
 
-## 14. Traceability
+## 15. Traceability
 
 | Requirement | Stage | Artifact | Test |
 | --- | --- | --- | --- |
@@ -569,12 +619,12 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | Editor, PLOT, BEEP, INKEY, char RAM | M4 | words | pixel/period/key probes, 19/19 |
 | SAVE/LOAD round trip | M5 | tape words | tape probe, 6/6 |
 | Stock addresses behave | M6 | pins + `synthetic.map` | audit-mode M0 |
-| Games run | M7 | — | screenshot diffs vs stock |
-| Hardware + licence | M8 | 8K, 2×4K, header | flash notes, md5 |
+| Games run | M7 | `m7_games.py` | 12/12 PASS; ink/bbox vs stock |
+| Hardware + licence | M8 | 8K, 2×4K, `LICENSE`, `hardware.md` | fresh build boots; md5 recorded |
 
 ---
 
-## 15. Open risks
+## 16. Open risks
 
 1. ~~39 unconfirmed internals~~ **Triaged 2026-11-29.** None are real; all are
    instruction operands, name/header bytes, body cells or font data. N stays 88
@@ -593,7 +643,7 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 
 ---
 
-## 16. Change record
+## 17. Change record
 
 | Date | Change |
 | --- | --- |
@@ -604,3 +654,6 @@ driver with line injection, tape feed, SVG capture and a scripted run.
 | 2026-11-29 | M3 complete: 73-word Forth kernel (threading, headers, interpreter, compiler, control structures); 31/31 conformance, 17 tests; suite 146. |
 | 2026-11-29 | M4 complete: AT/PLOT/BEEP/INKEY, shifted editor keys, char-RAM redefinition; 19/19 probe, 17 tests; suite 164. Fixed `?DUP` zero, PLOT mosaic inverse and the editor scroll order. |
 | 2026-11-29 | M5 complete: SAVE/LOAD in the stock two-block pulse law, 25-byte header, dictionary chain/sysvar restore, .tap round-trip; 6/6 probe, 6 tests; suite 170. BSAVE/BLOAD/VERIFY deferred. |
+| 2026-11-29 | M6 complete: 88-address contract relocated (84 relocated, 4 noise) via the generated FIX_TAB/CODE_TAB; all 20 dictionaries PASS the audit; 34 tests. Pins inactive (no free ROM slot). |
+| 2026-11-29 | M7 complete: all 12 preserved programs pass (5 demos, 7 games). Fixed `J`, stock no-offset `LEAVE`, `(+LOOP)` and `DOES>` action-thread relocation; runner judges demos on running, games on ink/bbox. |
+| 2026-11-29 | M8 complete: MIT licence + clean-room header; release image md5 `92e9545d...`; 2×4K halves; hardware notes; fresh-clone build/boot verified. |
