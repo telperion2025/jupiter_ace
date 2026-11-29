@@ -235,10 +235,11 @@ bases; the `$104B` one-byte literal. Current game matrix: **2 PASS**
 Driver, Fire One, Shell Shock), 0 FAIL. The `$129F`/`$12A4`
 mapping conflict is resolved (stock one-pop = no-op). `?BRANCH` now always
 consumes its inline offset; the not-taken path previously executed the
-offset as a cell and jumped to 0, which was Bouncing Bill's reset. Remaining:
-ClaustroPhobia still crashes later with a wild thread pointer ($5524), so a
-branch/loop target is still wrong; demo entries need recovery; ROM is at the
-font.
+offset as a cell and jumped to 0, which was Bouncing Bill's reset. Headerless branch operands
+($1271/$1288/$128D) were stubbed as unknown cells; the walker now treats the
+$1271-$128D cfa range as branch-like, and both Bouncing Bill and
+ClaustroPhobia stay running for 300+ frames. Remaining: game start/input and
+lower ink counts; demo entries; ROM is at the font.
 
 ## M8 — Conformance, packaging, hardware notes
 

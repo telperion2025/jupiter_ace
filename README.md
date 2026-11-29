@@ -132,9 +132,12 @@ Status:
   The headerless `$129F`/`$12A4` conflict is resolved (stock one-pop = no-op).
   A second core bug is fixed: `?BRANCH` only consumed its inline offset when
   taken, so the not-taken path executed the offset as a thread cell and
-  jumped to 0; Bouncing Bill no longer resets. ClaustroPhobia still crashes
-  later (thread pointer runs to `$5524`), which is the next branch/loop
-  target to chase; demo entries still need recovery; ROM is at the font.
+  jumped to 0; Bouncing Bill no longer resets. Headerless branch
+  operands (`$1271`/`$1288`/`$128D`) were being stubbed as unknown cells;
+  the walker now treats the whole `$1271-$128D` cfa range as branch-like.
+  Bouncing Bill and ClaustroPhobia now both stay running for 300+ frames
+  (SPARE `$3F83`/`$3FA2`). Remaining: game start/input and the lower ink
+  counts; demo entries still need recovery; ROM is at the font.
 
 
 ## Layout

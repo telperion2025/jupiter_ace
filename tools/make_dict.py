@@ -35,8 +35,6 @@ WORDS = [
     ("DUP", "prim", "P_DUP"),
     ("DROP", "prim", "P_DROP"),
     ("SWAP", "prim", "P_SWAP"),
-    ("OVER", "prim", "P_OVER"),
-    ("ROT", "prim", "P_ROT"),
     ("?DUP", "prim", "P_QDUP"),
     # arithmetic / logic
     ("+", "prim", "P_ADD"),

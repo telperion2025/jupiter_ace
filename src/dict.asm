@@ -61,22 +61,10 @@ W_DROP: DEFB 4
         DEFW W_DROP
 W_SWAP: DEFB 4
         DEFW P_SWAP
-; OVER
-        DB $4F,$56,$45,$D2
-        DEFW 0
-        DEFW W_SWAP
-W_OVER: DEFB 4
-        DEFW P_OVER
-; ROT
-        DB $52,$4F,$D4
-        DEFW 0
-        DEFW W_OVER
-W_ROT: DEFB 3
-        DEFW P_ROT
 ; ?DUP
         DB $3F,$44,$55,$D0
         DEFW 0
-        DEFW W_ROT
+        DEFW W_SWAP
 W__3FDUP: DEFB 4
         DEFW P_QDUP
 ; +

@@ -80,6 +80,8 @@ HELPERS = {
     "H_NUMBER": "P_NUMBER",
     "H_CR": "P_CR",
     "H_SPACE": "P_SPACE",
+    "H_ROT": "P_ROT",
+    "H_OVER": "P_OVER",
 }
 
 # stock code-field address -> our expression (code-field address)
@@ -135,6 +137,8 @@ NAME_OVERRIDE = {
     "NUMBER": "H_NUMBER",
     "CR": "H_CR",
     "SPACE": "H_SPACE",
+    "ROT": "H_ROT",
+    "OVER": "H_OVER",
 }
 
 

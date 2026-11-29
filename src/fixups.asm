@@ -33,6 +33,8 @@ H_FIND: DEFW P_FIND
 H_NUMBER: DEFW P_NUMBER
 H_CR: DEFW P_CR
 H_SPACE: DEFW P_SPACE
+H_ROT: DEFW P_ROT
+H_OVER: DEFW P_OVER
 
 ; stock code-field address -> SYNTON code-field address
 FIX_TAB:
@@ -58,8 +60,8 @@ FIX_TAB:
         DEFW $08D2, W__3ER+1
         DEFW $08DF, W_R_3E+1
         DEFW $08EE, W__3FDUP+1
-        DEFW $08FF, W_ROT+1
-        DEFW $0912, W_OVER+1
+        DEFW $08FF, H_ROT
+        DEFW $0912, H_OVER
         DEFW $0925, W_PICK+1
         DEFW $0933, W_ROLL+1
         DEFW $096E, W_TYPE+1

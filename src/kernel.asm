@@ -3302,10 +3302,11 @@ FX_SK1:
         CP $12
         JR NZ, FX_REWRITE
         LD A,E
-        CP $76
-        JR Z, FX_SKIP4
-        CP $83
-        JR Z, FX_SKIP4
+        CP $71
+        JR C, FX_REWRITE
+        CP $8E
+        JR NC, FX_REWRITE
+        JP FX_SKIP4            ; branch/?branch/headerless branch cells
 FX_REWRITE:
         LD HL,(FIXW)
         CALL CF_LOOKUP

@@ -339,7 +339,7 @@
         FORTH_HDR:
 01C6  46 4F 52 54 C8         DB $46,$4F,$52,$54,$C8        ; "FORTH"
 01CB  00 00                  DEFW 0
-01CD  FC 1B                  DEFW ROM_LAST_LEN
+01CD  EE 1B                  DEFW ROM_LAST_LEN
 01CF  05                     DEFB 5
 01D0  C9 07                  DEFW P_VOC
 01D2  49 3C                  DEFW $3C49
@@ -1597,7 +1597,7 @@
 0911  23                     INC HL
 0912  72                     LD (HL),D
 0913  23                     INC HL
-0914  01 AE 18               LD BC,W_EXIT+1
+0914  01 B5 18               LD BC,W_EXIT+1
 0917  71                     LD (HL),C
 0918  23                     INC HL
 0919  70                     LD (HL),B
@@ -1803,7 +1803,7 @@
         
         compile_lit:
 0A5D  D5                     PUSH DE
-0A5E  11 B8 18               LD DE,W_LIT+1
+0A5E  11 BF 18               LD DE,W_LIT+1
 0A61  CD 4F 0A               CALL compile_cell
 0A64  D1                     POP DE
 0A65  CD 4F 0A               CALL compile_cell
@@ -1875,7 +1875,7 @@
 0AB7  C3 00 03               JP NEXT
         
         C_SEMI:
-0ABA  11 AE 18               LD DE,W_EXIT+1
+0ABA  11 B5 18               LD DE,W_EXIT+1
 0ABD  CD 4F 0A               CALL compile_cell
 0AC0  21 3E 3C               LD HL,FLAGS
 0AC3  CB B6                  RES 6,(HL)
@@ -1885,7 +1885,7 @@
 0ACE  C3 00 03               JP NEXT
         
         C_IF:
-0AD1  11 D3 18               LD DE,W_QBRANCH+1
+0AD1  11 DA 18               LD DE,W_QBRANCH+1
 0AD4  CD 4F 0A               CALL compile_cell
 0AD7  2A 37 3C               LD HL,(STKBOT)
 0ADA  CD 69 0A               CALL cpush
@@ -1904,7 +1904,7 @@
 0AF4  C3 00 03               JP NEXT
         
         C_ELSE:
-0AF7  11 C5 18               LD DE,W_BRANCH+1
+0AF7  11 CC 18               LD DE,W_BRANCH+1
 0AFA  CD 4F 0A               CALL compile_cell
 0AFD  2A 37 3C               LD HL,(STKBOT)
 0B00  E5                     PUSH HL
@@ -1931,7 +1931,7 @@
 0B25  C3 00 03               JP NEXT
         
         C_UNTIL:
-0B28  11 D3 18               LD DE,W_QBRANCH+1
+0B28  11 DA 18               LD DE,W_QBRANCH+1
 0B2B  CD 4F 0A               CALL compile_cell
 0B2E  ED 4B 37 3C            LD BC,(STKBOT)
 0B32  C5                     PUSH BC
@@ -1948,7 +1948,7 @@
 0B47  C3 00 03               JP NEXT
         
         C_DO:
-0B4A  11 DE 18               LD DE,W_PARENDO+1
+0B4A  11 E5 18               LD DE,W_PARENDO+1
 0B4D  CD 4F 0A               CALL compile_cell
 0B50  2A 37 3C               LD HL,(STKBOT)
 0B53  CD 69 0A               CALL cpush
@@ -1961,7 +1961,7 @@
 0B64  C3 00 03               JP NEXT
         
         C_LOOP:
-0B67  11 EB 18               LD DE,W_PARENLOOP+1
+0B67  11 F2 18               LD DE,W_PARENLOOP+1
 0B6A  CD 4F 0A               CALL compile_cell
 0B6D  ED 4B 37 3C            LD BC,(STKBOT)
 0B71  C5                     PUSH BC
@@ -3422,7 +3422,7 @@
         CF_LOOKUP:
                 ; HL = stock code-field address; DE = ours, carry set when found.
 1496  22 0A 27               LD (FIXS),HL
-1499  11 19 17               LD DE,FIX_TAB
+1499  11 20 17               LD DE,FIX_TAB
         CF_LP:
 149C  1A                     LD A,(DE)
 149D  6F                     LD L,A
@@ -3463,7 +3463,7 @@
         
         CODE_LOOKUP:
 14CA  22 0A 27               LD (FIXS),HL
-14CD  11 81 18               LD DE,CODE_TAB
+14CD  11 88 18               LD DE,CODE_TAB
         CL_LP:
 14D0  1A                     LD A,(DE)
 14D1  6F                     LD L,A
@@ -3545,27 +3545,27 @@
 153A  7C                     LD A,H
 153B  BA                     CP D
 153C  DA 47 15               JP C, FIXW_RANGE
-153F  C2 CA 16               JP NZ, FIXD_END
+153F  C2 CD 16               JP NZ, FIXD_END
 1542  7D                     LD A,L
 1543  BB                     CP E
-1544  D2 CA 16               JP NC, FIXD_END
+1544  D2 CD 16               JP NC, FIXD_END
         FIXW_RANGE:
 1547  7C                     LD A,H
 1548  FE 3C                  CP $3C
-154A  DA CA 16               JP C, FIXD_END
+154A  DA CD 16               JP C, FIXD_END
 154D  FE 40                  CP $40
-154F  D2 CA 16               JP NC, FIXD_END
+154F  D2 CD 16               JP NC, FIXD_END
 1552  20 06                  JR NZ, FIXW_ADDR_OK
 1554  7D                     LD A,L
 1555  FE 51                  CP $51
-1557  DA CA 16               JP C, FIXD_END
+1557  DA CD 16               JP C, FIXD_END
         FIXW_ADDR_OK:
                 ; header start = L - 4 - (mem[L] & $3F)
 155A  7E                     LD A,(HL)
 155B  E6 3F                  AND $3F
-155D  CA CA 16               JP Z, FIXD_END          ; not a length field
+155D  CA CD 16               JP Z, FIXD_END          ; not a length field
 1560  FE 29                  CP 41
-1562  D2 CA 16               JP NC, FIXD_END
+1562  D2 CD 16               JP NC, FIXD_END
 1565  5F                     LD E,A
 1566  16 00                  LD D,0
 1568  2A 00 27               LD HL,(FIXL)
@@ -3579,11 +3579,11 @@
                 ; header must lie inside the loaded dictionary
 1575  7C                     LD A,H
 1576  FE 3C                  CP $3C
-1578  DA CA 16               JP C, FIXD_END
+1578  DA CD 16               JP C, FIXD_END
 157B  C2 84 15               JP NZ, FIXW_HDR_OK
 157E  7D                     LD A,L
 157F  FE 51                  CP $51
-1581  DA CA 16               JP C, FIXD_END
+1581  DA CD 16               JP C, FIXD_END
         FIXW_HDR_OK:
                 ; relocate the header code value
 1584  2A 00 27               LD HL,(FIXL)
@@ -3619,10 +3619,10 @@
 15B2  2A 08 27               LD HL,(FIXW)
 15B5  7C                     LD A,H
 15B6  FE 0E                  CP $0E
-15B8  C2 B5 16               JP NZ, FIXW_NEXT
+15B8  C2 B8 16               JP NZ, FIXW_NEXT
 15BB  7D                     LD A,L
 15BC  FE C3                  CP $C3
-15BE  C2 B5 16               JP NZ, FIXW_NEXT
+15BE  C2 B8 16               JP NZ, FIXW_NEXT
 15C1  2A 00 27               LD HL,(FIXL)
 15C4  23                     INC HL
 15C5  23                     INC HL
@@ -3634,10 +3634,10 @@
 15D1  7C                     LD A,H
 15D2  BA                     CP D
 15D3  38 08                  JR C, FX_TGO
-15D5  C2 B5 16               JP NZ, FX_TSTOP
+15D5  C2 B8 16               JP NZ, FX_TSTOP
 15D8  7D                     LD A,L
 15D9  BB                     CP E
-15DA  D2 B5 16               JP NC, FX_TSTOP
+15DA  D2 B8 16               JP NC, FX_TSTOP
         FX_TGO:
 15DD  5E                     LD E,(HL)
 15DE  23                     INC HL
@@ -3649,7 +3649,7 @@
 15E7  20 06                  JR NZ, FX_STRCHK
 15E9  7B                     LD A,E
 15EA  FE B6                  CP $B6
-15EC  CA A4 16               JP Z, FX_EXIT
+15EC  CA A7 16               JP Z, FX_EXIT
         FX_STRCHK:
                 ; STRING has a two-byte length cell and inline text
 15EF  7A                     LD A,D
@@ -3657,7 +3657,7 @@
 15F2  20 06                  JR NZ, FX_SKIPCHK
 15F4  7B                     LD A,E
 15F5  FE 96                  CP $96
-15F7  CA 86 16               JP Z, FX_STRING
+15F7  CA 89 16               JP Z, FX_STRING
         FX_SKIPCHK:
                 ; (DO) / (LOOP) / (LEAVE) carry a two-byte inline offset
 15FA  7A                     LD A,D
@@ -3665,9 +3665,9 @@
 15FD  20 0B                  JR NZ, FX_SK0
 15FF  7B                     LD A,E
 1600  FE 32                  CP $32
-1602  CA 51 16               JP Z, FX_SKIP4
+1602  CA 54 16               JP Z, FX_SKIP4
 1605  FE 3C                  CP $3C
-1607  CA 51 16               JP Z, FX_SKIP4
+1607  CA 54 16               JP Z, FX_SKIP4
         FX_SK0:
                 ; LIT / stk-data / BRANCH / ?BRANCH carry an inline operand
 160A  7A                     LD A,D
@@ -3675,116 +3675,117 @@
 160D  20 0A                  JR NZ, FX_SK1
 160F  7B                     LD A,E
 1610  FE 4B                  CP $4B
-1612  CA 6C 16               JP Z, FX_SKIP3         ; stk-data: one-byte literal
+1612  CA 6F 16               JP Z, FX_SKIP3         ; stk-data: one-byte literal
 1615  FE 11                  CP $11
-1617  28 38                  JR Z, FX_SKIP4
+1617  28 3B                  JR Z, FX_SKIP4
         FX_SK1:
 1619  7A                     LD A,D
 161A  FE 12                  CP $12
-161C  20 09                  JR NZ, FX_REWRITE
+161C  20 0C                  JR NZ, FX_REWRITE
 161E  7B                     LD A,E
-161F  FE 76                  CP $76
-1621  28 2E                  JR Z, FX_SKIP4
-1623  FE 83                  CP $83
-1625  28 2A                  JR Z, FX_SKIP4
+161F  FE 71                  CP $71
+1621  38 07                  JR C, FX_REWRITE
+1623  FE 8E                  CP $8E
+1625  30 03                  JR NC, FX_REWRITE
+1627  C3 54 16               JP FX_SKIP4            ; branch/?branch/headerless branch cells
         FX_REWRITE:
-1627  2A 08 27               LD HL,(FIXW)
-162A  CD 96 14               CALL CF_LOOKUP
-162D  38 11                  JR C, FX_REW_WRITE
+162A  2A 08 27               LD HL,(FIXW)
+162D  CD 96 14               CALL CF_LOOKUP
+1630  38 11                  JR C, FX_REW_WRITE
                 ; a stock ROM-range cell we do not know: stub it, never execute it
-162F  3A 09 27               LD A,(FIXW+1)
-1632  B7                     OR A
-1633  20 11                  JR NZ, FX_ADV2
-1635  11 E3 16               LD DE,H_UNKNOWN
-1638  2A 04 27               LD HL,(FIXI)
-163B  73                     LD (HL),E
-163C  23                     INC HL
-163D  72                     LD (HL),D
-163E  18 06                  JR FX_ADV2
+1632  3A 09 27               LD A,(FIXW+1)
+1635  B7                     OR A
+1636  20 11                  JR NZ, FX_ADV2
+1638  11 E6 16               LD DE,H_UNKNOWN
+163B  2A 04 27               LD HL,(FIXI)
+163E  73                     LD (HL),E
+163F  23                     INC HL
+1640  72                     LD (HL),D
+1641  18 06                  JR FX_ADV2
         FX_REW_WRITE:
-1640  2A 04 27               LD HL,(FIXI)
-1643  73                     LD (HL),E
-1644  23                     INC HL
-1645  72                     LD (HL),D
+1643  2A 04 27               LD HL,(FIXI)
+1646  73                     LD (HL),E
+1647  23                     INC HL
+1648  72                     LD (HL),D
         FX_ADV2:
-1646  2A 04 27               LD HL,(FIXI)
-1649  23                     INC HL
-164A  23                     INC HL
-164B  22 04 27               LD (FIXI),HL
-164E  C3 CA 15               JP FX_TLOOP
+1649  2A 04 27               LD HL,(FIXI)
+164C  23                     INC HL
+164D  23                     INC HL
+164E  22 04 27               LD (FIXI),HL
+1651  C3 CA 15               JP FX_TLOOP
         FX_SKIP4:
-1651  2A 08 27               LD HL,(FIXW)
-1654  CD 96 14               CALL CF_LOOKUP
-1657  30 06                  JR NC, FX_SKIP4A
-1659  2A 04 27               LD HL,(FIXI)
-165C  73                     LD (HL),E
-165D  23                     INC HL
-165E  72                     LD (HL),D
+1654  2A 08 27               LD HL,(FIXW)
+1657  CD 96 14               CALL CF_LOOKUP
+165A  30 06                  JR NC, FX_SKIP4A
+165C  2A 04 27               LD HL,(FIXI)
+165F  73                     LD (HL),E
+1660  23                     INC HL
+1661  72                     LD (HL),D
         FX_SKIP4A:
-165F  2A 04 27               LD HL,(FIXI)
-1662  23                     INC HL
-1663  23                     INC HL
-1664  23                     INC HL
+1662  2A 04 27               LD HL,(FIXI)
 1665  23                     INC HL
-1666  22 04 27               LD (FIXI),HL
-1669  C3 CA 15               JP FX_TLOOP
+1666  23                     INC HL
+1667  23                     INC HL
+1668  23                     INC HL
+1669  22 04 27               LD (FIXI),HL
+166C  C3 CA 15               JP FX_TLOOP
         FX_SKIP3:
-166C  21 4B 10               LD HL,$104B
-166F  CD 96 14               CALL CF_LOOKUP
-1672  30 06                  JR NC, FX_SKIP3A
-1674  2A 04 27               LD HL,(FIXI)
-1677  73                     LD (HL),E
-1678  23                     INC HL
-1679  72                     LD (HL),D
+166F  21 4B 10               LD HL,$104B
+1672  CD 96 14               CALL CF_LOOKUP
+1675  30 06                  JR NC, FX_SKIP3A
+1677  2A 04 27               LD HL,(FIXI)
+167A  73                     LD (HL),E
+167B  23                     INC HL
+167C  72                     LD (HL),D
         FX_SKIP3A:
-167A  2A 04 27               LD HL,(FIXI)
-167D  23                     INC HL
-167E  23                     INC HL
-167F  23                     INC HL
-1680  22 04 27               LD (FIXI),HL
-1683  C3 CA 15               JP FX_TLOOP
+167D  2A 04 27               LD HL,(FIXI)
+1680  23                     INC HL
+1681  23                     INC HL
+1682  23                     INC HL
+1683  22 04 27               LD (FIXI),HL
+1686  C3 CA 15               JP FX_TLOOP
         FX_STRING:
-1686  21 96 13               LD HL,$1396
-1689  CD 96 14               CALL CF_LOOKUP
-168C  30 06                  JR NC, FX_STRADV
-168E  2A 04 27               LD HL,(FIXI)
-1691  73                     LD (HL),E
-1692  23                     INC HL
-1693  72                     LD (HL),D
+1689  21 96 13               LD HL,$1396
+168C  CD 96 14               CALL CF_LOOKUP
+168F  30 06                  JR NC, FX_STRADV
+1691  2A 04 27               LD HL,(FIXI)
+1694  73                     LD (HL),E
+1695  23                     INC HL
+1696  72                     LD (HL),D
         FX_STRADV:
-1694  2A 04 27               LD HL,(FIXI)
-1697  23                     INC HL
-1698  23                     INC HL
-1699  5E                     LD E,(HL)
+1697  2A 04 27               LD HL,(FIXI)
 169A  23                     INC HL
-169B  56                     LD D,(HL)
-169C  23                     INC HL
-169D  19                     ADD HL,DE
-169E  22 04 27               LD (FIXI),HL
-16A1  C3 CA 15               JP FX_TLOOP
+169B  23                     INC HL
+169C  5E                     LD E,(HL)
+169D  23                     INC HL
+169E  56                     LD D,(HL)
+169F  23                     INC HL
+16A0  19                     ADD HL,DE
+16A1  22 04 27               LD (FIXI),HL
+16A4  C3 CA 15               JP FX_TLOOP
         FX_EXIT:
-16A4  21 B6 04               LD HL,$04B6
-16A7  CD 96 14               CALL CF_LOOKUP
-16AA  30 9A                  JR NC, FX_ADV2
-16AC  2A 04 27               LD HL,(FIXI)
-16AF  73                     LD (HL),E
-16B0  23                     INC HL
-16B1  72                     LD (HL),D
-16B2  C3 46 16               JP FX_ADV2
+16A7  21 B6 04               LD HL,$04B6
+16AA  CD 96 14               CALL CF_LOOKUP
+16AD  30 9A                  JR NC, FX_ADV2
+16AF  2A 04 27               LD HL,(FIXI)
+16B2  73                     LD (HL),E
+16B3  23                     INC HL
+16B4  72                     LD (HL),D
+16B5  C3 49 16               JP FX_ADV2
         FX_TSTOP:
         FIXW_NEXT:
-16B5  2A 06 27               LD HL,(FIXH)
-16B8  22 02 27               LD (FIXB),HL           ; bound for the next (older) word
-16BB  2A 00 27               LD HL,(FIXL)
-16BE  2B                     DEC HL
-16BF  2B                     DEC HL
-16C0  5E                     LD E,(HL)
-16C1  23                     INC HL
-16C2  56                     LD D,(HL)
-16C3  ED 53 00 27            LD (FIXL),DE
-16C7  C3 33 15               JP FIXW_LOOP
+16B8  2A 06 27               LD HL,(FIXH)
+16BB  22 02 27               LD (FIXB),HL           ; bound for the next (older) word
+16BE  2A 00 27               LD HL,(FIXL)
+16C1  2B                     DEC HL
+16C2  2B                     DEC HL
+16C3  5E                     LD E,(HL)
+16C4  23                     INC HL
+16C5  56                     LD D,(HL)
+16C6  ED 53 00 27            LD (FIXL),DE
+16CA  C3 33 15               JP FIXW_LOOP
         FIXD_END:
-16CA  C9                     RET
+16CD  C9                     RET
         
         ; ---------------------------------------------------------------------------
         ; M6 tables first, then the dictionary, so the stock pin area $1BB1 stays
@@ -3795,646 +3796,636 @@
         ; Do not edit by hand; edit the generator and rebuild.
         
         ; Helper code fields for headerless stock words.
-16DB  9E 07          H_STRING: DEFW P_SSTRING
-16DD  1E 03          H_STOP: DEFW P_STOP
-16DF  92 07          H_BLIT: DEFW P_BLIT
-16E1  8E 06          H_SDO: DEFW P_SDO
-16E3  49 0A          H_UNKNOWN: DEFW P_UNKNOWN
-16E5  DA 06          H_SLOOP: DEFW P_SLOOP
-16E7  0E 07          H_SLEAVE: DEFW P_SLEAVE
-16E9  62 12          H_VLIST: DEFW P_VLIST
-16EB  68 12          H_INVIS: DEFW P_INVIS
-16ED  6B 12          H_FAST: DEFW P_FAST
-16EF  6E 12          H_SLOW: DEFW P_SLOW
-16F1  39 12          H_ABORT: DEFW P_ABORT
-16F3  42 12          H_QUERY: DEFW P_QUERY
-16F5  5C 12          H_LINE: DEFW P_LINE
-16F7  B8 13          H_CALL: DEFW P_CALL
-16F9  C0 13          H_BLOAD: DEFW P_BLOAD
-16FB  C6 13          H_FPLUS: DEFW P_FPLUS
-16FD  0A 09          H_EXECUTE: DEFW P_EXECUTE
-16FF  DB 07          H_WORD: DEFW P_WORD
-1701  7E 05          H_HERE: DEFW P_HERE
-1703  DA 05          H_SPACES: DEFW P_SPACES
-1705  D5 13          H_HOLD: DEFW P_HOLD
-1707  D3 07          H_DECIMAL: DEFW P_DECIMAL
-1709  C9 07          H_NOP: DEFW P_VOC
-170B  3E 07          H_SBRANCH: DEFW P_SBRANCH
-170D  4F 07          H_SQBRANCH: DEFW P_SQBRANCH
-170F  CC 07          H_BASE: DEFW P_BASE
-1711  29 08          H_FIND: DEFW P_FIND
-1713  86 08          H_NUMBER: DEFW P_NUMBER
-1715  B9 05          H_CR: DEFW P_CR
-1717  BF 05          H_SPACE: DEFW P_SPACE
+16DE  9E 07          H_STRING: DEFW P_SSTRING
+16E0  1E 03          H_STOP: DEFW P_STOP
+16E2  92 07          H_BLIT: DEFW P_BLIT
+16E4  8E 06          H_SDO: DEFW P_SDO
+16E6  49 0A          H_UNKNOWN: DEFW P_UNKNOWN
+16E8  DA 06          H_SLOOP: DEFW P_SLOOP
+16EA  0E 07          H_SLEAVE: DEFW P_SLEAVE
+16EC  62 12          H_VLIST: DEFW P_VLIST
+16EE  68 12          H_INVIS: DEFW P_INVIS
+16F0  6B 12          H_FAST: DEFW P_FAST
+16F2  6E 12          H_SLOW: DEFW P_SLOW
+16F4  39 12          H_ABORT: DEFW P_ABORT
+16F6  42 12          H_QUERY: DEFW P_QUERY
+16F8  5C 12          H_LINE: DEFW P_LINE
+16FA  B8 13          H_CALL: DEFW P_CALL
+16FC  C0 13          H_BLOAD: DEFW P_BLOAD
+16FE  C6 13          H_FPLUS: DEFW P_FPLUS
+1700  0A 09          H_EXECUTE: DEFW P_EXECUTE
+1702  DB 07          H_WORD: DEFW P_WORD
+1704  7E 05          H_HERE: DEFW P_HERE
+1706  DA 05          H_SPACES: DEFW P_SPACES
+1708  D5 13          H_HOLD: DEFW P_HOLD
+170A  D3 07          H_DECIMAL: DEFW P_DECIMAL
+170C  C9 07          H_NOP: DEFW P_VOC
+170E  3E 07          H_SBRANCH: DEFW P_SBRANCH
+1710  4F 07          H_SQBRANCH: DEFW P_SQBRANCH
+1712  CC 07          H_BASE: DEFW P_BASE
+1714  29 08          H_FIND: DEFW P_FIND
+1716  86 08          H_NUMBER: DEFW P_NUMBER
+1718  B9 05          H_CR: DEFW P_CR
+171A  BF 05          H_SPACE: DEFW P_SPACE
+171C  C9 03          H_ROT: DEFW P_ROT
+171E  BB 03          H_OVER: DEFW P_OVER
         
         ; stock code-field address -> SYNTON code-field address
         FIX_TAB:
-1719  AB 00 F1 16            DEFW $00AB, H_ABORT
-171D  60 04 01 17            DEFW $0460, H_HERE
-1721  8A 04 0F 17            DEFW $048A, H_BASE
-1725  B6 04 AE 18            DEFW $04B6, W_EXIT+1
-1729  06 05 F5 16            DEFW $0506, H_LINE
-172D  8C 05 F3 16            DEFW $058C, H_QUERY
-1731  2D 06 E9 16            DEFW $062D, H_VLIST
-1735  3D 06 11 17            DEFW $063D, H_FIND
-1739  A9 06 13 17            DEFW $06A9, H_NUMBER
-173D  28 08 EB 16            DEFW $0828, H_INVIS
-1741  37 08 ED 16            DEFW $0837, H_FAST
-1745  46 08 EF 16            DEFW $0846, H_SLOW
-1749  6B 08 03 19            DEFW $086B, W_DUP+1
-174D  79 08 0E 19            DEFW $0879, W_DROP+1
-1751  85 08 19 19            DEFW $0885, W_SWAP+1
-1755  96 08 E7 19            DEFW $0896, W_C_40+1
-1759  A5 08 F0 19            DEFW $08A5, W_C_21+1
-175D  B3 08 D6 19            DEFW $08B3, W__40+1
-1761  C1 08 DE 19            DEFW $08C1, W__21+1
-1765  D2 08 17 1A            DEFW $08D2, W__3ER+1
-1769  DF 08 20 1A            DEFW $08DF, W_R_3E+1
-176D  EE 08 39 19            DEFW $08EE, W__3FDUP+1
-1771  FF 08 2E 19            DEFW $08FF, W_ROT+1
-1775  12 09 24 19            DEFW $0912, W_OVER+1
-1779  25 09 AE 1A            DEFW $0925, W_PICK+1
-177D  33 09 B9 1A            DEFW $0933, W_ROLL+1
-1781  6E 09 0E 1A            DEFW $096E, W_TYPE+1
-1785  8D 09 DD 1A            DEFW $098D, W__3C_23+1
-1789  9C 09 E6 1A            DEFW $099C, W__23_3E+1
-178D  B3 09 03 1A            DEFW $09B3, W__2E+1
-1791  E1 09 F7 1A            DEFW $09E1, W__23S+1
-1795  F7 09 EE 1A            DEFW $09F7, W__23+1
-1799  1D 0A A3 1A            DEFW $0A1D, W_CLS+1
-179D  4A 0A 02 1B            DEFW $0A4A, W_SIGN+1
-17A1  5C 0A 05 17            DEFW $0A5C, H_HOLD
-17A5  73 0A 17 17            DEFW $0A73, H_SPACE
-17A9  83 0A 03 17            DEFW $0A83, H_SPACES
-17AD  95 0A 15 17            DEFW $0A95, H_CR
-17B1  A3 0A FB 19            DEFW $0AA3, W_EMIT+1
-17B5  19 0B 61 1A            DEFW $0B19, W_AT+1
-17B9  98 0B 77 1A            DEFW $0B98, W_BEEP+1
-17BD  DB 0B 83 1A            DEFW $0BDB, W_INKEY+1
-17C1  0D 0C 73 19            DEFW $0C0D, W_ABS+1
-17C5  1A 0C A8 19            DEFW $0C1A, W_0_3D+1
-17C9  2E 0C B1 19            DEFW $0C2E, W_0_3C+1
-17CD  4A 0C 8F 19            DEFW $0C4A, W__3D+1
-17D1  56 0C 9F 19            DEFW $0C56, W__3E+1
-17D5  65 0C 97 19            DEFW $0C65, W__3C+1
-17D9  72 0C C2 1A            DEFW $0C72, W_U_3C+1
-17DD  A8 0C CB 1A            DEFW $0CA8, W_U_2A+1
-17E1  00 0D 5C 19            DEFW $0D00, W__2FMOD+1
-17E5  51 0D 4E 1B            DEFW $0D51, W__2F+1
-17E9  61 0D 60 1B            DEFW $0D61, W_MOD+1
-17ED  6D 0D 51 19            DEFW $0D6D, W__2A+1
-17F1  A9 0D 69 19            DEFW $0DA9, W_NEGATE+1
-17F5  D2 0D 41 19            DEFW $0DD2, W__2B+1
-17F9  E1 0D 49 19            DEFW $0DE1, W__2D+1
-17FD  EE 0D D4 1A            DEFW $0DEE, W_D_2B+1
-1801  09 0E 0B 1B            DEFW $0E09, W_1_2B+1
-1805  13 0E 2D 1B            DEFW $0E13, W_2_2B+1
-1809  1F 0E 1C 1B            DEFW $0E1F, W_1_2D+1
-180D  29 0E 3E 1B            DEFW $0E29, W_2_2D+1
-1811  36 0E C4 19            DEFW $0E36, W_OR+1
-1815  4B 0E BB 19            DEFW $0E4B, W_AND+1
-1819  60 0E CE 19            DEFW $0E60, W_XOR+1
-181D  75 0E 87 19            DEFW $0E75, W_MAX+1
-1821  87 0E 7D 19            DEFW $0E87, W_MIN+1
-1825  A3 0E 07 17            DEFW $0EA3, H_DECIMAL
-1829  11 10 B8 18            DEFW $1011, W_LIT+1
-182D  4B 10 DF 16            DEFW $104B, H_BLIT
-1831  A7 10 F7 16            DEFW $10A7, H_CALL
-1835  EC 11 8A 1B            DEFW $11EC, W_ELSE+1
-1839  71 12 0B 17            DEFW $1271, H_SBRANCH
-183D  76 12 0B 17            DEFW $1276, H_SBRANCH
-1841  83 12 0D 17            DEFW $1283, H_SQBRANCH
-1845  88 12 0D 17            DEFW $1288, H_SQBRANCH
-1849  8D 12 0D 17            DEFW $128D, H_SQBRANCH
-184D  9F 12 09 17            DEFW $129F, H_NOP
-1851  A4 12 09 17            DEFW $12A4, H_NOP
-1855  E9 12 28 1A            DEFW $12E9, W_I+1
-1859  16 13 E7 16            DEFW $1316, H_SLEAVE
-185D  23 13 E1 16            DEFW $1323, H_SDO
-1861  32 13 E5 16            DEFW $1332, H_SLOOP
-1865  3C 13 E7 16            DEFW $133C, H_SLEAVE
-1869  96 13 DB 16            DEFW $1396, H_STRING
-186D  F0 13 AE 18            DEFW $13F0, W_EXIT+1
-1871  10 16 DD 16            DEFW $1610, H_STOP
-1875  54 19 F9 16            DEFW $1954, H_BLOAD
-1879  B1 1B FB 16            DEFW $1BB1, H_FPLUS
-187D  FF FF 00 00            DEFW $FFFF, 0
+1720  AB 00 F4 16            DEFW $00AB, H_ABORT
+1724  60 04 04 17            DEFW $0460, H_HERE
+1728  8A 04 12 17            DEFW $048A, H_BASE
+172C  B6 04 B5 18            DEFW $04B6, W_EXIT+1
+1730  06 05 F8 16            DEFW $0506, H_LINE
+1734  8C 05 F6 16            DEFW $058C, H_QUERY
+1738  2D 06 EC 16            DEFW $062D, H_VLIST
+173C  3D 06 14 17            DEFW $063D, H_FIND
+1740  A9 06 16 17            DEFW $06A9, H_NUMBER
+1744  28 08 EE 16            DEFW $0828, H_INVIS
+1748  37 08 F0 16            DEFW $0837, H_FAST
+174C  46 08 F2 16            DEFW $0846, H_SLOW
+1750  6B 08 0A 19            DEFW $086B, W_DUP+1
+1754  79 08 15 19            DEFW $0879, W_DROP+1
+1758  85 08 20 19            DEFW $0885, W_SWAP+1
+175C  96 08 D9 19            DEFW $0896, W_C_40+1
+1760  A5 08 E2 19            DEFW $08A5, W_C_21+1
+1764  B3 08 C8 19            DEFW $08B3, W__40+1
+1768  C1 08 D0 19            DEFW $08C1, W__21+1
+176C  D2 08 09 1A            DEFW $08D2, W__3ER+1
+1770  DF 08 12 1A            DEFW $08DF, W_R_3E+1
+1774  EE 08 2B 19            DEFW $08EE, W__3FDUP+1
+1778  FF 08 1C 17            DEFW $08FF, H_ROT
+177C  12 09 1E 17            DEFW $0912, H_OVER
+1780  25 09 A0 1A            DEFW $0925, W_PICK+1
+1784  33 09 AB 1A            DEFW $0933, W_ROLL+1
+1788  6E 09 00 1A            DEFW $096E, W_TYPE+1
+178C  8D 09 CF 1A            DEFW $098D, W__3C_23+1
+1790  9C 09 D8 1A            DEFW $099C, W__23_3E+1
+1794  B3 09 F5 19            DEFW $09B3, W__2E+1
+1798  E1 09 E9 1A            DEFW $09E1, W__23S+1
+179C  F7 09 E0 1A            DEFW $09F7, W__23+1
+17A0  1D 0A 95 1A            DEFW $0A1D, W_CLS+1
+17A4  4A 0A F4 1A            DEFW $0A4A, W_SIGN+1
+17A8  5C 0A 08 17            DEFW $0A5C, H_HOLD
+17AC  73 0A 1A 17            DEFW $0A73, H_SPACE
+17B0  83 0A 06 17            DEFW $0A83, H_SPACES
+17B4  95 0A 18 17            DEFW $0A95, H_CR
+17B8  A3 0A ED 19            DEFW $0AA3, W_EMIT+1
+17BC  19 0B 53 1A            DEFW $0B19, W_AT+1
+17C0  98 0B 69 1A            DEFW $0B98, W_BEEP+1
+17C4  DB 0B 75 1A            DEFW $0BDB, W_INKEY+1
+17C8  0D 0C 65 19            DEFW $0C0D, W_ABS+1
+17CC  1A 0C 9A 19            DEFW $0C1A, W_0_3D+1
+17D0  2E 0C A3 19            DEFW $0C2E, W_0_3C+1
+17D4  4A 0C 81 19            DEFW $0C4A, W__3D+1
+17D8  56 0C 91 19            DEFW $0C56, W__3E+1
+17DC  65 0C 89 19            DEFW $0C65, W__3C+1
+17E0  72 0C B4 1A            DEFW $0C72, W_U_3C+1
+17E4  A8 0C BD 1A            DEFW $0CA8, W_U_2A+1
+17E8  00 0D 4E 19            DEFW $0D00, W__2FMOD+1
+17EC  51 0D 40 1B            DEFW $0D51, W__2F+1
+17F0  61 0D 52 1B            DEFW $0D61, W_MOD+1
+17F4  6D 0D 43 19            DEFW $0D6D, W__2A+1
+17F8  A9 0D 5B 19            DEFW $0DA9, W_NEGATE+1
+17FC  D2 0D 33 19            DEFW $0DD2, W__2B+1
+1800  E1 0D 3B 19            DEFW $0DE1, W__2D+1
+1804  EE 0D C6 1A            DEFW $0DEE, W_D_2B+1
+1808  09 0E FD 1A            DEFW $0E09, W_1_2B+1
+180C  13 0E 1F 1B            DEFW $0E13, W_2_2B+1
+1810  1F 0E 0E 1B            DEFW $0E1F, W_1_2D+1
+1814  29 0E 30 1B            DEFW $0E29, W_2_2D+1
+1818  36 0E B6 19            DEFW $0E36, W_OR+1
+181C  4B 0E AD 19            DEFW $0E4B, W_AND+1
+1820  60 0E C0 19            DEFW $0E60, W_XOR+1
+1824  75 0E 79 19            DEFW $0E75, W_MAX+1
+1828  87 0E 6F 19            DEFW $0E87, W_MIN+1
+182C  A3 0E 0A 17            DEFW $0EA3, H_DECIMAL
+1830  11 10 BF 18            DEFW $1011, W_LIT+1
+1834  4B 10 E2 16            DEFW $104B, H_BLIT
+1838  A7 10 FA 16            DEFW $10A7, H_CALL
+183C  EC 11 7C 1B            DEFW $11EC, W_ELSE+1
+1840  71 12 0E 17            DEFW $1271, H_SBRANCH
+1844  76 12 0E 17            DEFW $1276, H_SBRANCH
+1848  83 12 10 17            DEFW $1283, H_SQBRANCH
+184C  88 12 10 17            DEFW $1288, H_SQBRANCH
+1850  8D 12 10 17            DEFW $128D, H_SQBRANCH
+1854  9F 12 0C 17            DEFW $129F, H_NOP
+1858  A4 12 0C 17            DEFW $12A4, H_NOP
+185C  E9 12 1A 1A            DEFW $12E9, W_I+1
+1860  16 13 EA 16            DEFW $1316, H_SLEAVE
+1864  23 13 E4 16            DEFW $1323, H_SDO
+1868  32 13 E8 16            DEFW $1332, H_SLOOP
+186C  3C 13 EA 16            DEFW $133C, H_SLEAVE
+1870  96 13 DE 16            DEFW $1396, H_STRING
+1874  F0 13 B5 18            DEFW $13F0, W_EXIT+1
+1878  10 16 E0 16            DEFW $1610, H_STOP
+187C  54 19 FC 16            DEFW $1954, H_BLOAD
+1880  B1 1B FE 16            DEFW $1BB1, H_FPLUS
+1884  FF FF 00 00            DEFW $FFFF, 0
         
         ; stock header code value -> SYNTON code address
         CODE_TAB:
-1881  C3 0E 11 03            DEFW $0EC3, DOCOLON
-1885  EC 0F BA 07            DEFW $0FEC, P_DOBODY
-1889  F0 0F BA 07            DEFW $0FF0, P_DOBODY
-188D  85 10 BA 07            DEFW $1085, P_DOBODY
-1891  FF FF 00 00            DEFW $FFFF, 0
+1888  C3 0E 11 03            DEFW $0EC3, DOCOLON
+188C  EC 0F BA 07            DEFW $0FEC, P_DOBODY
+1890  F0 0F BA 07            DEFW $0FF0, P_DOBODY
+1894  85 10 BA 07            DEFW $1085, P_DOBODY
+1898  FF FF 00 00            DEFW $FFFF, 0
         M6_TABLES_END:
                 ORG M6_TABLES_END+$10
         ; Generated by tools/make_dict.py - SYNTON M3 dictionary.
         ; Layout: [name][2-byte][link][len][code][body].
         
         ; EXIT
-18A5  45 58 49 D4            DB $45,$58,$49,$D4
-18A9  00 00                  DEFW 0
-18AB  00 00                  DEFW 0
-18AD  04             W_EXIT: DEFB 4
-18AE  19 03                  DEFW P_EXIT
+18AC  45 58 49 D4            DB $45,$58,$49,$D4
+18B0  00 00                  DEFW 0
+18B2  00 00                  DEFW 0
+18B4  04             W_EXIT: DEFB 4
+18B5  19 03                  DEFW P_EXIT
         ; LIT
-18B0  4C 49 D4               DB $4C,$49,$D4
-18B3  00 00                  DEFW 0
-18B5  AD 18                  DEFW W_EXIT
-18B7  03             W_LIT: DEFB 3
-18B8  21 07                  DEFW P_LIT
+18B7  4C 49 D4               DB $4C,$49,$D4
+18BA  00 00                  DEFW 0
+18BC  B4 18                  DEFW W_EXIT
+18BE  03             W_LIT: DEFB 3
+18BF  21 07                  DEFW P_LIT
         ; BRANCH
-18BA  42 52 41 4E 43 C8         DB $42,$52,$41,$4E,$43,$C8
-18C0  00 00                  DEFW 0
-18C2  B7 18                  DEFW W_LIT
-18C4  06             W_BRANCH: DEFB 6
-18C5  2F 07                  DEFW P_BRANCH
+18C1  42 52 41 4E 43 C8         DB $42,$52,$41,$4E,$43,$C8
+18C7  00 00                  DEFW 0
+18C9  BE 18                  DEFW W_LIT
+18CB  06             W_BRANCH: DEFB 6
+18CC  2F 07                  DEFW P_BRANCH
         ; ?BRANCH
-18C7  3F 42 52 41 4E 43 C8         DB $3F,$42,$52,$41,$4E,$43,$C8
-18CE  00 00                  DEFW 0
-18D0  C4 18                  DEFW W_BRANCH
-18D2  07             W__3FBRANCH: DEFB 7
-18D3  68 07                  DEFW P_QBRANCH
+18CE  3F 42 52 41 4E 43 C8         DB $3F,$42,$52,$41,$4E,$43,$C8
+18D5  00 00                  DEFW 0
+18D7  CB 18                  DEFW W_BRANCH
+18D9  07             W__3FBRANCH: DEFB 7
+18DA  68 07                  DEFW P_QBRANCH
         ; (DO)
-18D5  28 44 4F A9            DB $28,$44,$4F,$A9
-18D9  00 00                  DEFW 0
-18DB  D2 18                  DEFW W__3FBRANCH
-18DD  04             W__28DO_29: DEFB 4
-18DE  6B 06                  DEFW P_DO
+18DC  28 44 4F A9            DB $28,$44,$4F,$A9
+18E0  00 00                  DEFW 0
+18E2  D9 18                  DEFW W__3FBRANCH
+18E4  04             W__28DO_29: DEFB 4
+18E5  6B 06                  DEFW P_DO
         ; (LOOP)
-18E0  28 4C 4F 4F 50 A9         DB $28,$4C,$4F,$4F,$50,$A9
-18E6  00 00                  DEFW 0
-18E8  DD 18                  DEFW W__28DO_29
-18EA  06             W__28LOOP_29: DEFB 6
-18EB  97 06                  DEFW P_LOOP
+18E7  28 4C 4F 4F 50 A9         DB $28,$4C,$4F,$4F,$50,$A9
+18ED  00 00                  DEFW 0
+18EF  E4 18                  DEFW W__28DO_29
+18F1  06             W__28LOOP_29: DEFB 6
+18F2  97 06                  DEFW P_LOOP
         ; (LEAVE)
-18ED  28 4C 45 41 56 45 A9         DB $28,$4C,$45,$41,$56,$45,$A9
-18F4  00 00                  DEFW 0
-18F6  EA 18                  DEFW W__28LOOP_29
-18F8  07             W__28LEAVE_29: DEFB 7
-18F9  C9 06                  DEFW P_LEAVE
+18F4  28 4C 45 41 56 45 A9         DB $28,$4C,$45,$41,$56,$45,$A9
+18FB  00 00                  DEFW 0
+18FD  F1 18                  DEFW W__28LOOP_29
+18FF  07             W__28LEAVE_29: DEFB 7
+1900  C9 06                  DEFW P_LEAVE
         ; DUP
-18FB  44 55 D0               DB $44,$55,$D0
-18FE  00 00                  DEFW 0
-1900  F8 18                  DEFW W__28LEAVE_29
-1902  03             W_DUP: DEFB 3
-1903  A6 03                  DEFW P_DUP
+1902  44 55 D0               DB $44,$55,$D0
+1905  00 00                  DEFW 0
+1907  FF 18                  DEFW W__28LEAVE_29
+1909  03             W_DUP: DEFB 3
+190A  A6 03                  DEFW P_DUP
         ; DROP
-1905  44 52 4F D0            DB $44,$52,$4F,$D0
-1909  00 00                  DEFW 0
-190B  02 19                  DEFW W_DUP
-190D  04             W_DROP: DEFB 4
-190E  AC 03                  DEFW P_DROP
+190C  44 52 4F D0            DB $44,$52,$4F,$D0
+1910  00 00                  DEFW 0
+1912  09 19                  DEFW W_DUP
+1914  04             W_DROP: DEFB 4
+1915  AC 03                  DEFW P_DROP
         ; SWAP
-1910  53 57 41 D0            DB $53,$57,$41,$D0
-1914  00 00                  DEFW 0
-1916  0D 19                  DEFW W_DROP
-1918  04             W_SWAP: DEFB 4
-1919  B0 03                  DEFW P_SWAP
-        ; OVER
-191B  4F 56 45 D2            DB $4F,$56,$45,$D2
-191F  00 00                  DEFW 0
-1921  18 19                  DEFW W_SWAP
-1923  04             W_OVER: DEFB 4
-1924  BB 03                  DEFW P_OVER
-        ; ROT
-1926  52 4F D4               DB $52,$4F,$D4
-1929  00 00                  DEFW 0
-192B  23 19                  DEFW W_OVER
-192D  03             W_ROT: DEFB 3
-192E  C9 03                  DEFW P_ROT
+1917  53 57 41 D0            DB $53,$57,$41,$D0
+191B  00 00                  DEFW 0
+191D  14 19                  DEFW W_DROP
+191F  04             W_SWAP: DEFB 4
+1920  B0 03                  DEFW P_SWAP
         ; ?DUP
-1930  3F 44 55 D0            DB $3F,$44,$55,$D0
-1934  00 00                  DEFW 0
-1936  2D 19                  DEFW W_ROT
-1938  04             W__3FDUP: DEFB 4
-1939  E0 03                  DEFW P_QDUP
+1922  3F 44 55 D0            DB $3F,$44,$55,$D0
+1926  00 00                  DEFW 0
+1928  1F 19                  DEFW W_SWAP
+192A  04             W__3FDUP: DEFB 4
+192B  E0 03                  DEFW P_QDUP
         ; +
-193B  AB                     DB $AB
-193C  00 00                  DEFW 0
-193E  38 19                  DEFW W__3FDUP
-1940  01             W__2B: DEFB 1
-1941  EE 03                  DEFW P_ADD
+192D  AB                     DB $AB
+192E  00 00                  DEFW 0
+1930  2A 19                  DEFW W__3FDUP
+1932  01             W__2B: DEFB 1
+1933  EE 03                  DEFW P_ADD
         ; -
-1943  AD                     DB $AD
-1944  00 00                  DEFW 0
-1946  40 19                  DEFW W__2B
-1948  01             W__2D: DEFB 1
-1949  FB 03                  DEFW P_SUB
+1935  AD                     DB $AD
+1936  00 00                  DEFW 0
+1938  32 19                  DEFW W__2B
+193A  01             W__2D: DEFB 1
+193B  FB 03                  DEFW P_SUB
         ; *
-194B  AA                     DB $AA
-194C  00 00                  DEFW 0
-194E  48 19                  DEFW W__2D
-1950  01             W__2A: DEFB 1
-1951  0A 04                  DEFW P_MUL
+193D  AA                     DB $AA
+193E  00 00                  DEFW 0
+1940  3A 19                  DEFW W__2D
+1942  01             W__2A: DEFB 1
+1943  0A 04                  DEFW P_MUL
         ; /MOD
-1953  2F 4D 4F C4            DB $2F,$4D,$4F,$C4
-1957  00 00                  DEFW 0
-1959  50 19                  DEFW W__2A
-195B  04             W__2FMOD: DEFB 4
-195C  01 05                  DEFW P_DIVMOD
+1945  2F 4D 4F C4            DB $2F,$4D,$4F,$C4
+1949  00 00                  DEFW 0
+194B  42 19                  DEFW W__2A
+194D  04             W__2FMOD: DEFB 4
+194E  01 05                  DEFW P_DIVMOD
         ; NEGATE
-195E  4E 45 47 41 54 C5         DB $4E,$45,$47,$41,$54,$C5
-1964  00 00                  DEFW 0
-1966  5B 19                  DEFW W__2FMOD
-1968  06             W_NEGATE: DEFB 6
-1969  19 04                  DEFW P_NEGATE
+1950  4E 45 47 41 54 C5         DB $4E,$45,$47,$41,$54,$C5
+1956  00 00                  DEFW 0
+1958  4D 19                  DEFW W__2FMOD
+195A  06             W_NEGATE: DEFB 6
+195B  19 04                  DEFW P_NEGATE
         ; ABS
-196B  41 42 D3               DB $41,$42,$D3
-196E  00 00                  DEFW 0
-1970  68 19                  DEFW W_NEGATE
-1972  03             W_ABS: DEFB 3
-1973  27 04                  DEFW P_ABS
+195D  41 42 D3               DB $41,$42,$D3
+1960  00 00                  DEFW 0
+1962  5A 19                  DEFW W_NEGATE
+1964  03             W_ABS: DEFB 3
+1965  27 04                  DEFW P_ABS
         ; MIN
-1975  4D 49 CE               DB $4D,$49,$CE
-1978  00 00                  DEFW 0
-197A  72 19                  DEFW W_ABS
-197C  03             W_MIN: DEFB 3
-197D  37 04                  DEFW P_MIN
+1967  4D 49 CE               DB $4D,$49,$CE
+196A  00 00                  DEFW 0
+196C  64 19                  DEFW W_ABS
+196E  03             W_MIN: DEFB 3
+196F  37 04                  DEFW P_MIN
         ; MAX
-197F  4D 41 D8               DB $4D,$41,$D8
-1982  00 00                  DEFW 0
-1984  7C 19                  DEFW W_MIN
-1986  03             W_MAX: DEFB 3
-1987  4A 04                  DEFW P_MAX
+1971  4D 41 D8               DB $4D,$41,$D8
+1974  00 00                  DEFW 0
+1976  6E 19                  DEFW W_MIN
+1978  03             W_MAX: DEFB 3
+1979  4A 04                  DEFW P_MAX
         ; =
-1989  BD                     DB $BD
-198A  00 00                  DEFW 0
-198C  86 19                  DEFW W_MAX
-198E  01             W__3D: DEFB 1
-198F  5D 04                  DEFW P_EQ
+197B  BD                     DB $BD
+197C  00 00                  DEFW 0
+197E  78 19                  DEFW W_MAX
+1980  01             W__3D: DEFB 1
+1981  5D 04                  DEFW P_EQ
         ; <
-1991  BC                     DB $BC
-1992  00 00                  DEFW 0
-1994  8E 19                  DEFW W__3D
-1996  01             W__3C: DEFB 1
-1997  77 04                  DEFW P_LT
+1983  BC                     DB $BC
+1984  00 00                  DEFW 0
+1986  80 19                  DEFW W__3D
+1988  01             W__3C: DEFB 1
+1989  77 04                  DEFW P_LT
         ; >
-1999  BE                     DB $BE
-199A  00 00                  DEFW 0
-199C  96 19                  DEFW W__3C
-199E  01             W__3E: DEFB 1
-199F  8E 04                  DEFW P_GT
+198B  BE                     DB $BE
+198C  00 00                  DEFW 0
+198E  88 19                  DEFW W__3C
+1990  01             W__3E: DEFB 1
+1991  8E 04                  DEFW P_GT
         ; 0=
-19A1  30 BD                  DB $30,$BD
-19A3  00 00                  DEFW 0
-19A5  9E 19                  DEFW W__3E
-19A7  02             W_0_3D: DEFB 2
-19A8  AB 04                  DEFW P_ZEQ
+1993  30 BD                  DB $30,$BD
+1995  00 00                  DEFW 0
+1997  90 19                  DEFW W__3E
+1999  02             W_0_3D: DEFB 2
+199A  AB 04                  DEFW P_ZEQ
         ; 0<
-19AA  30 BC                  DB $30,$BC
-19AC  00 00                  DEFW 0
-19AE  A7 19                  DEFW W_0_3D
-19B0  02             W_0_3C: DEFB 2
-19B1  BE 04                  DEFW P_ZLT
+199C  30 BC                  DB $30,$BC
+199E  00 00                  DEFW 0
+19A0  99 19                  DEFW W_0_3D
+19A2  02             W_0_3C: DEFB 2
+19A3  BE 04                  DEFW P_ZLT
         ; AND
-19B3  41 4E C4               DB $41,$4E,$C4
-19B6  00 00                  DEFW 0
-19B8  B0 19                  DEFW W_0_3C
-19BA  03             W_AND: DEFB 3
-19BB  D1 04                  DEFW P_AND
+19A5  41 4E C4               DB $41,$4E,$C4
+19A8  00 00                  DEFW 0
+19AA  A2 19                  DEFW W_0_3C
+19AC  03             W_AND: DEFB 3
+19AD  D1 04                  DEFW P_AND
         ; OR
-19BD  4F D2                  DB $4F,$D2
-19BF  00 00                  DEFW 0
-19C1  BA 19                  DEFW W_AND
-19C3  02             W_OR: DEFB 2
-19C4  E1 04                  DEFW P_OR
+19AF  4F D2                  DB $4F,$D2
+19B1  00 00                  DEFW 0
+19B3  AC 19                  DEFW W_AND
+19B5  02             W_OR: DEFB 2
+19B6  E1 04                  DEFW P_OR
         ; XOR
-19C6  58 4F D2               DB $58,$4F,$D2
-19C9  00 00                  DEFW 0
-19CB  C3 19                  DEFW W_OR
-19CD  03             W_XOR: DEFB 3
-19CE  F1 04                  DEFW P_XOR
+19B8  58 4F D2               DB $58,$4F,$D2
+19BB  00 00                  DEFW 0
+19BD  B5 19                  DEFW W_OR
+19BF  03             W_XOR: DEFB 3
+19C0  F1 04                  DEFW P_XOR
         ; @
-19D0  C0                     DB $C0
-19D1  00 00                  DEFW 0
-19D3  CD 19                  DEFW W_XOR
-19D5  01             W__40: DEFB 1
-19D6  54 05                  DEFW P_FETCH
+19C2  C0                     DB $C0
+19C3  00 00                  DEFW 0
+19C5  BF 19                  DEFW W_XOR
+19C7  01             W__40: DEFB 1
+19C8  54 05                  DEFW P_FETCH
         ; !
-19D8  A1                     DB $A1
-19D9  00 00                  DEFW 0
-19DB  D5 19                  DEFW W__40
-19DD  01             W__21: DEFB 1
-19DE  60 05                  DEFW P_STORE
+19CA  A1                     DB $A1
+19CB  00 00                  DEFW 0
+19CD  C7 19                  DEFW W__40
+19CF  01             W__21: DEFB 1
+19D0  60 05                  DEFW P_STORE
         ; C@
-19E0  43 C0                  DB $43,$C0
-19E2  00 00                  DEFW 0
-19E4  DD 19                  DEFW W__21
-19E6  02             W_C_40: DEFB 2
-19E7  6C 05                  DEFW P_CFETCH
+19D2  43 C0                  DB $43,$C0
+19D4  00 00                  DEFW 0
+19D6  CF 19                  DEFW W__21
+19D8  02             W_C_40: DEFB 2
+19D9  6C 05                  DEFW P_CFETCH
         ; C!
-19E9  43 A1                  DB $43,$A1
-19EB  00 00                  DEFW 0
-19ED  E6 19                  DEFW W_C_40
-19EF  02             W_C_21: DEFB 2
-19F0  75 05                  DEFW P_CSTORE
+19DB  43 A1                  DB $43,$A1
+19DD  00 00                  DEFW 0
+19DF  D8 19                  DEFW W_C_40
+19E1  02             W_C_21: DEFB 2
+19E2  75 05                  DEFW P_CSTORE
         ; EMIT
-19F2  45 4D 49 D4            DB $45,$4D,$49,$D4
-19F6  00 00                  DEFW 0
-19F8  EF 19                  DEFW W_C_21
-19FA  04             W_EMIT: DEFB 4
-19FB  B1 05                  DEFW P_EMIT
+19E4  45 4D 49 D4            DB $45,$4D,$49,$D4
+19E8  00 00                  DEFW 0
+19EA  E1 19                  DEFW W_C_21
+19EC  04             W_EMIT: DEFB 4
+19ED  B1 05                  DEFW P_EMIT
         ; .
-19FD  AE                     DB $AE
-19FE  00 00                  DEFW 0
-1A00  FA 19                  DEFW W_EMIT
-1A02  01             W__2E: DEFB 1
-1A03  EA 05                  DEFW P_DOT
+19EF  AE                     DB $AE
+19F0  00 00                  DEFW 0
+19F2  EC 19                  DEFW W_EMIT
+19F4  01             W__2E: DEFB 1
+19F5  EA 05                  DEFW P_DOT
         ; TYPE
-1A05  54 59 50 C5            DB $54,$59,$50,$C5
-1A09  00 00                  DEFW 0
-1A0B  02 1A                  DEFW W__2E
-1A0D  04             W_TYPE: DEFB 4
-1A0E  C7 05                  DEFW P_TYPE
+19F7  54 59 50 C5            DB $54,$59,$50,$C5
+19FB  00 00                  DEFW 0
+19FD  F4 19                  DEFW W__2E
+19FF  04             W_TYPE: DEFB 4
+1A00  C7 05                  DEFW P_TYPE
         ; >R
-1A10  3E D2                  DB $3E,$D2
-1A12  00 00                  DEFW 0
-1A14  0D 1A                  DEFW W_TYPE
-1A16  02             W__3ER: DEFB 2
-1A17  56 06                  DEFW P_TOR
+1A02  3E D2                  DB $3E,$D2
+1A04  00 00                  DEFW 0
+1A06  FF 19                  DEFW W_TYPE
+1A08  02             W__3ER: DEFB 2
+1A09  56 06                  DEFW P_TOR
         ; R>
-1A19  52 BE                  DB $52,$BE
-1A1B  00 00                  DEFW 0
-1A1D  16 1A                  DEFW W__3ER
-1A1F  02             W_R_3E: DEFB 2
-1A20  5B 06                  DEFW P_FROMR
+1A0B  52 BE                  DB $52,$BE
+1A0D  00 00                  DEFW 0
+1A0F  08 1A                  DEFW W__3ER
+1A11  02             W_R_3E: DEFB 2
+1A12  5B 06                  DEFW P_FROMR
         ; I
-1A22  C9                     DB $C9
-1A23  00 00                  DEFW 0
-1A25  1F 1A                  DEFW W_R_3E
-1A27  01             W_I: DEFB 1
-1A28  60 06                  DEFW P_I
+1A14  C9                     DB $C9
+1A15  00 00                  DEFW 0
+1A17  11 1A                  DEFW W_R_3E
+1A19  01             W_I: DEFB 1
+1A1A  60 06                  DEFW P_I
         ; BASE
-1A2A  42 41 53 C5            DB $42,$41,$53,$C5
-1A2E  00 00                  DEFW 0
-1A30  27 1A                  DEFW W_I
-1A32  04             W_BASE: DEFB 4
-1A33  CC 07                  DEFW P_BASE
+1A1C  42 41 53 C5            DB $42,$41,$53,$C5
+1A20  00 00                  DEFW 0
+1A22  19 1A                  DEFW W_I
+1A24  04             W_BASE: DEFB 4
+1A25  CC 07                  DEFW P_BASE
         ; FIND
-1A35  46 49 4E C4            DB $46,$49,$4E,$C4
-1A39  00 00                  DEFW 0
-1A3B  32 1A                  DEFW W_BASE
-1A3D  04             W_FIND: DEFB 4
-1A3E  29 08                  DEFW P_FIND
+1A27  46 49 4E C4            DB $46,$49,$4E,$C4
+1A2B  00 00                  DEFW 0
+1A2D  24 1A                  DEFW W_BASE
+1A2F  04             W_FIND: DEFB 4
+1A30  29 08                  DEFW P_FIND
         ; FORGET
-1A40  46 4F 52 47 45 D4         DB $46,$4F,$52,$47,$45,$D4
-1A46  00 00                  DEFW 0
-1A48  3D 1A                  DEFW W_FIND
-1A4A  06             W_FORGET: DEFB 6
-1A4B  39 09                  DEFW P_FORGET
+1A32  46 4F 52 47 45 D4         DB $46,$4F,$52,$47,$45,$D4
+1A38  00 00                  DEFW 0
+1A3A  2F 1A                  DEFW W_FIND
+1A3C  06             W_FORGET: DEFB 6
+1A3D  39 09                  DEFW P_FORGET
         ; NUMBER
-1A4D  4E 55 4D 42 45 D2         DB $4E,$55,$4D,$42,$45,$D2
-1A53  00 00                  DEFW 0
-1A55  4A 1A                  DEFW W_FORGET
-1A57  06             W_NUMBER: DEFB 6
-1A58  86 08                  DEFW P_NUMBER
+1A3F  4E 55 4D 42 45 D2         DB $4E,$55,$4D,$42,$45,$D2
+1A45  00 00                  DEFW 0
+1A47  3C 1A                  DEFW W_FORGET
+1A49  06             W_NUMBER: DEFB 6
+1A4A  86 08                  DEFW P_NUMBER
         ; AT
-1A5A  41 D4                  DB $41,$D4
-1A5C  00 00                  DEFW 0
-1A5E  57 1A                  DEFW W_NUMBER
-1A60  02             W_AT: DEFB 2
-1A61  A9 0C                  DEFW P_AT
+1A4C  41 D4                  DB $41,$D4
+1A4E  00 00                  DEFW 0
+1A50  49 1A                  DEFW W_NUMBER
+1A52  02             W_AT: DEFB 2
+1A53  A9 0C                  DEFW P_AT
         ; PLOT
-1A63  50 4C 4F D4            DB $50,$4C,$4F,$D4
-1A67  00 00                  DEFW 0
-1A69  60 1A                  DEFW W_AT
-1A6B  04             W_PLOT: DEFB 4
-1A6C  D5 0C                  DEFW P_PLOT
+1A55  50 4C 4F D4            DB $50,$4C,$4F,$D4
+1A59  00 00                  DEFW 0
+1A5B  52 1A                  DEFW W_AT
+1A5D  04             W_PLOT: DEFB 4
+1A5E  D5 0C                  DEFW P_PLOT
         ; BEEP
-1A6E  42 45 45 D0            DB $42,$45,$45,$D0
-1A72  00 00                  DEFW 0
-1A74  6B 1A                  DEFW W_PLOT
-1A76  04             W_BEEP: DEFB 4
-1A77  F5 0D                  DEFW P_BEEP
+1A60  42 45 45 D0            DB $42,$45,$45,$D0
+1A64  00 00                  DEFW 0
+1A66  5D 1A                  DEFW W_PLOT
+1A68  04             W_BEEP: DEFB 4
+1A69  F5 0D                  DEFW P_BEEP
         ; INKEY
-1A79  49 4E 4B 45 D9         DB $49,$4E,$4B,$45,$D9
-1A7E  00 00                  DEFW 0
-1A80  76 1A                  DEFW W_BEEP
-1A82  05             W_INKEY: DEFB 5
-1A83  51 0E                  DEFW P_INKEY
+1A6B  49 4E 4B 45 D9         DB $49,$4E,$4B,$45,$D9
+1A70  00 00                  DEFW 0
+1A72  68 1A                  DEFW W_BEEP
+1A74  05             W_INKEY: DEFB 5
+1A75  51 0E                  DEFW P_INKEY
         ; SAVE
-1A85  53 41 56 C5            DB $53,$41,$56,$C5
-1A89  00 00                  DEFW 0
-1A8B  82 1A                  DEFW W_INKEY
-1A8D  04             W_SAVE: DEFB 4
-1A8E  3E 10                  DEFW P_SAVE
+1A77  53 41 56 C5            DB $53,$41,$56,$C5
+1A7B  00 00                  DEFW 0
+1A7D  74 1A                  DEFW W_INKEY
+1A7F  04             W_SAVE: DEFB 4
+1A80  3E 10                  DEFW P_SAVE
         ; LOAD
-1A90  4C 4F 41 C4            DB $4C,$4F,$41,$C4
-1A94  00 00                  DEFW 0
-1A96  8D 1A                  DEFW W_SAVE
-1A98  04             W_LOAD: DEFB 4
-1A99  CE 10                  DEFW P_LOAD
+1A82  4C 4F 41 C4            DB $4C,$4F,$41,$C4
+1A86  00 00                  DEFW 0
+1A88  7F 1A                  DEFW W_SAVE
+1A8A  04             W_LOAD: DEFB 4
+1A8B  CE 10                  DEFW P_LOAD
         ; CLS
-1A9B  43 4C D3               DB $43,$4C,$D3
-1A9E  00 00                  DEFW 0
-1AA0  98 1A                  DEFW W_LOAD
-1AA2  03             W_CLS: DEFB 3
-1AA3  02 12                  DEFW P_CLS
+1A8D  43 4C D3               DB $43,$4C,$D3
+1A90  00 00                  DEFW 0
+1A92  8A 1A                  DEFW W_LOAD
+1A94  03             W_CLS: DEFB 3
+1A95  02 12                  DEFW P_CLS
         ; PICK
-1AA5  50 49 43 CB            DB $50,$49,$43,$CB
-1AA9  00 00                  DEFW 0
-1AAB  A2 1A                  DEFW W_CLS
-1AAD  04             W_PICK: DEFB 4
-1AAE  71 12                  DEFW P_PICK
+1A97  50 49 43 CB            DB $50,$49,$43,$CB
+1A9B  00 00                  DEFW 0
+1A9D  94 1A                  DEFW W_CLS
+1A9F  04             W_PICK: DEFB 4
+1AA0  71 12                  DEFW P_PICK
         ; ROLL
-1AB0  52 4F 4C CC            DB $52,$4F,$4C,$CC
-1AB4  00 00                  DEFW 0
-1AB6  AD 1A                  DEFW W_PICK
-1AB8  04             W_ROLL: DEFB 4
-1AB9  86 12                  DEFW P_ROLL
+1AA2  52 4F 4C CC            DB $52,$4F,$4C,$CC
+1AA6  00 00                  DEFW 0
+1AA8  9F 1A                  DEFW W_PICK
+1AAA  04             W_ROLL: DEFB 4
+1AAB  86 12                  DEFW P_ROLL
         ; U<
-1ABB  55 BC                  DB $55,$BC
-1ABD  00 00                  DEFW 0
-1ABF  B8 1A                  DEFW W_ROLL
-1AC1  02             W_U_3C: DEFB 2
-1AC2  D3 12                  DEFW P_ULT
+1AAD  55 BC                  DB $55,$BC
+1AAF  00 00                  DEFW 0
+1AB1  AA 1A                  DEFW W_ROLL
+1AB3  02             W_U_3C: DEFB 2
+1AB4  D3 12                  DEFW P_ULT
         ; U*
-1AC4  55 AA                  DB $55,$AA
-1AC6  00 00                  DEFW 0
-1AC8  C1 1A                  DEFW W_U_3C
-1ACA  02             W_U_2A: DEFB 2
-1ACB  EC 12                  DEFW P_UMUL
+1AB6  55 AA                  DB $55,$AA
+1AB8  00 00                  DEFW 0
+1ABA  B3 1A                  DEFW W_U_3C
+1ABC  02             W_U_2A: DEFB 2
+1ABD  EC 12                  DEFW P_UMUL
         ; D+
-1ACD  44 AB                  DB $44,$AB
-1ACF  00 00                  DEFW 0
-1AD1  CA 1A                  DEFW W_U_2A
-1AD3  02             W_D_2B: DEFB 2
-1AD4  4C 13                  DEFW P_DPLUS
+1ABF  44 AB                  DB $44,$AB
+1AC1  00 00                  DEFW 0
+1AC3  BC 1A                  DEFW W_U_2A
+1AC5  02             W_D_2B: DEFB 2
+1AC6  4C 13                  DEFW P_DPLUS
         ; <#
-1AD6  3C A3                  DB $3C,$A3
-1AD8  00 00                  DEFW 0
-1ADA  D3 1A                  DEFW W_D_2B
-1ADC  02             W__3C_23: DEFB 2
-1ADD  CC 13                  DEFW P_LESSNUM
+1AC8  3C A3                  DB $3C,$A3
+1ACA  00 00                  DEFW 0
+1ACC  C5 1A                  DEFW W_D_2B
+1ACE  02             W__3C_23: DEFB 2
+1ACF  CC 13                  DEFW P_LESSNUM
         ; #>
-1ADF  23 BE                  DB $23,$BE
-1AE1  00 00                  DEFW 0
-1AE3  DC 1A                  DEFW W__3C_23
-1AE5  02             W__23_3E: DEFB 2
-1AE6  7E 14                  DEFW P_NUMGREATER
+1AD1  23 BE                  DB $23,$BE
+1AD3  00 00                  DEFW 0
+1AD5  CE 1A                  DEFW W__3C_23
+1AD7  02             W__23_3E: DEFB 2
+1AD8  7E 14                  DEFW P_NUMGREATER
         ; #
-1AE8  A3                     DB $A3
-1AE9  00 00                  DEFW 0
-1AEB  E5 1A                  DEFW W__23_3E
-1AED  01             W__23: DEFB 1
-1AEE  5F 14                  DEFW P_NUM
+1ADA  A3                     DB $A3
+1ADB  00 00                  DEFW 0
+1ADD  D7 1A                  DEFW W__23_3E
+1ADF  01             W__23: DEFB 1
+1AE0  5F 14                  DEFW P_NUM
         ; #S
-1AF0  23 D3                  DB $23,$D3
-1AF2  00 00                  DEFW 0
-1AF4  ED 1A                  DEFW W__23
-1AF6  02             W__23S: DEFB 2
-1AF7  65 14                  DEFW P_NUMS
+1AE2  23 D3                  DB $23,$D3
+1AE4  00 00                  DEFW 0
+1AE6  DF 1A                  DEFW W__23
+1AE8  02             W__23S: DEFB 2
+1AE9  65 14                  DEFW P_NUMS
         ; SIGN
-1AF9  53 49 47 CE            DB $53,$49,$47,$CE
-1AFD  00 00                  DEFW 0
-1AFF  F6 1A                  DEFW W__23S
-1B01  04             W_SIGN: DEFB 4
-1B02  E1 13                  DEFW P_SIGN
+1AEB  53 49 47 CE            DB $53,$49,$47,$CE
+1AEF  00 00                  DEFW 0
+1AF1  E8 1A                  DEFW W__23S
+1AF3  04             W_SIGN: DEFB 4
+1AF4  E1 13                  DEFW P_SIGN
         ; 1+
-1B04  31 AB                  DB $31,$AB
-1B06  00 00                  DEFW 0
-1B08  01 1B                  DEFW W_SIGN
-1B0A  02             W_1_2B: DEFB 2
-1B0B  11 03                  DEFW DOCOLON
-1B0D  B8 18                  DEFW W_LIT+1
-1B0F  01 00                  DEFW 1
-1B11  41 19                  DEFW W__2B+1
-1B13  AE 18                  DEFW W_EXIT+1
+1AF6  31 AB                  DB $31,$AB
+1AF8  00 00                  DEFW 0
+1AFA  F3 1A                  DEFW W_SIGN
+1AFC  02             W_1_2B: DEFB 2
+1AFD  11 03                  DEFW DOCOLON
+1AFF  BF 18                  DEFW W_LIT+1
+1B01  01 00                  DEFW 1
+1B03  33 19                  DEFW W__2B+1
+1B05  B5 18                  DEFW W_EXIT+1
         ; 1-
-1B15  31 AD                  DB $31,$AD
-1B17  00 00                  DEFW 0
-1B19  0A 1B                  DEFW W_1_2B
-1B1B  02             W_1_2D: DEFB 2
-1B1C  11 03                  DEFW DOCOLON
-1B1E  B8 18                  DEFW W_LIT+1
-1B20  01 00                  DEFW 1
-1B22  49 19                  DEFW W__2D+1
-1B24  AE 18                  DEFW W_EXIT+1
+1B07  31 AD                  DB $31,$AD
+1B09  00 00                  DEFW 0
+1B0B  FC 1A                  DEFW W_1_2B
+1B0D  02             W_1_2D: DEFB 2
+1B0E  11 03                  DEFW DOCOLON
+1B10  BF 18                  DEFW W_LIT+1
+1B12  01 00                  DEFW 1
+1B14  3B 19                  DEFW W__2D+1
+1B16  B5 18                  DEFW W_EXIT+1
         ; 2+
-1B26  32 AB                  DB $32,$AB
-1B28  00 00                  DEFW 0
-1B2A  1B 1B                  DEFW W_1_2D
-1B2C  02             W_2_2B: DEFB 2
-1B2D  11 03                  DEFW DOCOLON
-1B2F  B8 18                  DEFW W_LIT+1
-1B31  02 00                  DEFW 2
-1B33  41 19                  DEFW W__2B+1
-1B35  AE 18                  DEFW W_EXIT+1
+1B18  32 AB                  DB $32,$AB
+1B1A  00 00                  DEFW 0
+1B1C  0D 1B                  DEFW W_1_2D
+1B1E  02             W_2_2B: DEFB 2
+1B1F  11 03                  DEFW DOCOLON
+1B21  BF 18                  DEFW W_LIT+1
+1B23  02 00                  DEFW 2
+1B25  33 19                  DEFW W__2B+1
+1B27  B5 18                  DEFW W_EXIT+1
         ; 2-
-1B37  32 AD                  DB $32,$AD
-1B39  00 00                  DEFW 0
-1B3B  2C 1B                  DEFW W_2_2B
-1B3D  02             W_2_2D: DEFB 2
-1B3E  11 03                  DEFW DOCOLON
-1B40  B8 18                  DEFW W_LIT+1
-1B42  02 00                  DEFW 2
-1B44  49 19                  DEFW W__2D+1
-1B46  AE 18                  DEFW W_EXIT+1
+1B29  32 AD                  DB $32,$AD
+1B2B  00 00                  DEFW 0
+1B2D  1E 1B                  DEFW W_2_2B
+1B2F  02             W_2_2D: DEFB 2
+1B30  11 03                  DEFW DOCOLON
+1B32  BF 18                  DEFW W_LIT+1
+1B34  02 00                  DEFW 2
+1B36  3B 19                  DEFW W__2D+1
+1B38  B5 18                  DEFW W_EXIT+1
         ; /
-1B48  AF                     DB $AF
-1B49  00 00                  DEFW 0
-1B4B  3D 1B                  DEFW W_2_2D
-1B4D  01             W__2F: DEFB 1
-1B4E  11 03                  DEFW DOCOLON
-1B50  5C 19                  DEFW W__2FMOD+1
-1B52  19 19                  DEFW W_SWAP+1
-1B54  0E 19                  DEFW W_DROP+1
-1B56  AE 18                  DEFW W_EXIT+1
+1B3A  AF                     DB $AF
+1B3B  00 00                  DEFW 0
+1B3D  2F 1B                  DEFW W_2_2D
+1B3F  01             W__2F: DEFB 1
+1B40  11 03                  DEFW DOCOLON
+1B42  4E 19                  DEFW W__2FMOD+1
+1B44  20 19                  DEFW W_SWAP+1
+1B46  15 19                  DEFW W_DROP+1
+1B48  B5 18                  DEFW W_EXIT+1
         ; MOD
-1B58  4D 4F C4               DB $4D,$4F,$C4
-1B5B  00 00                  DEFW 0
-1B5D  4D 1B                  DEFW W__2F
-1B5F  03             W_MOD: DEFB 3
-1B60  11 03                  DEFW DOCOLON
-1B62  5C 19                  DEFW W__2FMOD+1
-1B64  0E 19                  DEFW W_DROP+1
-1B66  AE 18                  DEFW W_EXIT+1
+1B4A  4D 4F C4               DB $4D,$4F,$C4
+1B4D  00 00                  DEFW 0
+1B4F  3F 1B                  DEFW W__2F
+1B51  03             W_MOD: DEFB 3
+1B52  11 03                  DEFW DOCOLON
+1B54  4E 19                  DEFW W__2FMOD+1
+1B56  15 19                  DEFW W_DROP+1
+1B58  B5 18                  DEFW W_EXIT+1
         ; :
-1B68  BA                     DB $BA
-1B69  00 00                  DEFW 0
-1B6B  5F 1B                  DEFW W_MOD
-1B6D  41             W__3A: DEFB 65
-1B6E  9F 0A                  DEFW C_COLON
+1B5A  BA                     DB $BA
+1B5B  00 00                  DEFW 0
+1B5D  51 1B                  DEFW W_MOD
+1B5F  41             W__3A: DEFB 65
+1B60  9F 0A                  DEFW C_COLON
         ; ;
-1B70  BB                     DB $BB
-1B71  00 00                  DEFW 0
-1B73  6D 1B                  DEFW W__3A
-1B75  41             W__3B: DEFB 65
-1B76  BA 0A                  DEFW C_SEMI
+1B62  BB                     DB $BB
+1B63  00 00                  DEFW 0
+1B65  5F 1B                  DEFW W__3A
+1B67  41             W__3B: DEFB 65
+1B68  BA 0A                  DEFW C_SEMI
         ; IF
-1B78  49 C6                  DB $49,$C6
-1B7A  00 00                  DEFW 0
-1B7C  75 1B                  DEFW W__3B
-1B7E  42             W_IF: DEFB 66
-1B7F  D1 0A                  DEFW C_IF
+1B6A  49 C6                  DB $49,$C6
+1B6C  00 00                  DEFW 0
+1B6E  67 1B                  DEFW W__3B
+1B70  42             W_IF: DEFB 66
+1B71  D1 0A                  DEFW C_IF
         ; ELSE
-1B81  45 4C 53 C5            DB $45,$4C,$53,$C5
-1B85  00 00                  DEFW 0
-1B87  7E 1B                  DEFW W_IF
-1B89  44             W_ELSE: DEFB 68
-1B8A  F7 0A                  DEFW C_ELSE
+1B73  45 4C 53 C5            DB $45,$4C,$53,$C5
+1B77  00 00                  DEFW 0
+1B79  70 1B                  DEFW W_IF
+1B7B  44             W_ELSE: DEFB 68
+1B7C  F7 0A                  DEFW C_ELSE
         ; THEN
-1B8C  54 48 45 CE            DB $54,$48,$45,$CE
-1B90  00 00                  DEFW 0
-1B92  89 1B                  DEFW W_ELSE
-1B94  44             W_THEN: DEFB 68
-1B95  E8 0A                  DEFW C_THEN
+1B7E  54 48 45 CE            DB $54,$48,$45,$CE
+1B82  00 00                  DEFW 0
+1B84  7B 1B                  DEFW W_ELSE
+1B86  44             W_THEN: DEFB 68
+1B87  E8 0A                  DEFW C_THEN
         ; BEGIN
-1B97  42 45 47 49 CE         DB $42,$45,$47,$49,$CE
-1B9C  00 00                  DEFW 0
-1B9E  94 1B                  DEFW W_THEN
-1BA0  45             W_BEGIN: DEFB 69
-1BA1  1F 0B                  DEFW C_BEGIN
+1B89  42 45 47 49 CE         DB $42,$45,$47,$49,$CE
+1B8E  00 00                  DEFW 0
+1B90  86 1B                  DEFW W_THEN
+1B92  45             W_BEGIN: DEFB 69
+1B93  1F 0B                  DEFW C_BEGIN
         ; UNTIL
-1BA3  55 4E 54 49 CC         DB $55,$4E,$54,$49,$CC
-1BA8  00 00                  DEFW 0
-1BAA  A0 1B                  DEFW W_BEGIN
-1BAC  45             W_UNTIL: DEFB 69
-1BAD  28 0B                  DEFW C_UNTIL
+1B95  55 4E 54 49 CC         DB $55,$4E,$54,$49,$CC
+1B9A  00 00                  DEFW 0
+1B9C  92 1B                  DEFW W_BEGIN
+1B9E  45             W_UNTIL: DEFB 69
+1B9F  28 0B                  DEFW C_UNTIL
         ; DO
-1BAF  44 CF                  DB $44,$CF
-1BB1  00 00                  DEFW 0
-1BB3  AC 1B                  DEFW W_UNTIL
-1BB5  42             W_DO: DEFB 66
-1BB6  4A 0B                  DEFW C_DO
+1BA1  44 CF                  DB $44,$CF
+1BA3  00 00                  DEFW 0
+1BA5  9E 1B                  DEFW W_UNTIL
+1BA7  42             W_DO: DEFB 66
+1BA8  4A 0B                  DEFW C_DO
         ; LOOP
-1BB8  4C 4F 4F D0            DB $4C,$4F,$4F,$D0
-1BBC  00 00                  DEFW 0
-1BBE  B5 1B                  DEFW W_DO
-1BC0  44             W_LOOP: DEFB 68
-1BC1  67 0B                  DEFW C_LOOP
+1BAA  4C 4F 4F D0            DB $4C,$4F,$4F,$D0
+1BAE  00 00                  DEFW 0
+1BB0  A7 1B                  DEFW W_DO
+1BB2  44             W_LOOP: DEFB 68
+1BB3  67 0B                  DEFW C_LOOP
         ; (
-1BC3  A8                     DB $A8
-1BC4  00 00                  DEFW 0
-1BC6  C0 1B                  DEFW W_LOOP
-1BC8  41             W__28: DEFB 65
-1BC9  95 0B                  DEFW C_LPAREN
+1BB5  A8                     DB $A8
+1BB6  00 00                  DEFW 0
+1BB8  B2 1B                  DEFW W_LOOP
+1BBA  41             W__28: DEFB 65
+1BBB  95 0B                  DEFW C_LPAREN
         ; ."
-1BCB  2E A2                  DB $2E,$A2
-1BCD  00 00                  DEFW 0
-1BCF  C8 1B                  DEFW W__28
-1BD1  42             W__2E_22: DEFB 66
-1BD2  B0 0B                  DEFW C_DOTQ
+1BBD  2E A2                  DB $2E,$A2
+1BBF  00 00                  DEFW 0
+1BC1  BA 1B                  DEFW W__28
+1BC3  42             W__2E_22: DEFB 66
+1BC4  B0 0B                  DEFW C_DOTQ
         ; VARIABLE
-1BD4  56 41 52 49 41 42 4C C5         DB $56,$41,$52,$49,$41,$42,$4C,$C5
-1BDC  00 00                  DEFW 0
-1BDE  D1 1B                  DEFW W__2E_22
-1BE0  48             W_VARIABLE: DEFB 72
-1BE1  4D 0C                  DEFW C_VARIABLE
+1BC6  56 41 52 49 41 42 4C C5         DB $56,$41,$52,$49,$41,$42,$4C,$C5
+1BCE  00 00                  DEFW 0
+1BD0  C3 1B                  DEFW W__2E_22
+1BD2  48             W_VARIABLE: DEFB 72
+1BD3  4D 0C                  DEFW C_VARIABLE
         ; CONSTANT
-1BE3  43 4F 4E 53 54 41 4E D4         DB $43,$4F,$4E,$53,$54,$41,$4E,$D4
-1BEB  00 00                  DEFW 0
-1BED  E0 1B                  DEFW W_VARIABLE
-1BEF  48             W_CONSTANT: DEFB 72
-1BF0  70 0C                  DEFW C_CONSTANT
+1BD5  43 4F 4E 53 54 41 4E D4         DB $43,$4F,$4E,$53,$54,$41,$4E,$D4
+1BDD  00 00                  DEFW 0
+1BDF  D2 1B                  DEFW W_VARIABLE
+1BE1  48             W_CONSTANT: DEFB 72
+1BE2  70 0C                  DEFW C_CONSTANT
         ; CREATE
-1BF2  43 52 45 41 54 C5         DB $43,$52,$45,$41,$54,$C5
-1BF8  00 00                  DEFW 0
-1BFA  EF 1B                  DEFW W_CONSTANT
-1BFC  46             W_CREATE: DEFB 70
-1BFD  93 0C                  DEFW C_CREATE
+1BE4  43 52 45 41 54 C5         DB $43,$52,$45,$41,$54,$C5
+1BEA  00 00                  DEFW 0
+1BEC  E1 1B                  DEFW W_CONSTANT
+1BEE  46             W_CREATE: DEFB 70
+1BEF  93 0C                  DEFW C_CREATE
         
         ROM_LAST_LEN EQU W_CREATE
         
