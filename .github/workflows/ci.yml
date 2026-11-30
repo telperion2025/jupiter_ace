@@ -37,7 +37,7 @@ jobs:
             --lst build/synthetic.lst --sym build/synthetic.sym \
             --split --check
 
-      - name: Verify release fingerprint
+      - name: Verify 8 KB image fingerprint
         run: |
           echo "9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom" | md5sum -c -
 
@@ -73,6 +73,8 @@ jobs:
             --paired-dir screenshots/paired
 
   games:
+    # Development-only: uses the acceptance tapes under resources/.
+    # The public release repository omits those fixtures and this job.
     name: Preserved-program batch
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

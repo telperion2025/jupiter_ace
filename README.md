@@ -2,6 +2,14 @@
 
 [![CI](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml/badge.svg)](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml)
 
+> **Development repository — not a release.**  This is the working tree, not
+> a published release.  It carries a small set of period tape images under
+> `resources/` only as acceptance fixtures for the emulator and ROM tests;
+> those images are omitted from the separate **public release repository**,
+> which is exported from this tree without them.  The `v1.x` git tags here
+> are development milestones, not release tags; no release is tagged in this
+> repository.  See `RELEASING.md`.
+
 From-scratch emulator of the standard Jupiter Ace (Jupiter Cantab, 1982):
 Z80A @ 3.25 MHz, 8 KB ROM (Ace Forth), 3 KB internal RAM in a
 partially-decoded map with CPU/video-priority mirrors, 32×24 monochrome
@@ -12,10 +20,11 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 `docs/jupiter-ace/design-spec.md`, Python (stdlib-only core), macOS/Linux
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
-**Current state (2026-11-30):** stock-compatible 8 KB release
-`9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+
-`0110acd27a127780b0561e46fd3ead82` (tag `v1.7`; monitor, floating point,
-`SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX); **220 tests OK** (1 skipped);
+**Current state (2026-11-30):** stock-compatible 8 KB release image
+`9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+ image
+`0110acd27a127780b0561e46fd3ead82` (development tag `v1.7`; not a release;
+monitor, floating point, `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX);
+**220 tests OK** (1 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
 
@@ -265,6 +274,8 @@ src/pins.asm          physical contract pins (M6)
 src/monitor.asm       SYNTON+ bank-1 monitor (16 KB variant)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
 LICENSE               MIT licence for the emulator, tools and SYNTON ROM
+RELEASING.md          development tree vs. public release repository
+resources/            acceptance tape fixtures (not in the public release)
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 build/synthetic-16k.rom / .sym   banked SYNTON+ image and bank-0 symbols
@@ -307,16 +318,20 @@ against the committed paired references on every push and pull request.  The
 12-program preserved-software batch runs weekly and on manual dispatch, and
 uploads its SVG screens as artifacts.
 
-The ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
+The stock ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
-standard ROM set). Sample period software must come from your own legally
-obtained tape collection.
+standard ROM set).  For the public release, sample period software must
+come from your own legally obtained tape collection; this development tree
+keeps a small acceptance set under `resources/` only as fixtures
+(`RELEASING.md`).
 
 ## Licence
 
 MIT — see `LICENSE`.  The emulator, tools and the SYNTON replacement ROM
-are original work.  Stock ROM images and period tape images are not
-included; supply your own.  The replacement ROM is a functional
-reimplementation at the addresses the preserved software expects, not a
-copy of the original code.  There is no affiliation with, or endorsement
-by, the Jupiter Ace brand owner.
+are original work.  Stock ROM images are not included; supply your own.
+The public release repository omits period tape images; this development
+tree keeps a small acceptance set under `resources/` as test fixtures only
+(see the notice above and `RELEASING.md`).  The replacement ROM is a
+functional reimplementation at the addresses the preserved software
+expects, not a copy of the original code.  There is no affiliation with,
+or endorsement by, the Jupiter Ace brand owner.

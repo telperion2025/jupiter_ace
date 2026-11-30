@@ -11,7 +11,9 @@ script and reports two independent metrics:
 
 The stock ROM is user-supplied and never committed.  Paired stock/SYNTON
 frames and code grids are committed in `screenshots/paired/`, so the probe
-can also run without the stock ROM (`--paired-dir`).
+can also run without the stock ROM (`--paired-dir`).  The source game tapes
+are development fixtures under `resources/` and are omitted from the public
+release (`RELEASING.md`); the committed paired frames/codes remain.
 
 ## Why best-frame, not same-frame
 

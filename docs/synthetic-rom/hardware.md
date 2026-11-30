@@ -2,7 +2,9 @@
 
 How to build, verify and burn the clean-room replacement ROM.  The source is
 original work released under the MIT licence (`LICENSE`); the standard Ace ROM
-is not included and is only used as a behavioural oracle.
+is not included and is only used as a behavioural oracle.  Period tape
+images are not part of the public release; the development tree keeps a small
+acceptance set under `resources/` as fixtures (see `RELEASING.md`).
 
 ## Images
 

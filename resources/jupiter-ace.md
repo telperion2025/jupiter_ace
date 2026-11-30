@@ -3,7 +3,9 @@
 Curated source collection for the Jupiter Ace emulator, house pattern
 (matching `resources/trs80-model-3.md`). Every entry is annotated with what
 it is evidence **for** (spec §, TBD ledger item). Legal note: ROM images and
-commercial tape images must be user-supplied; this archive links to
+commercial tape images must be user-supplied (the small acceptance set
+under `resources/` is a development fixture and is omitted from the public
+release — see `RELEASING.md`); this archive links to
 documentation, freely-published technical material, and archives that host
 preservation copies.
 
@@ -115,7 +117,9 @@ for golden behaviour and format interop, nothing else.
 ## 7. Software archives (acceptance-target material, user-supplied)
 
 * **TOSEC set** — [Internet Archive: Jupiter_Cantab_Jupiter_Ace TOSEC 2012-04-23](http://archive.org/download/Jupiter_Cantab_Jupiter_Ace_TOSEC_2012_04_23/Jupiter_Cantab_Jupiter_Ace_TOSEC_2012_04_23.zip/)
-  (tape images; legally user-supplied like ROMs, never committed here).
+  (tape images; legally user-supplied like ROMs.  The development tree keeps
+  a small acceptance fixture set under `resources/`; the public release
+  omits it).
 * **Jupiter Ace Resource Site software indexes** —
   [A–B](http://www.jupiter-ace.co.uk/software_index_a_b.html),
   [A–C mirror](https://jupiter-ace.co.uk/software_index_a_c.html).

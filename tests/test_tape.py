@@ -154,7 +154,7 @@ class TestPortLaw(unittest.TestCase):
 
 
 class TestTapContainer(unittest.TestCase):
-    """Preserved-software .TAP loading [C: resources/ collection]."""
+    """Cassette .TAP container (synthetic data; no fixtures needed)."""
 
     def _tap(self, *files_):
         out = bytearray()
@@ -189,20 +189,19 @@ class TestTapContainer(unittest.TestCase):
 
 
 class TestTzx(unittest.TestCase):
-    def test_tzx_matches_tap(self):
-        root = os.path.join(os.path.dirname(__file__), "..")
-        tzx = open(os.path.join(root, "resources", "BouncingBill-086",
-                                "BouncingBill-086.tzx"), "rb").read()
-        tap = open(os.path.join(root, "resources", "BouncingBill-086",
-                                "BouncingBill-086.tap"), "rb").read()
+    def test_tzx_roundtrip(self):
+        # Build a minimal TZX in memory so the test does not depend on the
+        # development-only tape fixtures (the public release omits them).
+        hb = bytes([0]) + H + bytes([tape._xor_checksum(H)])
+        db = bytes([0xFF]) + D + bytes([tape._xor_checksum(D)])
+        tzx = (b"ZXTape!\x1a" + bytes([1, 20])
+               + bytes([0x10]) + (1000).to_bytes(2, "little")
+               + len(hb).to_bytes(2, "little") + hb
+               + bytes([0x10]) + (1000).to_bytes(2, "little")
+               + len(db).to_bytes(2, "little") + db)
         pulses = tape.tzx_to_pulses(tzx)
-        tzx_files = tape.split_blocks(tape.decode_blocks(pulses))
-        blocks = list(tape.tap_blocks(tap))
-        tap_files = [(blocks[i][1], blocks[i + 1][1])
-                     for i in range(0, len(blocks), 2)]
-        self.assertEqual(len(tzx_files), len(tap_files))
-        self.assertEqual([h[1:11] for h, _d in tzx_files],
-                         [h[1:11] for h, _d in tap_files])
+        self.assertEqual(tape.split_blocks(tape.decode_blocks(pulses)),
+                         [(H, D)])
 
 
 if __name__ == "__main__":

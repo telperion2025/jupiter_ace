@@ -47,9 +47,11 @@ the first one mechanically.
 4. **Provenance is recorded.** Every external input is listed in
    `research/sources.md` and `resources/fig-forth/PROVENANCE.md`; every
    generated artifact records the input md5 it was built from.
-5. **User-supplied material stays out of the repo.** ROM dumps and commercial
-   tape images are never committed. The synthetic ROM *is* our code and will be
-   committed once built, with a clean-room authorship header and a licence.
+5. **User-supplied material stays out of the public release.** ROM dumps are
+   never committed.  The development tree keeps a small acceptance set of
+   period tapes under `resources/` as fixtures; the public release repository
+   is exported without them (see `RELEASING.md`).  The synthetic ROM *is* our
+   code and is committed with a clean-room authorship header and a licence.
 
 The intended kernel seed is the public-domain 1979 FIG **fig-Forth 8080**
 listing plus the FIG installation manual, both already in

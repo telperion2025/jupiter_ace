@@ -8,7 +8,9 @@ software archive.  For development we additionally use the software index at
 - `prog_ace-forth-cross-compiler.html`
 - `index_program_listings.html`
 
-The archive is **not committed** (commercial tape images).  `tools/fetch_corpus.py`
+The external archive is **not committed**.  (The small `resources/`
+acceptance set in the development tree is a fixture and is omitted from the
+public release; see `RELEASING.md`.)  `tools/fetch_corpus.py`
 crawls those pages and downloads the ZIPs into `../jupiter_ace-corpus/`
 (configurable with `--dest`).
 
