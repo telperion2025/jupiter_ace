@@ -136,6 +136,22 @@ the release:
 The dev-image corpus audit is still 128/169 loads with **0 unknown headers**;
 the 41 tape-side failures are unchanged.
 
+The dev images also carry the editor work:
+
+- `build/synthetic-dev.rom` is the **8 KB dev** image (`tools/build_8k_dev.py`);
+  `build/synthetic-16k-dev.rom` is the 16 KB dev image.  Both release images
+  keep the old editor and their pinned md5s.
+- insert mode shifts the logical line right at the cursor; DEL shifts left.
+- the cursor is the stock tile (`$97`, `$C3` caps, `$C7` graphics) with the
+  hidden character saved/restored, not an inverse of the text.
+- CAPS (`SHIFT`+2), GRAPHICS (`SHIFT`+9) and INVERSE (`SHIFT`+4) toggle
+  `STATIN`; graphics masks with `$9F`, inverse sets bit 7.
+- UP (`SHIFT`+6) and DOWN (`SHIFT`+7) move to the start/end of the current
+  logical line.  Multi-line input is still not supported.
+- the 8 KB dev image frees the editor's space by storing an RLE-compressed
+  font at `$1D00` (`tools/make_font_rle.py`); the boot decompressor writes
+  the same 1 KB to `$2C00`.  `tests/test_editor_dev.py` checks both images.
+
 Build and test:
 
 ```
@@ -192,7 +208,7 @@ value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
 
 The 8 KB image remains the stock-compatible release (md5
 `9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
-`0110acd2…`).  The full suite is **227 tests OK** (1 skipped);
+`0110acd2…`).  The full suite is **236 tests OK** (1 skipped);
 `tests/test_monitor16.py` covers the monitor, `MON`, `0>` and `BLOAD`, and
 `tests/test_float16.py` covers the literals, arithmetic, printing,
 `SQRT`/`SIN`/`COS`/`TAN` and the divide-by-zero error.

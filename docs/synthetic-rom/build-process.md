@@ -585,7 +585,7 @@ python3 run_headless.py build/synthetic.rom --frames 120 --screen
 
 The build is byte-identical (`--check`) and boots to the cursor; at the
 prompt `1 2 + .` prints `3`.  The M6 audit passes on all 20 dictionaries; the
-M3/M5/M6 checks are 34 OK, and the full suite is 227 tests OK (1 skipped).
+M3/M5/M6 checks are 34 OK, and the full suite is 236 tests OK (1 skipped).
 
 ---
 
@@ -674,3 +674,4 @@ M3/M5/M6 checks are 34 OK, and the full suite is 227 tests OK (1 skipped).
 | 2026-11-30 | Floating point in stock byte order (`F+`…`F.`, literals, `$1064` relocation), `SQRT`/`SIN`/`COS`/`TAN`; `BSAVE`/`BLOAD` moved to bank 1; corpus 128/169 loads, 1 unknown header, 126 cells; 8 KB release unchanged; 16 KB md5 `0110acd2...`; 220 tests. |
 | 2026-11-30 | DIAG: menu-driven in-house Forth diagnostics/demo compiled through the stock ROM (`probes/diagnostics/`), committed as `build/diagnostics.tap`/`.tzx`; memory, screen, keyboard, sound, timing and ball demo; needs the 16K pack; 225 tests. |
 | 2026-11-30 | SYNTON+ development image (`tools/build_16k.py --dev`): monitor `E`/`G`, dev-dictionary `[`/`]`, and a `$1108` → `C_2LITERAL` retarget for the manual `2literal.tap`; the release 16 KB image stays `0110acd2...`; 227 tests. |
+| 2026-11-30 | Dev editor (8 KB `build/synthetic-dev.rom` + 16 KB `--dev`): insert mode, stock `$97`/`$C3`/`$C7` cursor tiles, caps/graphics/inverse, up/down to line ends; the 8 KB dev uses an RLE font at `$1D00`; release images unchanged; 236 tests. |

@@ -101,9 +101,12 @@ also provides `F+`…`F.`, `SQRT`/`SIN`/`COS`/`TAN`, float literals and
 `BSAVE`/`BLOAD` (bytes files).
 
 `build/synthetic-16k-dev.rom` is an **unpinned development variant** built
-with `tools/build_16k.py --dev`.  It adds monitor `E`/`G` and the stock
-`2LITERAL` (`$1108`) compatibility path, but is not a release artifact; the
-release md5 above is unaffected.
+with `tools/build_16k.py --dev`.  It adds monitor `E`/`G`, the stock
+`2LITERAL` (`$1108`) compatibility path and the dev editor (insert mode,
+stock cursor tiles, caps/graphics/inverse, up/down).  `build/synthetic-dev.rom`
+is the corresponding 8 KB dev image (`tools/build_8k_dev.py`); it stores an
+RLE-compressed font at `$1D00` to make room.  Neither is a release artifact;
+the release md5s above are unaffected.
 
 ## Licence and provenance
 

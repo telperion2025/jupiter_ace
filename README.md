@@ -24,7 +24,7 @@ targets, user-supplied md5-verified ROMs (never shipped in this repo).
 `9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+ image
 `0110acd27a127780b0561e46fd3ead82` (development tag `v1.7`; not a release;
 monitor, floating point, `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX);
-**227 tests OK** (1 skipped);
+**236 tests OK** (1 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
 
@@ -189,7 +189,7 @@ Status:
   layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
   the boot check.  A fresh clone rebuilds byte-identically and boots in
   `run_headless.py`; the M6 audit and the full test suite still pass
-  (the suite is 227 tests at the time of writing).
+  (the suite is 236 tests at the time of writing).
 - **Screen conformance (post-release):** `probes/synthetic-rom/
   screen_conformance.py` runs the stock ROM and SYNTON through the same
   script and compares pixels **and** the 32×24 character-code grid (the
@@ -215,10 +215,13 @@ Status:
   `R` return to Forth).  `tools/build_16k.py` builds
   `build/synthetic-16k.rom` (md5 `0110acd2…`); `tests/test_monitor16.py`
   covers the font copy, monitor, `MON`, `0>` and a `BLOAD` round trip.
-  A separate `--dev` image (`build/synthetic-16k-dev.rom`, unpinned) adds
-  monitor `E`/`G`, dev-dictionary `[`/`]`, and a targeted `2LITERAL`
-  (`$1108`) compatibility path for the manual example
-  (`tests/test_synton16_dev.py`); the release image is unchanged.
+  Separate dev images (`build/synthetic-dev.rom` 8 KB and
+  `build/synthetic-16k-dev.rom` 16 KB, unpinned) add monitor `E`/`G`,
+  dev-dictionary `[`/`]`, a targeted `2LITERAL` (`$1108`) compatibility
+  path, and the editor work: insert mode, stock `$97`/`$C3`/`$C7` cursor
+  tiles, caps/graphics/inverse, and up/down to the line ends.  The 8 KB
+  dev image stores an RLE font at `$1D00` to make room.  Release images
+  are unchanged (`tests/test_synton16_dev.py`, `tests/test_editor_dev.py`).
   SYNTON+ also adds `BSAVE`/`BLOAD`, TZX conversion
   (`ace.tape.tzx_to_pulses`), a multi-header does-stub scan, and a complete
   stock-compatible floating point: `F+`, `F-`, `F*`, `F/`, `FNEGATE`, `INT`,
@@ -286,13 +289,15 @@ src/fixups.asm        generated relocation tables (tools/make_fixups.py)
 src/pins.asm          physical contract pins (M6)
 src/monitor.asm       SYNTON+ bank-1 monitor (16 KB variant)
 src/font.asm          generated 1 KB character set (tools/make_font.py)
+src/font_rle.asm      RLE font for the 8 KB dev image (tools/make_font_rle.py)
 LICENSE               MIT licence for the emulator, tools and SYNTON ROM
 RELEASING.md          development tree vs. public release repository
 resources/            acceptance tape fixtures (not in the public release)
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 build/synthetic-16k.rom / .sym   banked SYNTON+ image and bank-0 symbols
-build/synthetic-16k-dev.rom / .sym  dev variant (monitor E/G, 2LITERAL; unpinned)
+build/synthetic-dev.rom / .sym     8 KB dev variant (dev editor; unpinned)
+build/synthetic-16k-dev.rom / .sym  dev variant (monitor E/G, 2LITERAL, editor; unpinned)
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
                       release, screen-conformance, corpus and SYNTON+ notes
@@ -312,7 +317,9 @@ python3 tools/fetch_corpus.py                    # external archive -> ../jupite
 python3 probes/synthetic-rom/corpus_audit.py ../jupiter_ace-corpus/catalog.json
 python3 tools/rom_space.py build/synthetic.lst   # free bytes before the font
 python3 tools/build_16k.py                       # SYNTON+ 16 KB banked image
-python3 tools/build_16k.py --dev                 # dev image: monitor E/G, 2LITERAL
+python3 tools/build_16k.py --dev                 # 16 KB dev: monitor E/G, 2LITERAL, editor
+python3 tools/build_8k_dev.py                    # 8 KB dev: editor, RLE font
+python3 tools/make_font_rle.py                   # regenerate the dev RLE font
 python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --size 8192 --pad --pins src/pins.asm \
         --pinmap build/synthetic.pins --map build/synthetic.map \
@@ -332,7 +339,7 @@ python3 probes/diagnostics/build_diag.py <rom.bin>   # compile + SAVE + smoke
 ACE_ROM=<rom.bin> python3 -m unittest tests.test_diagnostics_tap
 ```
 
-CI (`.github/workflows/ci.yml`) runs the 227-test suite, a deterministic
+CI (`.github/workflows/ci.yml`) runs the 236-test suite, a deterministic
 `--check` rebuild, and a font-independent screen-conformance comparison
 against the committed paired references on every push and pull request.  The
 12-program preserved-software batch runs weekly and on manual dispatch, and

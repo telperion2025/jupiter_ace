@@ -13,9 +13,11 @@ milestones; do not publish them as releases.
 - `build/gorillas.tap` and `build/diagnostics.tap`/`.tzx`: **in-house**
   programs compiled from this tree's own Forth sources.  These are our
   code and stay in the public release.
-- `build/synthetic-16k-dev.rom` is a **development-only** image (monitor
-  E/G, `2LITERAL` shim).  It is not a release artifact and is not pinned;
-  `build/synthetic-16k.rom` remains the only pinned 16 KB image.
+- `build/synthetic-dev.rom` and `build/synthetic-16k-dev.rom` are
+  **development-only** images (dev editor, monitor E/G, `2LITERAL` shim,
+  RLE font in the 8 KB variant).  They are not release artifacts and are
+  not pinned; `build/synthetic.rom` and `build/synthetic-16k.rom` remain
+  the only pinned release images.
 - `screenshots/`: generated captures used as conformance references.
 
 The stock Jupiter Ace ROM is never committed; it is user-supplied and used

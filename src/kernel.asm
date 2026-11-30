@@ -1358,6 +1358,10 @@ wait_key:
         JR Z, do_enter
         CP 32
         JR C, do_edit
+IFDEF SYNTON_DEV
+        CALL ed_insert
+        JP prompt
+ELSE
         LD HL,(SCRPOS)
         LD A,H
         CP $27
@@ -1368,6 +1372,7 @@ wait_key:
         LD A,(KEYCOD)
         CALL emit
         JP prompt
+ENDIF
 do_edit:
         CALL edit_key
         JP prompt
@@ -1375,6 +1380,18 @@ do_enter:
         ; Stock order: the input row scrolls up to row 22 first, then the
         ; line is interpreted in place, so output (and PLOT) lands on the
         ; line the user typed instead of being scrolled away afterwards.
+IFDEF SYNTON_DEV
+        CALL scroll
+        LD HL,(ENDBUF)
+        LD DE,$0020
+        OR A
+        SBC HL,DE
+        LD (ENDBUF),HL
+        LD (SCRPOS),HL
+        LD HL,$26C0
+        LD (INPTR),HL
+        CALL interpret
+ELSE
         LD HL,(SCRPOS)
         LD (ENDBUF),HL
         CALL scroll
@@ -1387,6 +1404,7 @@ do_enter:
         LD HL,$26C0
         LD (INPTR),HL
         CALL interpret
+ENDIF
         LD A,(QRET)
         OR A
         JR Z, do_enter_loop
@@ -2109,7 +2127,153 @@ inkey_push:
         RST $10
         JP NEXT
 
-; editor keys (< 32): DEL=5, DEL-LINE=10, LEFT=1, RIGHT=3
+; editor keys (< 32): DEL=5, DEL-LINE=10, LEFT=1, RIGHT=3;
+; dev adds CAPS=2, GRAPH=4, UP=7, INV=8, DOWN=9.
+IFDEF SYNTON_DEV
+ed_insert:
+        ; A = character; insert at CURSOR, shifting the logical line right.
+        LD B,A
+ei_graph:
+        LD A,(STATIN)
+        LD D,A
+        BIT 2,A
+        JR Z, ei_inv
+        LD A,B
+        AND $9F
+        LD B,A
+ei_inv:
+        BIT 3,D
+        JR Z, ei_room
+        LD A,B
+        OR $80
+        LD B,A
+ei_room:
+        LD A,B
+        LD (CURSAVE),A
+        LD HL,(ENDBUF)
+        LD A,H
+        CP $27
+        RET NC                  ; line is full
+        LD DE,(CURSOR)
+        OR A
+        SBC HL,DE               ; BC = ENDBUF - CURSOR
+        LD B,H
+        LD C,L
+        LD A,B
+        OR C
+        JR Z, ei_write
+        LD HL,(ENDBUF)
+        DEC HL
+        LD DE,(ENDBUF)
+        LDDR
+ei_write:
+        LD HL,(CURSOR)
+        LD A,(CURSAVE)
+        LD (HL),A
+        INC HL
+        LD (CURSOR),HL
+        LD (SCRPOS),HL
+        LD HL,(ENDBUF)
+        INC HL
+        LD (ENDBUF),HL
+        RET
+
+edit_key:
+        CP 1
+        JP Z, ed_left
+        CP 2
+        JP Z, ed_caps
+        CP 3
+        JP Z, ed_right
+        CP 4
+        JP Z, ed_graph
+        CP 5
+        JP Z, ed_del
+        CP 7
+        JP Z, ed_up
+        CP 8
+        JP Z, ed_inv
+        CP 9
+        JP Z, ed_down
+        CP 10
+        JP Z, ed_delline
+        RET
+ed_left:
+        LD HL,(CURSOR)
+        LD DE,$26E0
+        OR A
+        SBC HL,DE
+        RET Z
+        LD HL,(CURSOR)
+        DEC HL
+        LD (CURSOR),HL
+        LD (SCRPOS),HL
+        RET
+ed_right:
+        LD HL,(CURSOR)
+        LD DE,(ENDBUF)
+        OR A
+        SBC HL,DE
+        RET Z
+        LD HL,(CURSOR)
+        INC HL
+        LD (CURSOR),HL
+        LD (SCRPOS),HL
+        RET
+ed_up:
+        LD HL,$26E0
+        JR ed_setcur
+ed_down:
+        LD HL,(ENDBUF)
+ed_setcur:
+        LD (CURSOR),HL
+        LD (SCRPOS),HL
+        RET
+ed_caps:
+        LD A,2
+        JR ed_toggle
+ed_graph:
+        LD A,4
+        JR ed_toggle
+ed_inv:
+        LD A,8
+ed_toggle:
+        LD HL,STATIN
+        XOR (HL)
+        LD (HL),A
+        RET
+ed_del:
+        LD HL,(CURSOR)
+        LD DE,$26E0
+        OR A
+        SBC HL,DE
+        RET Z
+        LD HL,(ENDBUF)
+        LD DE,(CURSOR)
+        OR A
+        SBC HL,DE
+        LD B,H
+        LD C,L
+        LD A,B
+        OR C
+        JR Z, ed_del_done
+        LD HL,(CURSOR)
+        LD DE,(CURSOR)
+        DEC DE
+        LDIR
+ed_del_done:
+        LD HL,(CURSOR)
+        DEC HL
+        LD (CURSOR),HL
+        LD (SCRPOS),HL
+        LD HL,(ENDBUF)
+        DEC HL
+        LD (ENDBUF),HL
+        LD (HL),32
+        RET
+ed_delline:
+        JP newline
+ELSE
 edit_key:
         CP 5
         JR Z, ed_del
@@ -2161,6 +2325,7 @@ ed_right:
         INC HL
         LD (SCRPOS),HL
         RET
+ENDIF
 
 
 ; ---------------------------------------------------------------------------
@@ -2650,6 +2815,9 @@ nl_loop:
         LD (SCRPOS),HL
         LD (INPTR),HL
         LD (ENDBUF),HL
+IFDEF SYNTON_DEV
+        LD (CURSOR),HL
+ENDIF
         RET
 
 scroll:

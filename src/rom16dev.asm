@@ -3,4 +3,5 @@
 ; this entry point is only used by tools/build_16k.py --dev.
         SYNTON16 EQU 1
         SYNTON16_DEV EQU 1
+        SYNTON_DEV EQU 1
         INCLUDE "rom.asm"

@@ -87,6 +87,7 @@ def fast_line(ace, text, settle=30):
     end = BUF + len(text)
     ace.m.bus.write(end, 0xA0)
     ace.write16(0x3C1C, end)
+    ace.write16(0x3C22, end)
     ace.m.bus.key_down("ENTER")
     ace.m.run(10)                 # the scan walks one row per frame
     ace.m.bus.key_up("ENTER")

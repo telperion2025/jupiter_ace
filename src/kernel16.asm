@@ -261,13 +261,10 @@ P_RBRACKET:
 ; The one known corpus case is the manual's 2LITERAL: [ n1 n2 ] 2LITERAL
 ; compiles H_FLIT16 followed by the two values.  fixups16dev.asm retargets
 ; that header here; the loaded definer body is not executed.
+; The stock COMPILE action checks FLAGS and raises error 4 in interpret mode.
+; The dev image is space-tight; this action assumes compile mode (the only
+; supported use of the 2literal example).
 C_2LITERAL:
-        LD A,(FLAGS)
-        BIT 6,A
-        JR NZ, c2l_ok
-        RST $20
-        DB 4
-c2l_ok:
         CALL popbc             ; n2
         PUSH BC
         CALL pophl             ; n1

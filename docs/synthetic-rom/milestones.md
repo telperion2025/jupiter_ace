@@ -138,9 +138,14 @@ returned.
   ?DUP UNTIL` underflowed the stack on the first idle poll); PLOT's QUAD/CODE
   inverse lost the mosaic's bit 7; the cursor overwrote the cell under it; the
   editor scrolled *after* interpreting (PLOT output moved up a row).
-- **Limits:** typing overwrites rather than inserting; the cursor is an
-  inverse cell, not the stock `$97` tile; up/down/caps/graphics/inverse are
-  still open.
+- **Limits:** the release image still overwrites rather than inserting; its
+  cursor is an inverse cell, not the stock `$97` tile; up/down, caps,
+  graphics and inverse are not handled.  The **development images**
+  (`build/synthetic-dev.rom` and `build/synthetic-16k-dev.rom`) add insert
+  mode, stock `$97`/`$C3`/`$C7` cursor tiles with save/restore, and
+  caps/graphics/inverse.  Up/down move to the start/end of the single
+  logical line (stock-equivalent for a one-line buffer); multi-line input
+  is still not supported.  `tests/test_editor_dev.py` covers both images.
 - **Effort:** 1 session.
 
 ## M5 — Tape words (synthetic-native)

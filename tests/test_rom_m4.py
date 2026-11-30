@@ -38,6 +38,8 @@ def fast_line(m, text, settle=40):
     m.bus.write(end, 0xA0)
     m.bus.write(SCRPOS, end & 0xFF)
     m.bus.write(SCRPOS + 1, end >> 8)
+    m.bus.write(0x3C22, end & 0xFF)
+    m.bus.write(0x3C23, end >> 8)
     m.bus.key_down("ENTER")
     m.run(6)
     m.bus.key_up("ENTER")
