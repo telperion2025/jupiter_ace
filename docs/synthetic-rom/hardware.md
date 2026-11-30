@@ -11,9 +11,11 @@ is not included and is only used as a behavioural oracle.
 | `build/synthetic.rom` | 8192 | `$0000-$1FFF` | emulators, single 8 KB device |
 | `build/synthetic-a.rom` | 4096 | `$0000-$0FFF` | low half, stock two-socket layout |
 | `build/synthetic-b.rom` | 4096 | `$1000-$1FFF` | high half, stock two-socket layout |
+| `build/synthetic-16k.rom` | 16384 | two 8 KB banks at `$0000-$1FFF` | optional SYNTON+ banked variant (port `$1F`) |
 
-All three are raw binary: no header, no padding record, little-endian Z80 code.
-The two halves are the low and high halves of the 8 KB image in that order.
+All images are raw binary: no header, no padding record, little-endian Z80
+code.  The two halves are the low and high halves of the 8 KB image in that
+order; the 16 KB file is bank 0 followed by bank 1.
 
 Release fingerprint:
 
@@ -74,18 +76,27 @@ At the prompt: `1 2 + .` prints `3`, and `VLIST` lists the dictionary.
 
 ## SYNTON+ 16 KB banked option
 
-The standard image is 8 KB.  A development variant maps two 8 KB banks into
-`$0000-$1FFF`; a write to port `$1F` selects the bank (`OUT ($1F),A`,
-bit 0), and reset leaves bank 0 selected so the stock-compatible image boots
-unchanged.  Hardware: a 27C128/28C256 with A13 from a 74HC273/574 latch
-decoded from the port.  Bank 1 carries the monitor and, in the 16K build, the
-1 KB font (copied to RAM at boot), freeing `$1C00-$1FFF` in bank 0 for extra
-words.  The emulator accepts a 16 KB image (`rom_bank` on port `$1F`); the
-design and monitor are in `synton-plus.md`.  `build/synthetic-16k.rom`
-boots bank 0, copies the bank-1 font to RAM, and enters the bank-1 monitor
-with the `MON` word (`D` dump, `R` return).  Bank 0 uses `$1C00-$1FFF` for
-the extra corpus words and `MON`.  `build/synthetic.rom` remains the
-stock-compatible release.
+The standard image is 8 KB.  An optional banked 16 KB image maps two 8 KB
+banks into `$0000-$1FFF`; a write to port `$1F` selects the bank
+(`OUT ($1F),A`, bit 0), and reset leaves bank 0 selected so the
+stock-compatible image boots unchanged.  Hardware: a 27C128/28C256 with A13
+from a 74HC273/574 latch decoded from the port (the emulator's
+`IN A,($1F)` returns `$FE | bank`; a real 74HC273 is write-only, so add a
+read-back buffer if you need detection).  Bank 1 carries the monitor, the
+floating-point/math and BSAVE/BLOAD code, and the 1 KB font (copied to RAM
+at boot), freeing `$1C00-$1FFF` in bank 0 for extra words.  The design is in
+`synton-plus.md`.
+
+```
+md5 0110acd27a127780b0561e46fd3ead82  build/synthetic-16k.rom
+```
+
+`build/synthetic-16k.rom` boots bank 0, copies the bank-1 font to RAM, and
+enters the bank-1 monitor with the `MON` word (`D` dump, `R` return).  Bank 0
+ends at `$1F30` (208 bytes free) and carries the extra corpus words;
+`build/synthetic.rom` remains the stock-compatible release.  The 16 KB image
+also provides `F+`…`F.`, `SQRT`/`SIN`/`COS`/`TAN`, float literals and
+`BSAVE`/`BLOAD` (bytes files).
 
 ## Licence and provenance
 

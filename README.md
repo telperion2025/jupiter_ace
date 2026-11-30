@@ -12,6 +12,13 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 `docs/jupiter-ace/design-spec.md`, Python (stdlib-only core), macOS/Linux
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
+**Current state (2026-11-30):** stock-compatible 8 KB release
+`9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+
+`0110acd27a127780b0561e46fd3ead82` (tag `v1.7`; monitor, floating point,
+`SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX); **220 tests OK** (1 skipped);
+corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
+chronological status log follows.
+
 Status:
 - **Stage 0/1 complete:** z80 core (shared with the TRS-80 Model III
   project; ZEXDOC/ZEXALL-clean as of the 2026-11-29 re-base, including the
@@ -164,7 +171,8 @@ Status:
   `build/synthetic-b.rom` are the 4 KB halves for the stock two-socket
   layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
   the boot check.  A fresh clone rebuilds byte-identically and boots in
-  `run_headless.py`; the M6 audit and the 34-test suite still pass.
+  `run_headless.py`; the M6 audit and the full test suite still pass
+  (the suite is 220 tests at the time of writing).
 - **Screen conformance (post-release):** `probes/synthetic-rom/
   screen_conformance.py` runs the stock ROM and SYNTON through the same
   script and compares pixels **and** the 32×24 character-code grid (the
@@ -177,7 +185,7 @@ Status:
   `--paired-dir` compares without the stock ROM; see
   `docs/synthetic-rom/conformance.md`.
 - **External corpus (post-release):** the jupiter-ace.co.uk software archive
-  was fetched into an external, uncommitted corpus (278 tapes).  Auditing
+  was fetched into an external, uncommitted corpus (280 tape files).  Auditing
   every `.tap` dictionary found a real loader bug: dictionaries whose newest
   word is a constant (`$0FF5`) were misclassified as ours and not relocated.
   FIX_DICT now uses `CODE_LOOKUP`; `PAD`, `PLOT`, `WORD` and `SAVE` were also
@@ -217,7 +225,8 @@ ace/audio.py          buzzer -> host audio (SpeakerTap render + pygame.mixer
 ace/tkfrontend.py     tkinter front-end: RAM packs, tapes (.tap/.wav in,
                       blank-tape recording out), state snapshots,
                       screenshots, pause/turbo -- stdlib-only
-tests/                unittest suite (no ROM required)
+tests/                unittest suite (no stock ROM required; includes
+                      test_float16.py, test_monitor16.py, test_machine_bank.py)
 acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
                       (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
@@ -230,23 +239,24 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
-probes/synthetic-rom/ SYNTON M0-M7: contract, boot, Forth, I/O, tape,
+probes/synthetic-rom/ SYNTON M0-M8: contract, boot, Forth, I/O, tape,
                       contract-audit, screen-conformance and corpus audits
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
 tools/build_rom.py    ROM build driver (image, listing, symbols, pins, 2x4K split)
 tools/rom_space.py    free-space and pin-address report from the listing
 tools/fetch_corpus.py fetch the external software archive (not committed)
-tools/build_16k.py    build the 16K banked image + bank-1 monitor + font
+tools/build_16k.py    build the 16K banked image (monitor, float, tape, font)
 src/rom16.asm         SYNTON+ bank 0 (same kernel, font moved to bank 1)
 src/kernel16.asm      SYNTON+ primitives (0>, VIS, IN, OUT, DNEGATE, MON,
                       BSAVE/BLOAD, float wrappers and literals)
-src/float.asm         SYNTON+ floating point (bank 1)
-src/dict16.asm        generated dictionary for SYNTON+ (80 words)
+src/float.asm         SYNTON+ floating point / SQRT / SIN / COS / TAN
+src/tape16.asm        SYNTON+ BSAVE/BLOAD (bank 1)
+src/dict16.asm        generated dictionary for SYNTON+ (94 words)
 src/fixups16.asm      generated relocation tables for SYNTON+
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables
 src/selftest.asm      assembler self-test source (41 bytes, runs on the core)
-src/rom.asm           SYNTON M2-M7 ROM: vectors, boot, editor, keyscan
-src/kernel.asm        SYNTON M3-M7 kernel: NEXT, primitives, interpreter,
+src/rom.asm           SYNTON M2-M8 ROM: vectors, boot, editor, keyscan
+src/kernel.asm        SYNTON M3-M8 kernel: NEXT, primitives, interpreter,
                       compiler, control words, AT/PLOT/BEEP/INKEY, SAVE/LOAD,
                       stock-compatibility words, LOAD relocation
 src/dict.asm          generated dictionary (71 words + helper cfas; tools/make_dict.py)
@@ -257,6 +267,7 @@ src/font.asm          generated 1 KB character set (tools/make_font.py)
 LICENSE               MIT licence for the emulator, tools and SYNTON ROM
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
+build/synthetic-16k.rom / .sym   banked SYNTON+ image and bank-0 symbols
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
                       release, screen-conformance, corpus and SYNTON+ notes
@@ -290,7 +301,7 @@ python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
 python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
 ```
 
-CI (`.github/workflows/ci.yml`) runs the 194-test suite, a deterministic
+CI (`.github/workflows/ci.yml`) runs the 220-test suite, a deterministic
 `--check` rebuild, and a font-independent screen-conformance comparison
 against the committed paired references on every push and pull request.  The
 12-program preserved-software batch runs weekly and on manual dispatch, and

@@ -275,7 +275,8 @@ real-hardware flash notes (EPROM/flash cart).
 the 4 KB halves for the stock two-socket layout.  `hardware.md` covers
 EPROM/EEPROM choices, socket order, programming and the boot check.  A
 fresh clone rebuilds byte-identically (`--check`) and boots in
-`run_headless.py`; the M6 audit and the 34-test suite pass.
+`run_headless.py`; the M6 audit and the full test suite pass (220 tests at
+the time of writing).
 
 ## Post-release — screen conformance
 
@@ -299,27 +300,28 @@ numeric penalty still awaits hardware measurement.  `tools/rom_space.py`
 reports zero free bytes before the font and confirms `$1BB1` is occupied, so
 the physical contract pin stays inactive (`rom-space.md`).
 
-## Post-release — external corpus and SYNTON+
+## Post-release — external corpus and SYNTON+ (complete)
 
 The jupiter-ace.co.uk software archive was fetched into an external,
-uncommitted corpus (278 tapes; 169 `.tap` dictionaries).
+uncommitted corpus (280 tape files; 169 `.tap` dictionaries).
 `probes/synthetic-rom/corpus_audit.py` loads each dictionary on SYNTON and
 flags load failures, unrelocated cells and unknown stock words.
 
 The first audit found a real loader bug: when the newest word is a constant
 (`$0FF5`), FIX_DICT's hard-coded stock-code whitelist rejected the whole
 dictionary, so nothing was relocated.  FIX_DICT now uses `CODE_LOOKUP`.
-`PAD`, `PLOT`, `WORD` and `SAVE` mappings were added.  Unknown headers fell
-53→8 and unknown cells 208→180; 128/169 dictionaries load (the 41 failures
-are largely tape-side — sampled ones fail on the stock ROM too).  Hangman
-now loads and runs.
+`PAD`, `PLOT`, `WORD` and `SAVE` mappings were added.  The final 16 KB
+audit is **128/169 loads, 1 unknown header (`$1108` `2LITERAL`) and 126
+unknown cells** (down from 180 on 8 KB); the 41 failures are tape-side
+(sampled ones fail on the stock ROM too).  Hangman loads and runs.
 
-The remaining corpus words (`0>`, `VIS`, `ASCII`, `IN`/`OUT`, `DNEGATE`,
-`I'`, `RETYPE`, `F*`/`F/`) need space, so `synton-plus.md` proposes a banked
-16 KB image: 8 KB stock-compatible window, bank latch on port `$1F`, the
-font moved to bank 1, and a monitor.  The emulator's banked-ROM support and
-tests are implemented; the build and monitor are the next phase.  Corpus and
-design details are in `corpus.md` and `synton-plus.md`.
+SYNTON+ is **complete (v1.7)**: the banked 16 KB image
+(`build/synthetic-16k.rom`, md5 `0110acd2...`) has the font in bank 1, a
+bank-1 monitor (`D`/`R`), the corpus words, `BSAVE`/`BLOAD`, TZX conversion,
+a multi-header does-stub scan, and stock-compatible floating point — `F+`,
+`F-`, `F*`, `F/`, `FNEGATE`, `INT`, `UFLOAT`, `F.`, `SQRT`, `SIN`, `COS`,
+`TAN` and float literals.  The full suite is 220 tests OK (1 skipped).
+Corpus and design details are in `corpus.md` and `synton-plus.md`.
 
 ## Dependency graph
 

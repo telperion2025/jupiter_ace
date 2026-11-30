@@ -15,7 +15,7 @@ crawls those pages and downloads the ZIPs into `../jupiter_ace-corpus/`
 ## What was downloaded (2026-11-29)
 
 - 123 ZIPs, about 6 MB.
-- 278 unique tapes: 150 `.tap`, 128 `.tzx` (100 TZX have a TAP twin;
+- 280 tape files: 150 `.tap` and 130 `.tzx` (102 TZX have a TAP twin;
   28 are TZX-only).
 - 169 `.tap` dictionary files after expanding the ZIPs; 47 MB extracted.
 
@@ -28,7 +28,8 @@ SYNTON, walks it, and reports:
 - header code values that are not ours,
 - thread cells still holding stock code-field addresses (unrelocated),
 - thread cells in the stock ROM range that are not in the relocation table
-  (unknown stock words; inline literals are skipped, so these are calls).
+  (unknown stock words; inline literals, including float literals, are
+  skipped, so these are live references).
 
 ```
 python3 tools/fetch_corpus.py
@@ -96,17 +97,15 @@ form, or they are damaged conversions.
   `PLOT` (`$0B4A`) and `SAVE` (`$1934`).
 - **Hangman now loads and runs**: `LOAD hangman` → `GO` → `word?`.
 
-### Remaining gaps
+### Remaining gaps (current)
 
-- Unknown named words still used by the corpus: `0>` (`$0C3A`), `VIS`
-  (`$0818`), `ASCII` (`$1028`), `RETYPE` (`$0578`), `IN` (`$0BEB`), `OUT`
-  (`$0BFD`), `DNEGATE` (`$0DBA`), `I'` (`$12F7`), `F*`/`F/` (`$1C4B`/`$1C7B`),
-  `BSAVE`/`BLOAD` (`$1944`/`$1954`), `INT`/`UFLOAT`/`FNEGATE`.
-- Eight unknown headers remain in dictionaries whose newest word is a
-  `DOES>` stub (the code field is a RAM address, so FIX_DICT's single
-  newest-word test still classifies them as ours).  A multi-word
-  stock/ours test is needed.
-- `$1108` (compiler/immediate code value, `2literal`) is not mapped.
-- TZX-only programs need a TZX reader (standard data blocks first).
-- The 8K image is full, so the remaining words need the planned banked 16K
-  variant (see `synton-plus.md`).
+- `$1108` (`2LITERAL`, the compiler/immediate code value) is the only
+  unknown header.
+- The 41 `LOAD` failures are tape-side; sampled failures (`AlienDefender`,
+  `Chess`, …) also fail on the stock ROM with `ERROR 10`.  Bytes files use
+  `BLOAD`; TZX-only tapes use `tzx_to_pulses`.
+- The 126 remaining unknown cells are internal subroutine addresses and
+  inline data (`$0EB0`, `$1E08`, `$1379`, …), not named words; no further
+  named stock words are known to be missing.
+- The eight does-stub dictionaries now relocate through the 16K multi-header
+  scan; only `2literal` remains.

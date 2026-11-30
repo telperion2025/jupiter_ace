@@ -23,8 +23,9 @@ secondary/single-source, [TBD] open.
   distribution), PROVIDED we implement our own Z80 code and our own Ace-specific
   outer layer, and do not transliterate the Ace ROM listing. The annotated listing
   (jupiter-ace.co.uk / monsonite) is used only as an address map, never as source.
-  [TBD: obtain the fig-Forth 8080 installation manual + source and add to
-  resources; verify redistribution terms of the FIG distribution]
+  [Resolved: the 8080 source and installation manual are in
+  `docs/synthetic-rom/resources/fig-forth/`; the FIG public-domain credit
+  terms are recorded in `PROVENANCE.md`.]
 
 ## 2. ROM structure facts (for our design decisions)
 
@@ -86,7 +87,7 @@ jupiter-ace.co.uk) [S, cross-checkable against our md5-verified ROM bytes [C]]:
   - Our own z80/core.py decode tables are the obvious symmetric seed for an
     encoder (same instruction metadata, inverted direction). [C, in-repo]
 - External alternative if we relax "no external toolchain": sjasmplus or pasmo.
-  Decision deferred to M1. [TBD]
+  Decided at M1: the in-repo assembler (`tools/asm.py`) was written instead.
 
 ## 5. Hardware flashing path (M8 / real hardware)
 
@@ -113,8 +114,8 @@ jupiter-ace.co.uk) [S, cross-checkable against our md5-verified ROM bytes [C]]:
 - Clean-room discipline (spec section 6) is consistent with precedent practice
   in the retro community (functional reimplementation at fixed addresses, e.g.
   BIOS-compat projects). No claim of affiliation with the Jupiter Ace brand;
-  do not use the name in a distributed binary's marketing. [TBD: pick an OSS
-  licence at M8]
+  do not use the name in a distributed binary's marketing.  [Resolved at M8:
+  MIT — see `LICENSE`.]
 
 ## 7. What we did NOT find (negative results worth recording)
 

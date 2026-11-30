@@ -1,10 +1,13 @@
-# SYNTON+ — 16K banked ROM and monitor (proposed)
+# SYNTON+ — 16K banked ROM and monitor
 
-The stock-compatible image is exactly 8 KB and now ends at the font
-(`$1C00`).  The external corpus shows what is missing (`0>`, `VIS`,
-`ASCII`, `IN`/`OUT`, `DNEGATE`, `I'`, `RETYPE`, floating point), and each
-word needs bytes.  A 16 KB variant solves that without breaking the stock
-memory map.
+The design proposal is retained below; the as-built status follows it
+(v1.7, 2026-11-30).
+
+The stock-compatible image is exactly 8 KB and ends at the font
+(`$1C00`).  The external corpus identified the words that were missing
+(`0>`, `VIS`, `ASCII`, `IN`/`OUT`, `DNEGATE`, `I'`, `RETYPE`, floating
+point), and each word needs bytes.  A 16 KB variant solves that without
+breaking the stock memory map; all of those words are now implemented.
 
 ## Why not a linear 16 KB ROM
 
@@ -15,9 +18,10 @@ with every preserved program.  The variant must be **banked**.
 ## Banked design
 
 - 8 KB window at `$0000-$1FFF`; a latch selects one of two 8 KB banks.
-- Latch: a write-only port on a free address, e.g. `$1F`
-  (`OUT ($1F),A` selects bank `A & 1`; `IN A,($1F)` reads it back for
-  detection).  The keyboard/speaker/tape port `$FE` is untouched.
+- Latch: a port on a free address, e.g. `$1F` (`OUT ($1F),A` selects bank
+  `A & 1`; the emulator's `IN A,($1F)` returns `$FE | bank` for detection).
+  A real 74HC273 is write-only, so a read-back buffer is needed on hardware.
+  The keyboard/speaker/tape port `$FE` is untouched.
 - Reset clears the latch to bank 0, so the standard image boots unchanged.
 - Hardware: 27C128/28C256 (or 28C64 pair) with A13 driven by the latch;
   a 74HC273/574 latch decoded from the port.  This is a small modification
@@ -42,19 +46,20 @@ entry, without moving the screen or sysvars.
 
 A minimal monitor in bank 1, with its own small keyboard/display routines:
 
-- `D addr` — hex/ASCII dump
-- `E addr` — edit bytes
-- `G addr` — call
-- `R` — return to Forth (bank 0 warm start)
+- `D` — hex dump `$3C00-$3C3F` (implemented)
+- `E addr` — edit bytes (planned, not implemented)
+- `G addr` — call (planned, not implemented)
+- `R` — return to Forth (bank 0 warm start, implemented)
 - optional: bank-0 dump via a common trampoline, tape load/save
 
-Entry: a `MON` word in bank 0 (a few bytes: `OUT ($1F),1`; `JP $0000`,
-where bank 1 has its entry jump), or a held key during boot.  The monitor
-returns with `OUT ($1F),0` and `JP` to bank 0's QUERY loop.
+Entry: a `MON` word in bank 0 patches `RST $30` (`$0030`) with
+`LD A,1 / OUT ($1F),A`; the next fetch at `$0034` in bank 1 is
+`JP $0040` (the monitor entry).  The monitor returns with `OUT ($1F),0` and
+`JP` to bank 0's QUERY loop.
 
-Cross-bank calls are deliberately excluded from the first version; the
-monitor duplicates its I/O.  A common trampoline at the same address in
-both banks can be added later for cross-bank helpers.
+The proposal avoided cross-bank calls; the as-built image uses RAM
+trampolines for the monitor's bank-0 I/O, the float entry/return path and
+the BSAVE/BLOAD tape helpers.
 
 ## Work breakdown
 
@@ -65,13 +70,15 @@ both banks can be added later for cross-bank helpers.
    8K path unchanged.
 3. 16K bank 0: move the font to bank 1, bank-switching copy routine, free
    `$1C00-$1FFF`; add `MON`.
-4. Bank 1 monitor: keyboard scan, EMIT, hex I/O, dump/edit/go/return.
-5. Spend the freed 1 KB on the corpus words, then floating point if time.
-6. Regression: 198 tests, M6 audit, M7 batch, paired conformance; update
-   md5/CI/docs.
+4. Bank 1 monitor: keyboard scan, EMIT, hex I/O, dump (edit/go planned),
+   return.
+5. Spend the freed 1 KB on the corpus words, then floating point
+   (done: `F+`…`F.`, literals, `SQRT`/`SIN`/`COS`/`TAN`).
+6. Regression: the full suite (220 tests), M6 audit, M7 batch, paired
+   conformance; update md5/CI/docs.
 
-**Status: complete for the first SYNTON+ scope.**  The emulator accepts a
-16 KB image, bank selection works, the font lives in bank 1, and the bank-1
+**Status: complete (v1.7, 2026-11-30).**  The emulator accepts a 16 KB
+image, bank selection works, the font lives in bank 1, and the bank-1
 monitor runs:
 
 - bank-0 entry: the 16 KB build patches `RST $30` (`$0030`) with
@@ -90,12 +97,13 @@ monitor runs:
 - bank 0 now carries `MON` (`P_MON` jumps to the patched `RST $30`), plus the
   corpus words `0>`, `VIS`, `ASCII` (no-op), `IN`, `OUT`, `DNEGATE`, `I'`
   and `RETYPE` (no-op), with stock code fields mapped to their helpers in
-  `fixups16.asm`.  The dictionary ends at `$1D02`; about 750 bytes remain
-  before `$2000`.
+  `fixups16.asm`.
 - bank 0 no longer carries `BSAVE`/`BLOAD`: their bodies moved to bank 1
   (`src/tape16.asm`, `$1500`), freeing about 250 bytes.  Bank 0 now ends at
   `$1F30` (208 bytes free) after `SQRT`, `SIN`, `COS` and `TAN` were added
-  to the dictionary; their code is in bank 1.
+  to the dictionary (94 words total); their code is in bank 1.
+- bank-1 layout: monitor `$0040-$012D`, float/math `$0800-$1471`, tape
+  `$1500-$16C9`, font `$1C00-$1FFF`.
 - the 16 KB corpus audit: **128/169 loads** (the 41 failures are tape-side),
   **1 unknown header** (`$1108` `2LITERAL`) and **126 unknown cells**
   (down from 180 on 8 KB and 145 before the does-stub/float passes).  The
@@ -155,7 +163,7 @@ value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
 
 The 8 KB image remains the stock-compatible release (md5
 `9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
-`0110acd2…`).  `python3 -m unittest tests.test_monitor16` checks the
-monitor, the `MON` word and `0>`; `tests/test_float16.py` covers the
-literals, arithmetic, printing, `SQRT`/`SIN`/`COS`/`TAN` and the
-divide-by-zero error.
+`0110acd2…`).  The full suite is **220 tests OK** (1 skipped);
+`tests/test_monitor16.py` covers the monitor, `MON`, `0>` and `BLOAD`, and
+`tests/test_float16.py` covers the literals, arithmetic, printing,
+`SQRT`/`SIN`/`COS`/`TAN` and the divide-by-zero error.

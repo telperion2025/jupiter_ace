@@ -23,6 +23,8 @@ work; lower = single secondary source.
 - In-repo verified facts (tape law, keyboard matrix, RST $38 interrupt law,
   ROM md5, 25-byte header layout) are NOT re-sourced here; they carry [C] in the
   dossier and live in docs/jupiter-ace/ and resources/jupiter-ace.md.
-- fig-Forth 8080 source/manuaL: not yet retrieved; listed as [TBD obtain].
+- fig-Forth 8080 source and installation manual: obtained and kept in
+  `docs/synthetic-rom/resources/fig-forth/` (public-domain FIG material with
+  the credit notice); see `PROVENANCE.md` for the licence terms.
 - No existing Jupiter Ace synthetic/replacement ROM project was found in a
   2026-11-28 web sweep (negative result, not a source).

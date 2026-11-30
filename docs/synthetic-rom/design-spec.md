@@ -1,11 +1,10 @@
 # Synthetic ROM — Clean-Room Ace Forth ("Project SYNTON")
 
-**Status (2026-11-29):** M0 contract extraction is complete — see
-`milestones.md` and `contract.md`. N = 88 confirmed ROM code-field references
-(74 named + 14 internal), against the 120-address gate, so T2 via pinning is
-viable. No ROM code has been written yet; next milestone is M1 (the in-repo Z80
-assembler). The exact production process, commands and gates are in
-`build-process.md`.
+**Status (2026-11-30): implemented.**  The M0–M8 milestones are complete and
+the optional banked 16 KB SYNTON+ image (v1.7) ships alongside the 8 KB
+release.  This document is the original design rationale and stage plan;
+`milestones.md` is the authoritative history, `build-process.md` is the
+production process, and `synton-plus.md` covers the 16 KB variant.
 
 Design spec for a from-scratch replacement ROM for the Jupiter Ace, written under the
 house conventions (spec before code, [C]/[S]/[TBD] confidence marks, Python tooling,
@@ -97,15 +96,20 @@ across the whole preserved collection, is the address-contract we must honour at
   used only as an address map (which word lives where), never as source to
   transliterate. Functional behaviour at contract addresses is re-derived from
   Forth semantics and the hardware laws in this repo.
-- [TBD] Record of sources consulted for the contract map vs. for implementation.
+- The source/implementation split is recorded in `research/sources.md` and
+  `research/dossier.md`; the fig-Forth seed and its licence are in
+  `resources/fig-forth/PROVENANCE.md`.
 
-## 7. Open questions (TBD ledger)
+## 7. Open questions (resolved during implementation)
 
-- Exact dictionary-walk semantics for loaded tapes (header layout is known [C];
-  body-walk rules for CODE words with inline data are [TBD] — conservative scan
-  with manual review).
-- Whether games reference ROM addresses via anything other than code fields and
-  CALLs (e.g. absolute data pointers into ROM font area 0x1D7A-0x1FFB) [TBD].
-- Kernel design: fig-Forth-style vs. stock-Ace-style threading [TBD at P3].
-- ROM budget: how much of the 8 KB survives after the contract words are pinned
-  [TBD after P0].
+- **Dictionary-walk semantics.**  Implemented in `LOAD`'s FIX_DICT/FX_TLOOP:
+  LIT/stk-data, branches, strings, `(DO)`/`(LOOP)`, CODE words and DOES>
+  bodies.  `corpus.md` records the remaining cells, which are internal
+  addresses and inline data, not words.
+- **ROM data pointers.**  Unknown ROM-range cells are stubbed or skipped
+  rather than executed; stock float literals (`$1064`) are relocated and
+  their two data cells are left untouched.
+- **Kernel design.**  Stock-style threading (thread cells are code-field
+  addresses; `NEXT` dereferences them), implemented in `src/kernel.asm`.
+- **ROM budget.**  The 8 KB image is full; the banked 16 KB variant moves
+  extra code to bank 1 and ends bank 0 at `$1F30` (208 bytes free).

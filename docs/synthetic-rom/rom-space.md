@@ -45,3 +45,11 @@ in place for a future image with a free slot, but `pins.asm` remains empty.
 3. Move a table into unused gaps only if the linker layout allows it; the
    font is fixed at `$1C00` for stock video compatibility.
 4. Re-run `tools/rom_space.py` after each change and keep `--check` clean.
+
+## 16 KB variant
+
+The 8 KB image stays full.  The optional banked 16 KB image
+(`build/synthetic-16k.rom`) moves extra code to bank 1 and ends bank 0 at
+`$1F30` (208 bytes free before `$2000`); bank 1 carries the monitor, the
+float/math and BSAVE/BLOAD modules, and the font.  See `synton-plus.md` for
+the layout and the port-`$1F` latch.

@@ -4,11 +4,10 @@ How the clean-room replacement ROM ("Project SYNTON") is produced, stage by
 stage, with the exact inputs, algorithms, commands, artifacts and pass/fail
 gates.
 
-**Status: M0–M3 exist.** `build/synthetic.rom` boots to a working Forth
-(interpreter, compiler, control structures). M4–M8 below are the production plan, written so that each stage has a concrete
-command and an objective gate. The sections marked **[implemented]** describe
-code that runs today; **[planned]** sections describe the build pipeline that
-the earlier design docs specify.
+**Status: M0–M8 implemented.**  The 8 KB release is complete and the
+optional banked 16 KB SYNTON+ image (v1.7) is built by `tools/build_16k.py`.
+The sections marked **[implemented]** describe code that runs today; no stage
+is still **[planned]**.
 
 | Stage | What it produces | Status |
 | --- | --- | --- |
@@ -19,8 +18,9 @@ the earlier design docs specify.
 | M4 | editor + Ace I/O words (PLOT, BEEP, INKEY, AT, char RAM) | **implemented** (`src/kernel.asm`, `src/rom.asm`) |
 | M5 | tape words (SAVE/LOAD/BSAVE/BLOAD/VERIFY) — T1 complete | **implemented** (SAVE/LOAD; `src/kernel.asm`) |
 | M6 | pin/relocate the contract addresses (T2) | **implemented** (hybrid: `src/fixups.asm`, `src/pins.asm`) |
-| M7 | per-tape game acceptance against stock-ROM oracles | planned |
-| M8 | packaging: 8K image, 2×4K split, licence, hardware notes | complete 2026-11-29 |
+| M7 | per-tape game acceptance against stock-ROM oracles | **implemented** (`m7_games.py`, 12/12) |
+| M8 | packaging: 8K image, 2×4K split, licence, hardware notes | **complete** 2026-11-29 |
+| SYNTON+ | banked 16 KB image, bank-1 monitor/font/float/tape | **complete** 2026-11-30 (`build_16k.py`) |
 
 Companion documents: `design-spec.md` (requirements, T1/T2), `milestones.md`
 (stage map and effort), `research/dossier.md` (sources and licensing),
@@ -461,7 +461,7 @@ for the data block. The 25-byte header is
   length 19, start `$3C51`, payload = the dictionary image); cold-boot LOAD
   runs `21 DOUBLE .` -> 42; the same file as a `.tap` round-trips through
   `tap_to_pulses`; a wrong name prints `?`.
-- `tests/test_rom_m5.py`: 6 tests; whole suite 182 tests.
+- `tests/test_rom_m5.py`: 6 tests; the whole suite was 182 tests at M5.
 - Screenshot: `screenshots/synton-m5-tape.svg`.
 
 **Commands.**
@@ -582,8 +582,8 @@ python3 run_headless.py build/synthetic.rom --frames 120 --screen
 ```
 
 The build is byte-identical (`--check`) and boots to the cursor; at the
-prompt `1 2 + .` prints `3`.  The M6 audit passes on all 20 dictionaries and
-the M3/M5/M6 suite is 34 tests OK (1 skipped).
+prompt `1 2 + .` prints `3`.  The M6 audit passes on all 20 dictionaries; the
+M3/M5/M6 checks are 34 OK, and the full suite is 220 tests OK (1 skipped).
 
 ---
 
@@ -659,12 +659,14 @@ the M3/M5/M6 suite is 34 tests OK (1 skipped).
 | 2026-11-29 | M3 complete: 73-word Forth kernel (threading, headers, interpreter, compiler, control structures); 31/31 conformance, 17 tests; suite 146. |
 | 2026-11-29 | M4 complete: AT/PLOT/BEEP/INKEY, shifted editor keys, char-RAM redefinition; 19/19 probe, 17 tests; suite 164. Fixed `?DUP` zero, PLOT mosaic inverse and the editor scroll order. |
 | 2026-11-29 | M5 complete: SAVE/LOAD in the stock two-block pulse law, 25-byte header, dictionary chain/sysvar restore, .tap round-trip; 6/6 probe, 6 tests; suite 170. BSAVE/BLOAD/VERIFY deferred. |
-| 2026-11-29 | M6 complete: 88-address contract relocated (84 relocated, 4 noise) via the generated FIX_TAB/CODE_TAB; all 20 dictionaries PASS the audit; 34 tests. Pins inactive (no free ROM slot). |
+| 2026-11-29 | M6 complete: 88-address contract relocated (84 relocated, 4 noise) via the generated FIX_TAB/CODE_TAB; all 20 dictionaries PASS the audit; 34 checks. Pins inactive (no free ROM slot). |
 | 2026-11-29 | M7 complete: all 12 preserved programs pass (5 demos, 7 games). Fixed `J`, stock no-offset `LEAVE`, `(+LOOP)` and `DOES>` action-thread relocation; runner judges demos on running, games on ink/bbox. |
-| 2026-11-29 | M8 complete: MIT licence + clean-room header; release image md5 `92e9545d...`; 2×4K halves; hardware notes; fresh-clone build/boot verified. |
+| 2026-11-29 | M8 complete: MIT licence + clean-room header; release image md5 `9dc0b0fb...`; 2×4K halves; hardware notes; fresh-clone build/boot verified. |
 | 2026-11-29 | Screen conformance probe: paired stock/SYNTON runs with best-frame IoU and exact-frame counts. Bouncing Bill 0.918 with 59 identical frames; Shell Shock 75 identical frames; ClaustroPhobia seed-dependent (0.134); other archived oracles not reproducible. |
 | 2026-11-29 | Paired reference frames committed (`screenshots/paired/`) with `--paired-dir` mode; Bouncing Bill's 96-pixel gap explained as a scroll-phase artifact (59 exact frames). |
 | 2026-11-29 | Video stall model (TBD #2) added off by default with tests; `tools/rom_space.py` reports 0 free bytes before the font and keeps the `F+` pin inactive. |
 | 2026-11-29 | Screen conformance now compares the 32×24 character-code grid (font-independent). Five games PASS at ≥0.975 (BILL 0.995, RIDE 0.996, SHOCK 0.997, ONE 0.977, PHOBIA 0.975); DRIVER 0.922 / TOAD 0.900 are PHASE (game-over/scroll timing). Paired codes committed. |
-| 2026-11-29 | External corpus fetched (278 tapes, uncommitted). Fixed constant-dictionary relocation: FIX_DICT uses CODE_LOOKUP, so `$0FF5` dictionaries relocate; added PAD/PLOT/WORD/SAVE. Unknown headers 53→8, unknown cells 208→180; Hangman runs. |
+| 2026-11-29 | External corpus fetched (280 tape files, uncommitted). Fixed constant-dictionary relocation: FIX_DICT uses CODE_LOOKUP, so `$0FF5` dictionaries relocate; added PAD/PLOT/WORD/SAVE. Unknown headers 53→8, unknown cells 208→180; Hangman runs. |
 | 2026-11-29 | SYNTON+ banked 16 KB support in the emulator (port `$1F`, two 8 KB banks, snapshot) with tests; design for font-in-bank-1 + monitor. |
+| 2026-11-30 | SYNTON+ complete: banked 16 KB image with the font in bank 1, a bank-1 monitor (`D`/`R`), the corpus words, `BSAVE`/`BLOAD`, TZX conversion and a multi-header does-stub scan. |
+| 2026-11-30 | Floating point in stock byte order (`F+`…`F.`, literals, `$1064` relocation), `SQRT`/`SIN`/`COS`/`TAN`; `BSAVE`/`BLOAD` moved to bank 1; corpus 128/169 loads, 1 unknown header, 126 cells; 8 KB release unchanged; 16 KB md5 `0110acd2...`; 220 tests. |
