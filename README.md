@@ -24,7 +24,7 @@ targets, user-supplied md5-verified ROMs (never shipped in this repo).
 `9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+ image
 `0110acd27a127780b0561e46fd3ead82` (development tag `v1.7`; not a release;
 monitor, floating point, `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX);
-**220 tests OK** (1 skipped);
+**225 tests OK** (1 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
 
@@ -102,6 +102,14 @@ Status:
   win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
   pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
   the 16 K pack, the spec's documented fallback (docs/gorillas §11).
+- **Diagnostics/demo tape (in-house, 16K pack):** a menu-driven Forth
+  suite (`probes/diagnostics/diag.fth`) covering a `$2800` memory test,
+  screen/glyph/PLOT checks, an INKEY code viewer, a BEEP scale and siren,
+  frame timing, and a bouncing-ball demo. `build_diag.py` compiles it
+  through the stock ROM and writes `build/diagnostics.tap`/`.tzx`.
+  `LOAD DIAG` then `DIAG`. The compiled dictionary is ~2 KB, so the stock
+  3K machine reports Error 10; use the 16K pack. The tape is our own code
+  and stays in the public release.
 - **Project SYNTON, M5 complete:** the clean-room replacement ROM is a
   working Forth with tape I/O, so T1 is complete. `probes/synthetic-rom/
   m0_contract.py` LOADs all 20 dictionary files from the preserved tapes and
@@ -181,7 +189,7 @@ Status:
   layout.  `docs/synthetic-rom/hardware.md` covers EPROM/EEPROM options and
   the boot check.  A fresh clone rebuilds byte-identically and boots in
   `run_headless.py`; the M6 audit and the full test suite still pass
-  (the suite is 220 tests at the time of writing).
+  (the suite is 225 tests at the time of writing).
 - **Screen conformance (post-release):** `probes/synthetic-rom/
   screen_conformance.py` runs the stock ROM and SYNTON through the same
   script and compares pixels **and** the 32×24 character-code grid (the
@@ -248,6 +256,7 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
+probes/diagnostics/   DIAG: menu-driven Forth diagnostics/demo, build script
 probes/synthetic-rom/ SYNTON M0-M8: contract, boot, Forth, I/O, tape,
                       contract-audit, screen-conformance and corpus audits
 tools/asm.py          in-repo Z80 assembler (SYNTON M1)
@@ -283,6 +292,7 @@ docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
                       release, screen-conformance, corpus and SYNTON+ notes
 build/gorillas.tap    generated Gorillas dictionary (our own code)
+build/diagnostics.tap / .tzx   DIAG diagnostics/demo dictionary (our own code)
 ```
 
 ## Running
@@ -310,9 +320,13 @@ python -m ace.tkfrontend --self-test            # headless GUI-logic battery
 python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
 python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
 python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
+
+# DIAG (needs the 16K pack; ROM is user-supplied)
+python3 probes/diagnostics/build_diag.py <rom.bin>   # compile + SAVE + smoke
+ACE_ROM=<rom.bin> python3 -m unittest tests.test_diagnostics_tap
 ```
 
-CI (`.github/workflows/ci.yml`) runs the 220-test suite, a deterministic
+CI (`.github/workflows/ci.yml`) runs the 225-test suite, a deterministic
 `--check` rebuild, and a font-independent screen-conformance comparison
 against the committed paired references on every push and pull request.  The
 12-program preserved-software batch runs weekly and on manual dispatch, and

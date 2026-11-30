@@ -10,6 +10,9 @@ milestones; do not publish them as releases.
 - `resources/`: a small set of **period tape images** used only as
   acceptance fixtures by the M5/M7 and screen-conformance probes.  They are
   not part of a release and must not be redistributed on their own.
+- `build/gorillas.tap` and `build/diagnostics.tap`/`.tzx`: **in-house**
+  programs compiled from this tree's own Forth sources.  These are our
+  code and stay in the public release.
 - `screenshots/`: generated captures used as conformance references.
 
 The stock Jupiter Ace ROM is never committed; it is user-supplied and used
@@ -21,10 +24,13 @@ A separate **public release repository** is exported from this tree.  It
 contains the same code, ROM sources, docs and tests, but:
 
 - **all period tape images are removed**:
-  `resources/**/*.tap`, `resources/**/*.tzx`, `resources/*.TAP`;
+  `resources/**/*.tap`, `resources/**/*.tzx`, `resources/*.TAP`; the
+  in-house `build/gorillas.tap` and `build/diagnostics.*` stay;
 - the weekly `games` CI job is removed (or guarded behind a user-supplied
   tape directory), because it needs those tapes;
 - the image fingerprints and the tape-independent unit suite are unchanged.
+  `tests/test_diagnostics_tap.py` always checks the committed tape's
+  header/TZX; its end-to-end run skips when no stock ROM is supplied.
 
 ### Export procedure
 
@@ -38,7 +44,8 @@ contains the same code, ROM sources, docs and tests, but:
    - 8 KB: `9dc0b0fb6ed6fd19fc93b4f5bf36154f`
    - 16 KB: `0110acd27a127780b0561e46fd3ead82`
 5. Run `python3 -m unittest discover -s tests` (the unit suite does not
-   need the stock ROM or the tape fixtures).
+   need the stock ROM or the tape fixtures; the DIAG run test skips when
+   no ROM is available, or set `ACE_ROM` to run it).
 6. Tag and publish the release **in the public repository**, not here.
 
 ## Why the split
