@@ -3588,14 +3588,22 @@ ENDIF
 M6_CODE_END:
         ORG M6_CODE_END+$10
 IFDEF SYNTON16
+  IFDEF SYNTON16_DEV
+        INCLUDE "fixups16dev.asm"
+  ELSE
         INCLUDE "fixups16.asm"
+  ENDIF
 ELSE
         INCLUDE "fixups.asm"
 ENDIF
 M6_TABLES_END:
         ORG M6_TABLES_END+$10
 IFDEF SYNTON16
+  IFDEF SYNTON16_DEV
+        INCLUDE "dict16dev.asm"
+  ELSE
         INCLUDE "dict16.asm"
+  ENDIF
 ELSE
         INCLUDE "dict.asm"
 ENDIF

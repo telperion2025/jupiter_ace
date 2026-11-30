@@ -6,8 +6,13 @@ monitor).  Bank 1 holds the monitor (src/monitor.asm), the floating point
 package (src/float.asm), the return/vector stubs and the font.  A bank latch
 on port $1F selects the visible 8 KB window; reset leaves bank 0 selected.
 
+The release image is built from src/rom16.asm + src/monitor.asm and is
+byte-for-byte pinned.  --dev builds a separate development image from
+src/rom16dev.asm + src/monitor_dev.asm with the monitor E/G commands and the
+stock COMPILER/2LITERAL compatibility path; it is never the release artifact.
+
 Usage:
-    python3 tools/build_16k.py [--bank0 build/synthetic.rom]
+    python3 tools/build_16k.py [--dev] [--bank0 build/synthetic.rom]
                                [--out build/synthetic-16k.rom]
 """
 import argparse
@@ -27,9 +32,14 @@ ENTRY = bytes([0x3E, 0x01, 0xD3, 0x1F])  # LD A,1 / OUT ($1F),A; fetch continues
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--bank0", default=os.path.join(ROOT, "build", "synthetic.rom"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "build", "synthetic-16k.rom"))
+    ap.add_argument("--out", default="")
     ap.add_argument("--sym-dir", default=os.path.join(ROOT, "build"))
+    ap.add_argument("--dev", action="store_true",
+                    help="build the development image (E/G monitor + 2LITERAL)")
     args = ap.parse_args(argv)
+
+    stem = "synthetic-16k-dev" if args.dev else "synthetic-16k"
+    out = args.out or os.path.join(ROOT, "build", stem + ".rom")
 
     tape_helpers = ("TAPE_NAME_IN_HDR", "WRITE_PILOT", "WRITE_SYNC",
                     "TAPE_WRITE_BYTE", "TAPE_WRITE_PAYLOAD", "TAPE_PULSE",
@@ -71,7 +81,8 @@ def main(argv=None):
             fh.write(f"{name} EQU ${resf.symbols[name]:04X}\n")
 
     # Bank 0 is the 16K kernel (font removed, extra words in $1C00-$1FFF).
-    res0 = assemble_file(os.path.join(ROOT, "src", "rom16.asm"))
+    rom_src = "rom16dev.asm" if args.dev else "rom16.asm"
+    res0 = assemble_file(os.path.join(ROOT, "src", rom_src))
     end0 = res0.origin + len(res0.data)
     if end0 > BANK:
         print("error: bank 0 exceeds 8 KB", file=sys.stderr)
@@ -112,10 +123,17 @@ def main(argv=None):
         for name, alias in need.items():
             fh.write(f"{alias} EQU ${sym[name]:04X}\n")
 
-    res = assemble_file(os.path.join(ROOT, "src", "monitor.asm"))
+    mon_src = "monitor_dev.asm" if args.dev else "monitor.asm"
+    res = assemble_file(os.path.join(ROOT, "src", mon_src))
     end = res.origin + len(res.data)
     if end > BANK:
         print("error: monitor exceeds one bank", file=sys.stderr)
+        return 1
+    mon_end = res.symbols.get("MON_END", end)
+    if mon_end > resf.origin:
+        print(f"error: monitor code ends at ${mon_end:04X}, "
+              f"overlapping the float package at ${resf.origin:04X}",
+              file=sys.stderr)
         return 1
     bank1 = bytearray(BANK)
     bank1[0x34:0x37] = bytes([0xC3, 0x40, 0x00])  # JP MON (after the bank switch)
@@ -130,13 +148,13 @@ def main(argv=None):
 
     bank0[0x30:0x30 + len(ENTRY)] = ENTRY
     image = bytes(bank0) + bytes(bank1)
-    with open(args.out, "wb") as fh:
+    with open(out, "wb") as fh:
         fh.write(image)
-    sym_path = os.path.join(args.sym_dir, "synthetic-16k.sym")
+    sym_path = os.path.join(args.sym_dir, stem + ".sym")
     with open(sym_path, "w") as fh:
         for name, value in sorted(res0.symbols.items(), key=lambda kv: kv[1]):
             fh.write(f"{value:04X} {name}\n")
-    print(f"{args.out}: {len(image)} bytes, md5 {hashlib.md5(image).hexdigest()}")
+    print(f"{out}: {len(image)} bytes, md5 {hashlib.md5(image).hexdigest()}")
     print(f"{sym_path}: {len(res0.symbols)} symbols")
     return 0
 

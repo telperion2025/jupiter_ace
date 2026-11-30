@@ -13,6 +13,9 @@ milestones; do not publish them as releases.
 - `build/gorillas.tap` and `build/diagnostics.tap`/`.tzx`: **in-house**
   programs compiled from this tree's own Forth sources.  These are our
   code and stay in the public release.
+- `build/synthetic-16k-dev.rom` is a **development-only** image (monitor
+  E/G, `2LITERAL` shim).  It is not a release artifact and is not pinned;
+  `build/synthetic-16k.rom` remains the only pinned 16 KB image.
 - `screenshots/`: generated captures used as conformance references.
 
 The stock Jupiter Ace ROM is never committed; it is user-supplied and used
@@ -45,7 +48,8 @@ contains the same code, ROM sources, docs and tests, but:
    - 16 KB: `0110acd27a127780b0561e46fd3ead82`
 5. Run `python3 -m unittest discover -s tests` (the unit suite does not
    need the stock ROM or the tape fixtures; the DIAG run test skips when
-   no ROM is available, or set `ACE_ROM` to run it).
+   no ROM is available, or set `ACE_ROM` to run it).  The SYNTON dev image
+   and its tests are built from source and need neither.
 6. Tag and publish the release **in the public repository**, not here.
 
 ## Why the split

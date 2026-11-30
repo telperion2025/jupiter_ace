@@ -243,3 +243,40 @@ P_FLIT:
         INC IX
         INC IX
         JP NEXT
+
+IFDEF SYNTON16_DEV
+; [ ( -- ) enter interpret mode; immediate, stock-compatible.
+P_LBRACKET:
+        LD HL,FLAGS
+        RES 6,(HL)
+        JP NEXT
+
+; ] ( -- ) enter compile mode.
+P_RBRACKET:
+        LD HL,FLAGS
+        SET 6,(HL)
+        JP NEXT
+
+; Stock COMPILER words use code field $1108, the generic COMPILE action.
+; The one known corpus case is the manual's 2LITERAL: [ n1 n2 ] 2LITERAL
+; compiles H_FLIT16 followed by the two values.  fixups16dev.asm retargets
+; that header here; the loaded definer body is not executed.
+C_2LITERAL:
+        LD A,(FLAGS)
+        BIT 6,A
+        JR NZ, c2l_ok
+        RST $20
+        DB 4
+c2l_ok:
+        CALL popbc             ; n2
+        PUSH BC
+        CALL pophl             ; n1
+        PUSH HL
+        LD DE,H_FLIT16
+        CALL compile_cell
+        POP DE
+        CALL compile_cell
+        POP DE
+        CALL compile_cell
+        JP NEXT
+ENDIF

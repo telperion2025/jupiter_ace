@@ -159,6 +159,14 @@ def name_bytes(name: str):
     return bs[:-1] + bytes([bs[-1] | 0x80])
 
 
+# Development-image words.  The release dictionary is frozen; these are only
+# in src/dict16dev.asm.
+DEV_WORDS = [
+    ("[", "imm", "P_LBRACKET"),
+    ("]", "prim", "P_RBRACKET"),
+]
+
+
 def build(words=None):
     words = WORDS if words is None else words
     lines = [
@@ -200,10 +208,16 @@ def main(argv=None):
         os.path.dirname(os.path.abspath(__file__)), "..", "src", "dict.asm"))
     ap.add_argument("--out16", default=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "..", "src", "dict16.asm"))
+    ap.add_argument("--out16dev", default=os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "src",
+        "dict16dev.asm"))
     args = ap.parse_args(argv)
     for path, words in ((args.out, WORDS),
-                        (args.out16, WORDS + EXTRA_WORDS)):
+                        (args.out16, WORDS + EXTRA_WORDS),
+                        (args.out16dev, WORDS + EXTRA_WORDS + DEV_WORDS)):
         text = build(words)
+        if os.path.basename(path).endswith("dev.asm"):
+            text = text.rstrip("\n") + "\n"
         with open(os.path.abspath(path), "w") as fh:
             fh.write(text)
         print(f"{path}: {len(words)} words, {len(text.splitlines())} lines")

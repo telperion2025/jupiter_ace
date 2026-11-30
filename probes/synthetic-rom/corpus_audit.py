@@ -59,7 +59,8 @@ def init():
             if a != 0xFFFF:
                 stock_keys.add(a)
     code_ok = {sym[n] for n in
-               ("DOCOLON", "P_DOBODY", "P_DOCONST", "P_VOC") if n in sym}
+               ("DOCOLON", "P_DOBODY", "P_DOCONST", "P_VOC",
+                "C_2LITERAL") if n in sym}
     ours = {sym[n] + 1 for n in sym if n.startswith("W_")}
     ours |= {v for n, v in sym.items() if n.startswith("H_")}
     operand = {sym[n] for n in

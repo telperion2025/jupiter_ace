@@ -201,7 +201,8 @@ def main(argv):
 
     docolon = sym["DOCOLON"]
     code_ok = {sym[n] for n in
-               ("DOCOLON", "P_DOBODY", "P_DOCONST", "P_VOC") if n in sym}
+               ("DOCOLON", "P_DOBODY", "P_DOCONST", "P_VOC",
+                "C_2LITERAL") if n in sym}
     ours = {sym[n] + 1 for n in sym if n.startswith("W_")}
     # every headerless helper code field is a valid target
     ours |= {v for n, v in sym.items() if n.startswith("H_")}

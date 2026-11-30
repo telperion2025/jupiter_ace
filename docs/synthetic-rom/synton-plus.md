@@ -46,10 +46,10 @@ entry, without moving the screen or sysvars.
 
 A minimal monitor in bank 1, with its own small keyboard/display routines:
 
-- `D` — hex dump `$3C00-$3C3F` (implemented)
-- `E addr` — edit bytes (planned, not implemented)
-- `G addr` — call (planned, not implemented)
-- `R` — return to Forth (bank 0 warm start, implemented)
+- `D` — hex dump `$3C00-$3C3F` (release + dev)
+- `E addr` — edit bytes (dev image)
+- `G addr` — call machine code (dev image)
+- `R` — return to Forth (bank 0 warm start, release + dev)
 - optional: bank-0 dump via a common trampoline, tape load/save
 
 Entry: a `MON` word in bank 0 patches `RST $30` (`$0030`) with
@@ -74,7 +74,7 @@ the BSAVE/BLOAD tape helpers.
    return.
 5. Spend the freed 1 KB on the corpus words, then floating point
    (done: `F+`…`F.`, literals, `SQRT`/`SIN`/`COS`/`TAN`).
-6. Regression: the full suite (220 tests), M6 audit, M7 batch, paired
+6. Regression: the full suite, M6 audit, M7 batch, paired
    conformance; update md5/CI/docs.
 
 **Status: complete (v1.7, 2026-11-30).**  The emulator accepts a 16 KB
@@ -90,7 +90,9 @@ monitor runs:
   them; `R` returns to the bank-0 Forth prompt with `SP=RAMTOP`.
 - implemented commands: `D` dump `$3C00-$3C3F` in hex, `R` return to Forth.
   Keyboard interrupts are disabled in the monitor and re-enabled on return;
-  the key is released before returning so it does not echo.
+  the key is released before returning so it does not echo.  The development
+  image adds `E addr` (hex edit) and `G addr` (call a machine-code routine
+  that RETs); the release image keeps only `D`/`R`.
 - the 1 KB font is in bank 1 at `$1C00`; the bank-0 boot copies a trampoline
   to the screen pad, switches banks, copies the font to `$2C00`, and switches
   back.  Bank 0 therefore uses `$1C00-$1FFF` for code/dictionary.
@@ -103,17 +105,44 @@ monitor runs:
   `$1F30` (208 bytes free) after `SQRT`, `SIN`, `COS` and `TAN` were added
   to the dictionary (94 words total); their code is in bank 1.
 - bank-1 layout: monitor `$0040-$012D`, float/math `$0800-$1471`, tape
-  `$1500-$16C9`, font `$1C00-$1FFF`.
+  `$1500-$16C9`, font `$1C00-$1FFF`.  The dev monitor ends at `$0237`.
 - the 16 KB corpus audit: **128/169 loads** (the 41 failures are tape-side),
   **1 unknown header** (`$1108` `2LITERAL`) and **126 unknown cells**
   (down from 180 on 8 KB and 145 before the does-stub/float passes).  The
   remaining cells are internal-code addresses and inline data, not words.
 
+### Development image
+
+`build/synthetic-16k.rom` is the pinned release image and stays byte-identical
+(`0110acd2…`).  A separate development image is built on demand:
+
+```
+python3 tools/build_16k.py --dev   # build/synthetic-16k-dev.rom (unpinned)
+```
+
+It uses `src/rom16dev.asm` + `src/monitor_dev.asm` and adds, without touching
+the release:
+
+- monitor `E addr` (hex edit, `ENTER` ends) and `G addr` (call a machine-code
+  routine; it must `RET` to the monitor);
+- `[` and `]` in the dev dictionary;
+- a compatibility path for the stock `COMPILER` code value `$1108`: the one
+  known corpus case, the manual's `2LITERAL`, is retargeted by
+  `src/fixups16dev.asm` to `C_2LITERAL`, which compiles two inline literals.
+  This is a targeted shim, not a full `COMPILER ... RUNS>` implementation;
+  `tests/test_synton16_dev.py` loads a synthetic `2LITERAL` dictionary and
+  checks `[ 10 20 ] 2LITERAL`.
+
+The dev-image corpus audit is still 128/169 loads with **0 unknown headers**;
+the 41 tape-side failures are unchanged.
+
 Build and test:
 
 ```
-python3 tools/build_16k.py         # build/synthetic-16k.rom (16 KB)
+python3 tools/build_16k.py         # build/synthetic-16k.rom (16 KB, pinned)
+python3 tools/build_16k.py --dev   # development image (monitor E/G, 2LITERAL)
 python3 -m unittest tests.test_monitor16 tests.test_float16
+python3 -m unittest tests.test_synton16_dev
 ```
 
 Also implemented: **`BSAVE`/`BLOAD`** for bytes files (header type `$20`),
@@ -163,7 +192,7 @@ value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
 
 The 8 KB image remains the stock-compatible release (md5
 `9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
-`0110acd2…`).  The full suite is **220 tests OK** (1 skipped);
+`0110acd2…`).  The full suite is **227 tests OK** (1 skipped);
 `tests/test_monitor16.py` covers the monitor, `MON`, `0>` and `BLOAD`, and
 `tests/test_float16.py` covers the literals, arithmetic, printing,
 `SQRT`/`SIN`/`COS`/`TAN` and the divide-by-zero error.

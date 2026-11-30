@@ -100,6 +100,11 @@ ends at `$1F30` (208 bytes free) and carries the extra corpus words;
 also provides `F+`…`F.`, `SQRT`/`SIN`/`COS`/`TAN`, float literals and
 `BSAVE`/`BLOAD` (bytes files).
 
+`build/synthetic-16k-dev.rom` is an **unpinned development variant** built
+with `tools/build_16k.py --dev`.  It adds monitor `E`/`G` and the stock
+`2LITERAL` (`$1108`) compatibility path, but is not a release artifact; the
+release md5 above is unaffected.
+
 ## Licence and provenance
 
 MIT (`LICENSE`).  The ROM is a functional reimplementation written from the

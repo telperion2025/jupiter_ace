@@ -102,7 +102,10 @@ form, or they are damaged conversions.
 ### Remaining gaps (current)
 
 - `$1108` (`2LITERAL`, the compiler/immediate code value) is the only
-  unknown header.
+  unknown header.  The **development image** (`tools/build_16k.py --dev`)
+  retargets that code value to `C_2LITERAL` and adds `[`/`]`, so the
+  manual's `2literal.tap` audits with **0 unknown headers**; the release
+  image keeps the frozen `fixups16.asm` and still reports 1.
 - The 41 `LOAD` failures are tape-side; sampled failures (`AlienDefender`,
   `Chess`, …) also fail on the stock ROM with `ERROR 10`.  Bytes files use
   `BLOAD`; TZX-only tapes use `tzx_to_pulses`.
