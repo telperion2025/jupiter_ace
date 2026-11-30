@@ -41,6 +41,13 @@ jobs:
         run: |
           echo "9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom" | md5sum -c -
 
+      - name: SYNTON+ 16 KB build
+        run: python tools/build_16k.py
+
+      - name: Verify SYNTON+ fingerprint
+        run: |
+          echo "331ed51c51e90168623f6a5f4c08b21d  build/synthetic-16k.rom" | md5sum -c -
+
       - name: No generated drift
         run: |
           status="$(git status --porcelain)"

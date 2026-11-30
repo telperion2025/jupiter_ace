@@ -188,11 +188,16 @@ Status:
   `$1C00-$1FFF` for `MON` and the corpus words `0>`, `VIS`, `ASCII`, `IN`,
   `OUT`, `DNEGATE`, `I'`, `RETYPE`.  `MON` enters the monitor (`D` dump,
   `R` return to Forth).  `tools/build_16k.py` builds
-  `build/synthetic-16k.rom` (md5 `8f43000e…`); `tests/test_monitor16.py`
-  covers the font copy, monitor, `MON` and `0>`.  The 16 KB corpus audit
-  reduced unknown cells 180→145 (loads 128/169; failures are tape-side).
-  Remaining optional work: floating point, `BSAVE`/`BLOAD`, TZX-only tapes.  Design in
-  `docs/synthetic-rom/synton-plus.md`.
+  `build/synthetic-16k.rom` (md5 `331ed51c…`); `tests/test_monitor16.py`
+  covers the font copy, monitor, `MON`, `0>` and a `BLOAD` round trip.
+  SYNTON+ also adds `BSAVE`/`BLOAD`, TZX conversion
+  (`ace.tape.tzx_to_pulses`), a multi-header does-stub scan, and a complete
+  stock-compatible floating point: `F+`, `F-`, `F*`, `F/`, `FNEGATE`, `INT`,
+  `UFLOAT`, `F.` and literals such as `1.5`, `.001` and `1.5E-3`
+  (`tests/test_float16.py`).  The 16 KB corpus audit: 128/169 loads (failures
+  are tape-side), 1 unknown header (`2LITERAL`) and 126 unknown cells
+  (down from 180 on 8 KB).
+  Design in `docs/synthetic-rom/synton-plus.md`.
 
 
 ## Layout
@@ -233,7 +238,9 @@ tools/rom_space.py    free-space and pin-address report from the listing
 tools/fetch_corpus.py fetch the external software archive (not committed)
 tools/build_16k.py    build the 16K banked image + bank-1 monitor + font
 src/rom16.asm         SYNTON+ bank 0 (same kernel, font moved to bank 1)
-src/kernel16.asm      SYNTON+ primitives (0>, VIS, IN, OUT, DNEGATE, MON)
+src/kernel16.asm      SYNTON+ primitives (0>, VIS, IN, OUT, DNEGATE, MON,
+                      BSAVE/BLOAD, float wrappers and literals)
+src/float.asm         SYNTON+ floating point (bank 1)
 src/dict16.asm        generated dictionary for SYNTON+ (80 words)
 src/fixups16.asm      generated relocation tables for SYNTON+
 tools/make_fixups.py  generate the stock -> SYNTON relocation tables

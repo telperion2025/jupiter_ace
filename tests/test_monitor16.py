@@ -8,6 +8,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "probes", "gorillas"))
 sys.path.insert(0, os.path.join(ROOT, "probes", "synthetic-rom"))
 
+from ace import tape                               # noqa: E402
 from ace.machine import AceMachine                 # noqa: E402
 from ace_drive import Ace                           # noqa: E402
 import m6_audit as A                                # noqa: E402
@@ -43,6 +44,26 @@ class TestMonitor16(unittest.TestCase):
         m.run(300)
         self.assertEqual(m.bus.rom_bank, 0)
         self.assertLess(m.cpu.pc, 0x2000)   # back in the bank-0 interpreter
+
+    def test_bload_bytes_file(self):
+        header = bytearray(25)
+        header[0] = 0x20
+        header[1:11] = b"TEST      "
+        header[11:13] = (4).to_bytes(2, "little")
+        header[13:15] = (0x3F00).to_bytes(2, "little")
+        data = bytes([0x11, 0x22, 0x33, 0x44])
+        pulses = (tape.encode_block(0, bytes(header), tape.HEADER_PILOT_PULSES)
+                  + tape.encode_block(0xFF, data, tape.DATA_PILOT_PULSES))
+        self.assertEqual(build_16k.main([]), 0)
+        ace = Ace(open(ROM16, "rb").read())
+        ace.m.run(120)
+        for i in range(4):
+            ace.m.bus.write(0x3F00 + i, 0)
+        ace.m.bus.set_tape_input(pulses)
+        A.fast_line(ace, "0 0 BLOAD TEST", settle=2)
+        ace.m.run(4000)
+        self.assertEqual(bytes(ace.m.bus.read(0x3F00 + i) for i in range(4)),
+                         data)
 
     def test_mon_word_and_zero_greater(self):
         self.assertEqual(build_16k.main([]), 0)

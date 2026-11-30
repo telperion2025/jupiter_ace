@@ -118,6 +118,16 @@ EXTRA_WORDS = [
     ("I'", "prim", "P_J"),
     ("RETYPE", "prim", "P_RETYPE"),
     ("MON", "prim", "P_MON"),
+    ("BSAVE", "prim", "P_BSAVE16"),
+    ("BLOAD", "prim", "P_BLOAD16"),
+    ("F+", "prim", "P_FADD"),
+    ("F-", "prim", "P_FSUB"),
+    ("F*", "prim", "P_FMUL"),
+    ("F/", "prim", "P_FDIV"),
+    ("FNEGATE", "prim", "P_FNEG"),
+    ("INT", "prim", "P_FINT"),
+    ("UFLOAT", "prim", "P_UFLOAT"),
+    ("F.", "prim", "P_FDOT"),
 ]
 
 

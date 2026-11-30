@@ -1161,11 +1161,32 @@ P_NUMBER:
         RST $18
         CALL number
         PUSH AF
+IFDEF SYNTON16
+        LD A,(NUMF)
+        OR A
+        JR Z, pnum_int
+        LD DE,(FNUM+0)
+        RST $10
+        LD DE,(FNUM+2)
+        RST $10
+        POP AF
+        JP NEXT
+pnum_int:
+ENDIF
         RST $10
         POP AF
         JP NEXT
 
 number:
+IFDEF SYNTON16
+        XOR A
+        LD (NUMF),A
+        PUSH DE
+        CALL fp_parse
+        POP DE
+        OR A
+        RET NZ
+ENDIF
         LD A,(DE)
         LD (T0),A
         OR A
@@ -1403,11 +1424,30 @@ not_found:
         CALL number
         OR A
         JR Z, bad_word
+IFDEF SYNTON16
+        LD A,(NUMF)
+        OR A
+        JR NZ, nf_float
+ENDIF
         LD A,(FLAGS)
         AND $40
         JR Z, push_num
         CALL compile_lit
         JP interpret
+IFDEF SYNTON16
+nf_float:
+        LD A,(FLAGS)
+        AND $40
+        JR Z, nf_pushf
+        CALL compile_fnum
+        JP interpret
+nf_pushf:
+        LD DE,(FNUM+0)
+        RST $10
+        LD DE,(FNUM+2)
+        RST $10
+        JP interpret
+ENDIF
 push_num:
         RST $10
         JP interpret
@@ -3161,6 +3201,46 @@ FIX_DICT:
         ; still has DOCOLON/body-address/constant/does> code values from the
         ; 1982 ROM.  Use the code-value table so every stock form is covered
         ; (including $0FF5 constants), and skip relocation for our own tapes.
+IFDEF SYNTON16
+        ; A stock dictionary can end in a DOES> word whose code field is a
+        ; RAM stub.  Scan up to 24 headers for a code value from CODE_TAB.
+        LD HL,($3C4C)
+        LD B,24
+FIXD_SCAN:
+        INC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        PUSH HL
+        EX DE,HL
+        CALL CODE_LOOKUP
+        POP HL
+        JR C, FIXD_SCAN_HIT
+        DEC HL
+        DEC HL
+        DEC HL
+        DEC HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD A,D
+        CP $3C
+        JR C, FIXD_SCAN_MISS
+        CP $40
+        JR NC, FIXD_SCAN_MISS
+        JR NZ, FIXD_SCAN_OK
+        LD A,E
+        CP $51
+        JR C, FIXD_SCAN_MISS
+FIXD_SCAN_OK:
+        EX DE,HL
+        DEC B
+        JR NZ, FIXD_SCAN
+FIXD_SCAN_MISS:
+        RET                     ; no stock code value: our dictionary
+FIXD_SCAN_HIT:
+        JR FIXD_STOCK
+ELSE
         LD HL,($3C4C)
         INC HL
         LD E,(HL)
@@ -3169,6 +3249,7 @@ FIX_DICT:
         EX DE,HL
         CALL CODE_LOOKUP
         RET NC                  ; not a stock code value: our dictionary
+ENDIF
 FIXD_STOCK:
         LD HL,($3C4C)          ; latest word's length-field address
         LD (FIXL),HL
@@ -3338,6 +3419,10 @@ FX_SK0:
         CP $10
         JR NZ, FX_SK1
         LD A,E
+IFDEF SYNTON16
+        CP $64
+        JP Z, FX_SKIP6         ; float literal: two data cells
+ENDIF
         CP $4B
         JP Z, FX_SKIP3         ; stk-data: one-byte literal
         CP $11
@@ -3450,6 +3535,22 @@ FX_EXIT:
         INC HL
         LD (HL),D
         JP FX_ADV2
+IFDEF SYNTON16
+FX_SKIP6:
+        LD HL,(FIXW)
+        CALL CF_LOOKUP
+        JR NC, FX_SKIP6A
+        LD HL,(FIXI)
+        LD (HL),E
+        INC HL
+        LD (HL),D
+FX_SKIP6A:
+        LD HL,(FIXI)
+        LD DE,6
+        ADD HL,DE
+        LD (FIXI),HL
+        JP FX_TLOOP
+ENDIF
 FX_TSTOP:
 FIXW_NEXT:
         LD HL,(FIXH)

@@ -504,6 +504,66 @@ W_RETYPE: DEFB 6
         DEFW W_RETYPE
 W_MON: DEFB 3
         DEFW P_MON
+; BSAVE
+        DB $42,$53,$41,$56,$C5
+        DEFW 0
+        DEFW W_MON
+W_BSAVE: DEFB 5
+        DEFW P_BSAVE16
+; BLOAD
+        DB $42,$4C,$4F,$41,$C4
+        DEFW 0
+        DEFW W_BSAVE
+W_BLOAD: DEFB 5
+        DEFW P_BLOAD16
+; F+
+        DB $46,$AB
+        DEFW 0
+        DEFW W_BLOAD
+W_F_2B: DEFB 2
+        DEFW P_FADD
+; F-
+        DB $46,$AD
+        DEFW 0
+        DEFW W_F_2B
+W_F_2D: DEFB 2
+        DEFW P_FSUB
+; F*
+        DB $46,$AA
+        DEFW 0
+        DEFW W_F_2D
+W_F_2A: DEFB 2
+        DEFW P_FMUL
+; F/
+        DB $46,$AF
+        DEFW 0
+        DEFW W_F_2A
+W_F_2F: DEFB 2
+        DEFW P_FDIV
+; FNEGATE
+        DB $46,$4E,$45,$47,$41,$54,$C5
+        DEFW 0
+        DEFW W_F_2F
+W_FNEGATE: DEFB 7
+        DEFW P_FNEG
+; INT
+        DB $49,$4E,$D4
+        DEFW 0
+        DEFW W_FNEGATE
+W_INT: DEFB 3
+        DEFW P_FINT
+; UFLOAT
+        DB $55,$46,$4C,$4F,$41,$D4
+        DEFW 0
+        DEFW W_INT
+W_UFLOAT: DEFB 6
+        DEFW P_UFLOAT
+; F.
+        DB $46,$AE
+        DEFW 0
+        DEFW W_UFLOAT
+W_F_2E: DEFB 2
+        DEFW P_FDOT
 
-ROM_LAST_LEN EQU W_MON
+ROM_LAST_LEN EQU W_F_2E
 

@@ -92,22 +92,58 @@ monitor runs:
   and `RETYPE` (no-op), with stock code fields mapped to their helpers in
   `fixups16.asm`.  The dictionary ends at `$1D02`; about 750 bytes remain
   before `$2000`.
-- the 16 KB corpus audit reduced unknown cells from 180 to 145 (loads stay
-  128/169; the 41 failures are tape-side).  Remaining named gaps are floating
-  point (`F*`/`F/`, `INT`/`UFLOAT`), `BSAVE`/`BLOAD`, `$1108`, and the
-  does-stub-latest dictionaries.
+- the 16 KB dictionary now ends at `$1FF8`; only five bytes remain before
+  `$2000`, so bank 0 is effectively full.  Anything further must go in
+  bank 1 (as the float package, BSAVE/BLOAD and the literal parser do).
+- the 16 KB corpus audit: **128/169 loads** (the 41 failures are tape-side),
+  **1 unknown header** (`$1108` `2LITERAL`) and **126 unknown cells**
+  (down from 180 on 8 KB and 145 before the does-stub/float passes).  The
+  remaining cells are internal-code addresses and inline data, not words.
 
 Build and test:
 
 ```
 python3 tools/build_16k.py         # build/synthetic-16k.rom (16 KB)
-python3 -m unittest tests.test_monitor16
+python3 -m unittest tests.test_monitor16 tests.test_float16
 ```
 
-Remaining optional work: floating point (`F*`, `F/`, `SIN`…), byte-file
-`BSAVE`/`BLOAD`, and the TZX-only corpus tapes.
+Also implemented: **`BSAVE`/`BLOAD`** for bytes files (header type `$20`),
+**TZX conversion** (`ace.tape.tzx_to_pulses`), and a multi-header
+does-stub scan in `FIX_DICT` (16K only) so dictionaries ending in a
+`DOES>` word relocate.
+
+## Floating point
+
+The 16 KB image implements the stock four-byte format **and stock stack
+byte order**:
+
+```
+[M2] [M1] [M0] [exponent+sign]      (low address to high; exponent on top)
+value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
+```
+
+- words: `F+`, `F-`, `F*`, `F/`, `FNEGATE`, `INT`, `UFLOAT` and `F.`
+  (fixed/scientific printing, matching the stock thresholds `-3 <= k <= 9`).
+- literals: `1.5`, `.001`, `-2.5`, `1.5E3`, `1.5E-3`; in compile mode the
+  literal is emitted as an inline two-cell float (`F-LIT`).
+- the package lives in bank 1 at `$0800`; bank-0 wrappers copy a five-byte
+  trampoline over the token pad and jump through it.  Every float word
+  returns through a fixed bank-1 stub at `$02FD` (`XOR A / OUT ($1F),A`)
+  that falls straight into `NEXT` at `$0300` in bank 0.
+- while bank 1 is visible, a minimal interrupt vector at `$0038`
+  (`EI / RETI`) absorbs the 50 Hz interrupt; the real handler is not
+  reachable from bank 1.
+- divide by zero switches to bank 0 through the monitor's call trampoline
+  and raises `ERROR 10`.
+- stock-compiled float literals are an inline `$1064` ("stack two words")
+  cell followed by the four float bytes.  `LOAD` relocates `$1064` to our
+  `F-LIT` helper (`H_FLIT16`) and steps over the two data cells without
+  rewriting them, so stock programs that carry floats run on SYNTON+.
+- `BSAVE`/`BLOAD`, the float literal parser and the float package are all
+  bank-1 code, so bank 0 still fits in 8 KB.
 
 The 8 KB image remains the stock-compatible release (md5
 `9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
-`8f43000e…`).  `python3 -m unittest tests.test_monitor16` builds and checks
-the monitor, the `MON` word and `0>`.
+`331ed51c…`).  `python3 -m unittest tests.test_monitor16` checks the
+monitor, the `MON` word and `0>`; `tests/test_float16.py` covers the
+literals, arithmetic, printing and the divide-by-zero error.

@@ -374,3 +374,128 @@ def tap_to_pulses(data: bytes) -> List[Pulse]:
         pulses.extend(blk)
         level = blk[-1][1] ^ 1          # blocks continue the level stream
     return pulses
+
+
+# ---------------------------------------------------------------------------
+# TZX -> Ace pulses
+# ---------------------------------------------------------------------------
+def tzx_to_pulses(raw: bytes) -> List[Pulse]:
+    """Convert a TZX 1.x tape to Ace pulse pairs.
+
+    The preserved archive is TZX-wrapped Ace data (standard-speed blocks
+    carrying the flag byte, payload and XOR checksum).  We keep the data
+    bytes but re-encode them with the Ace ROM's measured pilot/sync/bit
+    law, so the ROM's own LOAD can read them.  Metadata, groups, loops and
+    pauses are skipped; pure tones/pulse sequences are passed through as
+    pulses.
+    """
+    if raw[:8] != b"ZXTape!\x1a":
+        raise ValueError("not a TZX file")
+    i = 10
+    pulses: List[Pulse] = []
+    level = 1
+    n = len(raw)
+
+    def need(k):
+        if i + k > n:
+            raise ValueError("truncated TZX block")
+
+    def block(data: bytes):
+        nonlocal level
+        if not data:
+            return
+        marker = data[0]
+        payload = data[1:-1]          # drop flag and checksum
+        pilot = HEADER_PILOT_PULSES if marker == 0 else DATA_PILOT_PULSES
+        chunk = encode_block(marker, payload, pilot, level)
+        pulses.extend(chunk)
+        level ^= len(chunk) & 1
+
+    while i < n:
+        b = raw[i]
+        i += 1
+        if b == 0x10:                  # standard speed data
+            need(4)
+            ln = raw[i + 2] | (raw[i + 3] << 8)
+            i += 4
+            need(ln)
+            block(raw[i:i + ln])
+            i += ln
+        elif b == 0x11:                # turbo speed data
+            need(18)
+            ln = raw[i + 15] | (raw[i + 16] << 8) | (raw[i + 17] << 16)
+            i += 18
+            need(ln)
+            block(raw[i:i + ln])
+            i += ln
+        elif b == 0x12:                # pure tone
+            need(4)
+            dur = raw[i] | (raw[i + 1] << 8)
+            count = raw[i + 2] | (raw[i + 3] << 8)
+            i += 4
+            for _ in range(count):
+                pulses.append((dur, level))
+                level ^= 1
+        elif b == 0x13:                # pulse sequence
+            need(1)
+            count = raw[i]
+            i += 1
+            need(count * 2)
+            for _ in range(count):
+                pulses.append((raw[i] | (raw[i + 1] << 8), level))
+                level ^= 1
+                i += 2
+        elif b == 0x14:                # pure data
+            need(5)
+            ln = raw[i + 2] | (raw[i + 3] << 8) | (raw[i + 4] << 16)
+            i += 5
+            need(ln)
+            block(raw[i:i + ln])
+            i += ln
+        elif b == 0x20:                # pause
+            need(2)
+            i += 2
+        elif b == 0x21:                # group start
+            need(1)
+            ln = raw[i]
+            i += 1 + ln
+        elif b == 0x22:                # group end
+            pass
+        elif b in (0x23, 0x24, 0x25, 0x27):   # jump/loop/call/select
+            need(2)
+            i += 2
+        elif b == 0x26:                # return
+            pass
+        elif b == 0x28:                # stop
+            need(4)
+            i += 4
+        elif b == 0x2A:                # set signal level
+            need(1)
+            level = raw[i] & 1
+            i += 1
+        elif b == 0x30:                # text
+            need(1)
+            ln = raw[i]
+            i += 1 + ln
+        elif b == 0x31:                # message
+            need(3)
+            ln = raw[i + 1] | (raw[i + 2] << 8)
+            i += 3 + ln
+        elif b == 0x32:                # archive info
+            need(2)
+            ln = raw[i] | (raw[i + 1] << 8)
+            i += 2 + ln
+        elif b == 0x33:                # hardware type
+            need(1)
+            cnt = raw[i]
+            i += 1 + 3 * cnt
+        elif b == 0x35:                # custom info
+            need(20)
+            ln = raw[i + 16] | (raw[i + 17] << 8) | \
+                (raw[i + 18] << 16) | (raw[i + 19] << 24)
+            i += 20 + ln
+        else:
+            raise ValueError(f"unsupported TZX block 0x{b:02X}")
+        if i > n:
+            raise ValueError("truncated TZX stream")
+    return pulses

@@ -187,5 +187,23 @@ class TestTapContainer(unittest.TestCase):
         self.assertEqual([m for m, _ in parsed], [0x00, 0xFF])
 
 
+
+class TestTzx(unittest.TestCase):
+    def test_tzx_matches_tap(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        tzx = open(os.path.join(root, "resources", "BouncingBill-086",
+                                "BouncingBill-086.tzx"), "rb").read()
+        tap = open(os.path.join(root, "resources", "BouncingBill-086",
+                                "BouncingBill-086.tap"), "rb").read()
+        pulses = tape.tzx_to_pulses(tzx)
+        tzx_files = tape.split_blocks(tape.decode_blocks(pulses))
+        blocks = list(tape.tap_blocks(tap))
+        tap_files = [(blocks[i][1], blocks[i + 1][1])
+                     for i in range(0, len(blocks), 2)]
+        self.assertEqual(len(tzx_files), len(tap_files))
+        self.assertEqual([h[1:11] for h, _d in tzx_files],
+                         [h[1:11] for h, _d in tap_files])
+
+
 if __name__ == "__main__":
     unittest.main()

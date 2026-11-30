@@ -88,7 +88,7 @@ def fast_line(ace, text, settle=30):
     ace.m.bus.write(end, 0xA0)
     ace.write16(0x3C1C, end)
     ace.m.bus.key_down("ENTER")
-    ace.m.run(6)
+    ace.m.run(10)                 # the scan walks one row per frame
     ace.m.bus.key_up("ENTER")
     ace.m.run(settle)
 
@@ -99,7 +99,7 @@ def text(ace):
 
 
 def parse_thread(mem, body, limit, known, operand, string_cf, exit_cf,
-                 byte_cf=None):
+                 byte_cf=None, flit_cf=None):
     """Yield (addr, value, kind) for a relocated thread."""
     i = body
     while i + 1 < limit:
@@ -109,6 +109,10 @@ def parse_thread(mem, body, limit, known, operand, string_cf, exit_cf,
         if w in operand:
             yield i, mem(i) | (mem(i + 1) << 8), "operand"
             i += 2
+            continue
+        if flit_cf is not None and w == flit_cf:
+            yield i, mem(i), "float"
+            i += 4
             continue
         if w == byte_cf:
             yield i, mem(i), "byte"

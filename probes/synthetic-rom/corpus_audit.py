@@ -68,6 +68,7 @@ def init():
     G.update(rom=rom, sym=sym, stock_keys=stock_keys, code_ok=code_ok,
              ours=ours,
              operand=operand,
+             flit=sym.get("H_FLIT16"),
              string_cf=sym["H_STRING"],
              byte_cf=sym["H_BLIT"],
              exit_cf=sym.get("W_EXIT", sym["H_EXIT"] - 1) + 1)
@@ -101,7 +102,7 @@ def audit_one(task):
             nxt = pl - 4 - (mem(pl) & 0x3F)
         for addr, w, kind in A.parse_thread(
                 mem, L + 3, nxt, None, G["operand"], G["string_cf"],
-                G["exit_cf"], G["byte_cf"]):
+                G["exit_cf"], G["byte_cf"], G["flit"]):
             if kind != "cell":
                 continue
             if w in G["ours"] or w in ram_cfa:
