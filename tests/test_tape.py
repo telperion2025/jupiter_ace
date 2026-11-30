@@ -189,6 +189,17 @@ class TestTapContainer(unittest.TestCase):
 
 
 class TestTzx(unittest.TestCase):
+    def test_files_to_tzx_roundtrip(self):
+        tzx = tape.files_to_tzx([(H, D)])
+        self.assertEqual(tape.split_blocks(tape.decode_blocks(
+            tape.tzx_to_pulses(tzx))), [(H, D)])
+
+    def test_tap_to_tzx(self):
+        tap = (TestTapContainer()._tap((H, D)))
+        tzx = tape.tap_to_tzx(tap)
+        self.assertEqual(tape.split_blocks(tape.decode_blocks(
+            tape.tzx_to_pulses(tzx))), [(H, D)])
+
     def test_tzx_roundtrip(self):
         # Build a minimal TZX in memory so the test does not depend on the
         # development-only tape fixtures (the public release omits them).

@@ -499,3 +499,35 @@ def tzx_to_pulses(raw: bytes) -> List[Pulse]:
         if i > n:
             raise ValueError("truncated TZX stream")
     return pulses
+
+
+# ---------------------------------------------------------------------------
+# TZX writer (standard-speed blocks)
+# ---------------------------------------------------------------------------
+def files_to_tzx(files, pause_ms: int = 1000) -> bytes:
+    """Encode (header, data) file pairs as a minimal TZX 1.20 stream.
+
+    Each Ace block becomes a standard-speed data block ($10) whose payload
+    is the marker byte, the data and the XOR checksum.  This is the inverse
+    of `tzx_to_pulses` for the forms the project uses.
+    """
+    out = bytearray(b"ZXTape!\x1a")
+    out += bytes([1, 20])
+    for header, data in files:
+        for marker, payload in ((MARKER_HEADER, header),
+                                (MARKER_DATA, data)):
+            body = (bytes([marker]) + bytes(payload)
+                    + bytes([_xor_checksum(payload)]))
+            out += bytes([0x10])
+            out += int(pause_ms).to_bytes(2, "little")
+            out += len(body).to_bytes(2, "little")
+            out += body
+    return bytes(out)
+
+
+def tap_to_tzx(tap: bytes, pause_ms: int = 1000) -> bytes:
+    """Convert a .TAP file to TZX using the inferred header/data markers."""
+    blocks = tap_blocks(tap)
+    files = [(blocks[i][1], blocks[i + 1][1])
+             for i in range(0, len(blocks) - 1, 2)]
+    return files_to_tzx(files, pause_ms)
