@@ -90,143 +90,24 @@ dneg_hi:
 P_MON:
         JP $0030
 
-; BSAVE (m n -- ) after the name: write a bytes file (type $20).
+; BSAVE/BLOAD: parse the name in bank 0, then run the bank-1 body.
+        INCLUDE "../build/tape_syms.asm"
 P_BSAVE16:
         CALL word
         LD A,(PAD)
         OR A
         JP Z, tape_err
-        RST $18                 ; n
-        LD (T2),DE
-        RST $18                 ; m
-        LD (T4),DE
-        DI
         CALL TAPE_NAME_IN_HDR
-        LD A,$20                ; bytes file
-        LD (TAPE_HDR),A
-        LD HL,(T2)
-        LD (TAPE_LEN),HL
-        LD (TAPE_HDR+11),HL
-        LD HL,(T4)
-        LD (TAPE_HDR+13),HL
-        LD HL,TAPE_HDR+15
-        LD B,10
-        XOR A
-bs_zero:
-        LD (HL),A
-        INC HL
-        DJNZ bs_zero
-        LD (TAPE_LVL),A
-        LD HL,8192
-        LD (TAPE_PULS),HL
-        CALL WRITE_PILOT
-        CALL WRITE_SYNC
-        XOR A
-        CALL TAPE_WRITE_BYTE
-        LD HL,TAPE_HDR
-        LD BC,25
-        CALL TAPE_WRITE_PAYLOAD
-        LD HL,1024
-        LD (TAPE_PULS),HL
-        CALL WRITE_PILOT
-        CALL WRITE_SYNC
-        LD A,$FF
-        CALL TAPE_WRITE_BYTE
-        LD HL,(T4)
-        LD BC,(T2)
-        CALL TAPE_WRITE_PAYLOAD
-        LD HL,TAIL_N
-        CALL TAPE_PULSE
-        LD HL,MARK_N
-        CALL TAPE_PULSE
-        CALL print_ok
-        EI
-        JP NEXT
-
-; BLOAD (m n -- ) after the name: read a bytes file.
+        LD HL,F_BSAVE
+        JP FP_GO
 P_BLOAD16:
         CALL word
         LD A,(PAD)
         OR A
         JP Z, tape_err
-        RST $18                 ; n (0 = ignore)
-        LD (T2),DE
-        RST $18                 ; m (0 = saved address)
-        LD (T4),DE
-        DI
         CALL TAPE_NAME_IN_REQ
-BLOAD16_NEXT:
-        CALL READ_BLOCK_START
-        JP C, tape_err
-        CALL TAPE_READ_BYTE
-        OR A
-        JP NZ, tape_err
-        LD HL,TAPE_HDR
-        LD BC,25
-        CALL TAPE_READ_PAYLOAD
-        CALL TAPE_READ_BYTE
-        LD D,A
-        LD A,(TAPE_SUM)
-        CP D
-        JP NZ, tape_err
-        LD HL,TAPE_HDR+1
-        LD DE,TAPE_REQ
-        LD B,10
-BLOAD16_CMP:
-        LD A,(DE)
-        CP (HL)
-        JP NZ, BLOAD16_SKIP
-        INC HL
-        INC DE
-        DJNZ BLOAD16_CMP
-        LD A,(TAPE_HDR)
-        OR A
-        JP Z, tape_err           ; dictionary file, not bytes
-        CALL READ_BLOCK_START
-        JP C, tape_err
-        CALL TAPE_READ_BYTE
-        CP $FF
-        JP NZ, tape_err
-        LD HL,(TAPE_HDR+11)
-        LD (TAPE_LEN),HL
-        LD DE,(T2)
-        LD A,D
-        OR E
-        JR Z, BLOAD16_COPY
-        OR A
-        SBC HL,DE
-        JR Z, BLOAD16_COPY
-        JR C, BLOAD16_COPY
-        JP tape_err              ; file larger than n
-BLOAD16_COPY:
-        LD HL,(T4)
-        LD A,H
-        OR L
-        JR NZ, BLOAD16_DEST
-        LD HL,(TAPE_HDR+13)
-BLOAD16_DEST:
-        LD (TAPE_PTR),HL
-        LD HL,(TAPE_PTR)
-        LD BC,(TAPE_LEN)
-        CALL TAPE_READ_PAYLOAD
-        CALL TAPE_READ_BYTE
-        LD D,A
-        LD A,(TAPE_SUM)
-        CP D
-        JP NZ, tape_err
-        CALL print_ok
-        EI
-        JP NEXT
-BLOAD16_SKIP:
-        CALL READ_BLOCK_START
-        JP C, tape_err
-        CALL TAPE_READ_BYTE
-        LD HL,(TAPE_HDR+11)
-        LD B,H
-        LD C,L
-        CALL TAPE_SKIP_PAYLOAD
-        CALL TAPE_READ_BYTE
-        JP BLOAD16_NEXT
+        LD HL,F_BLOAD
+        JP FP_GO
 
 ; ---------------------------------------------------------------------------
 ; Floating point (bank 1).  The bank-0 wrapper loads the bank-1 entry into
@@ -282,6 +163,18 @@ P_UFLOAT:
         JP FP_GO
 P_FDOT:
         LD HL,F_DOT
+        JP FP_GO
+P_FSQRT:
+        LD HL,F_SQRT
+        JP FP_GO
+P_FSIN:
+        LD HL,F_SIN
+        JP FP_GO
+P_FCOS:
+        LD HL,F_COS
+        JP FP_GO
+P_FTAN:
+        LD HL,F_TAN
         JP FP_GO
 
 ; ---------------------------------------------------------------------------

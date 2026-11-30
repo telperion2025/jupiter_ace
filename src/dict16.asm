@@ -564,6 +564,30 @@ W_UFLOAT: DEFB 6
         DEFW W_UFLOAT
 W_F_2E: DEFB 2
         DEFW P_FDOT
+; SQRT
+        DB $53,$51,$52,$D4
+        DEFW 0
+        DEFW W_F_2E
+W_SQRT: DEFB 4
+        DEFW P_FSQRT
+; SIN
+        DB $53,$49,$CE
+        DEFW 0
+        DEFW W_SQRT
+W_SIN: DEFB 3
+        DEFW P_FSIN
+; COS
+        DB $43,$4F,$D3
+        DEFW 0
+        DEFW W_SIN
+W_COS: DEFB 3
+        DEFW P_FCOS
+; TAN
+        DB $54,$41,$CE
+        DEFW 0
+        DEFW W_COS
+W_TAN: DEFB 3
+        DEFW P_FTAN
 
-ROM_LAST_LEN EQU W_F_2E
+ROM_LAST_LEN EQU W_TAN
 

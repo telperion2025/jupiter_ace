@@ -128,6 +128,10 @@ EXTRA_WORDS = [
     ("INT", "prim", "P_FINT"),
     ("UFLOAT", "prim", "P_UFLOAT"),
     ("F.", "prim", "P_FDOT"),
+    ("SQRT", "prim", "P_FSQRT"),
+    ("SIN", "prim", "P_FSIN"),
+    ("COS", "prim", "P_FCOS"),
+    ("TAN", "prim", "P_FTAN"),
 ]
 
 

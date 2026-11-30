@@ -188,13 +188,13 @@ Status:
   `$1C00-$1FFF` for `MON` and the corpus words `0>`, `VIS`, `ASCII`, `IN`,
   `OUT`, `DNEGATE`, `I'`, `RETYPE`.  `MON` enters the monitor (`D` dump,
   `R` return to Forth).  `tools/build_16k.py` builds
-  `build/synthetic-16k.rom` (md5 `331ed51c…`); `tests/test_monitor16.py`
+  `build/synthetic-16k.rom` (md5 `0110acd2…`); `tests/test_monitor16.py`
   covers the font copy, monitor, `MON`, `0>` and a `BLOAD` round trip.
   SYNTON+ also adds `BSAVE`/`BLOAD`, TZX conversion
   (`ace.tape.tzx_to_pulses`), a multi-header does-stub scan, and a complete
   stock-compatible floating point: `F+`, `F-`, `F*`, `F/`, `FNEGATE`, `INT`,
-  `UFLOAT`, `F.` and literals such as `1.5`, `.001` and `1.5E-3`
-  (`tests/test_float16.py`).  The 16 KB corpus audit: 128/169 loads (failures
+  `UFLOAT`, `F.`, `SQRT`, `SIN`, `COS`, `TAN`, and literals such as `1.5`,
+  `.001` and `1.5E-3` (`tests/test_float16.py`).  The 16 KB corpus audit: 128/169 loads (failures
   are tape-side), 1 unknown header (`2LITERAL`) and 126 unknown cells
   (down from 180 on 8 KB).
   Design in `docs/synthetic-rom/synton-plus.md`.

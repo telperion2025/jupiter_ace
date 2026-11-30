@@ -98,6 +98,36 @@ class TestFloatLiterals(unittest.TestCase):
         line(ace, "1.5 0.0 F/")
         self.assertEqual(ace.m.bus.read(0x3C3D), 10)
 
+    def test_sqrt(self):
+        ace = boot()
+        line(ace, "4.0 SQRT F.")
+        self.assertIn("2.", A.text(ace))
+        ace = boot()
+        line(ace, "2.0 SQRT F.")
+        self.assertIn("1.41421", A.text(ace))
+
+    def test_sin_cos(self):
+        ace = boot()
+        line(ace, "0.5 SIN F.")
+        self.assertIn(".47943", A.text(ace))
+        ace = boot()
+        line(ace, "1.0 SIN F.")
+        self.assertIn(".84148", A.text(ace))
+        ace = boot()
+        line(ace, "0.5 COS F.")
+        self.assertIn(".87759", A.text(ace))
+        ace = boot()
+        line(ace, "1.0 COS F.")
+        self.assertIn(".5403", A.text(ace))
+
+    def test_tan(self):
+        ace = boot()
+        line(ace, "0.5 TAN F.")
+        self.assertIn(".546302", A.text(ace))
+        ace = boot()
+        line(ace, "1.0 TAN F.")
+        self.assertIn("1.55743", A.text(ace))
+
     def test_compiled_literal(self):
         ace = boot()
         line(ace, ": T 1.5 2.5 F* F. ; T")

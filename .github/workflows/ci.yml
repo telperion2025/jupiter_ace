@@ -46,7 +46,7 @@ jobs:
 
       - name: Verify SYNTON+ fingerprint
         run: |
-          echo "331ed51c51e90168623f6a5f4c08b21d  build/synthetic-16k.rom" | md5sum -c -
+          echo "0110acd27a127780b0561e46fd3ead82  build/synthetic-16k.rom" | md5sum -c -
 
       - name: No generated drift
         run: |

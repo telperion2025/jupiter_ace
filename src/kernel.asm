@@ -2313,6 +2313,18 @@ TRP_TIMEOUT:
         RET
 
 ; Wait out the leader and the two sync pulses.
+; A = marker, HL = source, BC = length: write the marker byte and its
+; payload back to back so the inter-byte gap stays stock-sized.
+IFDEF SYNTON16
+TAPE_MARK_PAYLOAD:
+        PUSH HL
+        PUSH BC
+        CALL TAPE_WRITE_BYTE
+        POP BC
+        POP HL
+        JP TAPE_WRITE_PAYLOAD
+ENDIF
+
 READ_BLOCK_START:
         CALL TAPE_SYNC_PREV
         CALL TAPE_WAIT_EDGE

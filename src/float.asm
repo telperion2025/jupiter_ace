@@ -951,13 +951,22 @@ FD_QD:
         LD C,A
         LD A,B
         SUB C
+        JR C, FD_ENEG
         ADD A,$46
-        JR C, FD_ECLAMP
-        OR A
-        JR Z, FD_ECLAMP
         CP $80
         JR C, FD_E1
         LD A,$7F
+        JR FD_E1
+FD_ENEG:
+        LD A,C
+        SUB B                  ; eb - ea
+        CP $46
+        JR NC, FD_ECLAMP
+        LD C,A
+        LD A,$46
+        SUB C
+        OR A
+        JR Z, FD_ECLAMP
         JR FD_E1
 FD_ECLAMP:
         LD A,1
@@ -1746,3 +1755,223 @@ fn_fail:
         XOR A
         RET
 
+
+; ---------------------------------------------------------------------------
+; SQRT / SIN / COS / TAN (bank 1).  They use the internal FA/FB/FD cores and
+; the scratch below (tape state / pad tail, free while a float word runs).
+; SIN/COS are 6-term Horner series; accuracy is best for |x| <= ~1.5.
+; ---------------------------------------------------------------------------
+SQ_X    EQU $2710
+SQ_Z    EQU $2714
+SQ_P    EQU $2718
+SQ_PTR  EQU $271C
+SQ_I    EQU $271E
+
+C_ONE:   DB $41,$10,$00,$00
+C_HALF:  DB $40,$50,$00,$00
+SIN_COEFF:
+        DB $43,$15,$60,$00      ; 156
+        DB $43,$11,$00,$00      ; 110
+        DB $42,$72,$00,$00      ; 72
+        DB $42,$42,$00,$00      ; 42
+        DB $42,$20,$00,$00      ; 20
+        DB $41,$60,$00,$00      ; 6
+COS_COEFF:
+        DB $43,$13,$20,$00      ; 132
+        DB $42,$90,$00,$00      ; 90
+        DB $42,$56,$00,$00      ; 56
+        DB $42,$30,$00,$00      ; 30
+        DB $42,$12,$00,$00      ; 12
+        DB $41,$20,$00,$00      ; 2
+
+; HL = source, DE = destination (four bytes)
+COPY4:
+        LD BC,4
+        LDIR
+        RET
+
+F_SQRT:
+        LD HL,FA
+        CALL POPF
+        CALL SQRT_CORE
+        CALL PUSHF
+        JP FPTRET
+
+F_SIN:
+        LD HL,FA
+        CALL POPF
+        CALL SIN_CORE
+        CALL PUSHF
+        JP FPTRET
+
+F_COS:
+        LD HL,FA
+        CALL POPF
+        CALL COS_CORE
+        CALL PUSHF
+        JP FPTRET
+
+F_TAN:
+        LD HL,FA
+        CALL POPF
+        CALL SIN_CORE
+        ; keep sin on the return stack while cos overwrites the workspace
+        LD BC,(FD+0)
+        PUSH BC
+        LD BC,(FD+2)
+        PUSH BC
+        LD HL,SQ_X
+        LD DE,FA
+        CALL COPY4
+        CALL COS_CORE
+        LD HL,FD
+        LD DE,FB
+        CALL COPY4
+        POP BC                  ; sin M1/M2
+        LD A,C
+        LD (FA+2),A
+        LD A,B
+        LD (FA+3),A
+        POP BC                  ; sin E/M0
+        LD A,C
+        LD (FA+0),A
+        LD A,B
+        LD (FA+1),A
+        CALL FDIV
+        CALL PUSHF
+        JP FPTRET
+
+; FA = x -> FD = sqrt(x); zero for x <= 0
+SQRT_CORE:
+        LD HL,FA
+        LD DE,SQ_X
+        CALL COPY4
+        LD A,(FA+0)
+        AND $80
+        JR NZ, sqrt_zero
+        PUSH HL
+        LD HL,FA+1
+        CALL ISZERO3
+        POP HL
+        JR Z, sqrt_zero
+        LD HL,C_ONE
+        LD DE,SQ_Z              ; y (SQ_Z is free here)
+        CALL COPY4
+        LD B,12
+sqrt_loop:
+        PUSH BC
+        LD HL,SQ_X
+        LD DE,FA
+        CALL COPY4
+        LD HL,SQ_Z
+        LD DE,FB
+        CALL COPY4
+        CALL FDIV               ; t = x/y
+        LD HL,FD
+        LD DE,FA
+        CALL COPY4
+        LD HL,SQ_Z
+        LD DE,FB
+        CALL COPY4
+        CALL FADD               ; t + y
+        LD HL,FD
+        LD DE,FA
+        CALL COPY4
+        LD HL,C_HALF
+        LD DE,FB
+        CALL COPY4
+        CALL FMUL               ; y' = (t+y)/2
+        LD HL,FD
+        LD DE,SQ_Z
+        CALL COPY4
+        POP BC
+        DJNZ sqrt_loop
+        LD HL,SQ_Z
+        LD DE,FD
+        CALL COPY4
+        RET
+sqrt_zero:
+        CALL ZEROFD
+        RET
+
+SIN_CORE:
+        LD HL,FA
+        LD DE,SQ_X
+        CALL COPY4
+        LD HL,SIN_COEFF
+        CALL POLY_CORE
+        LD HL,FD
+        LD DE,FB
+        CALL COPY4
+        LD HL,SQ_X
+        LD DE,FA
+        CALL COPY4
+        CALL FMUL
+        RET
+
+COS_CORE:
+        LD HL,FA
+        LD DE,SQ_X
+        CALL COPY4
+        LD HL,COS_COEFF
+        CALL POLY_CORE
+        RET
+
+; HL = coefficient table; FA = x -> FD = p(z), z = x*x
+POLY_CORE:
+        LD (SQ_PTR),HL
+        LD HL,FA
+        LD DE,FB
+        CALL COPY4
+        CALL FMUL               ; z = x*x
+        LD HL,FD
+        LD DE,SQ_Z
+        CALL COPY4
+        LD HL,C_ONE
+        LD DE,SQ_P
+        CALL COPY4
+        LD A,6
+        LD (SQ_I),A
+poly_loop:
+        LD HL,(SQ_PTR)
+        LD DE,FB
+        CALL COPY4
+        LD HL,(SQ_PTR)
+        LD DE,4
+        ADD HL,DE
+        LD (SQ_PTR),HL
+        LD HL,SQ_Z
+        LD DE,FA
+        CALL COPY4
+        CALL FDIV               ; z / c
+        LD HL,FD
+        LD DE,FA
+        CALL COPY4
+        LD HL,SQ_P
+        LD DE,FB
+        CALL COPY4
+        CALL FMUL               ; (z/c) * p
+        LD HL,FD
+        LD DE,FB
+        CALL COPY4
+        PUSH HL
+        LD HL,FB+1
+        CALL ISZERO3
+        POP HL
+        JR Z, poly_add
+        LD A,(FB+0)
+        XOR $80
+        LD (FB+0),A
+poly_add:
+        LD HL,C_ONE
+        LD DE,FA
+        CALL COPY4
+        CALL FADD               ; p = 1 - (z/c)*p
+        LD HL,FD
+        LD DE,SQ_P
+        CALL COPY4
+        LD A,(SQ_I)
+        DEC A
+        LD (SQ_I),A
+        JR NZ, poly_loop
+        RET

@@ -2666,6 +2666,9 @@
 0FA9  C9                     RET
         
         ; Wait out the leader and the two sync pulses.
+        ; A = marker, HL = source, BC = length: write the marker byte and its
+        ; payload back to back so the inter-byte gap stays stock-sized.
+        
         READ_BLOCK_START:
 0FAA  CD D4 0F               CALL TAPE_SYNC_PREV
 0FAD  CD 6F 0F               CALL TAPE_WAIT_EDGE

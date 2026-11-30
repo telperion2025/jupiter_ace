@@ -92,9 +92,10 @@ monitor runs:
   and `RETYPE` (no-op), with stock code fields mapped to their helpers in
   `fixups16.asm`.  The dictionary ends at `$1D02`; about 750 bytes remain
   before `$2000`.
-- the 16 KB dictionary now ends at `$1FF8`; only five bytes remain before
-  `$2000`, so bank 0 is effectively full.  Anything further must go in
-  bank 1 (as the float package, BSAVE/BLOAD and the literal parser do).
+- bank 0 no longer carries `BSAVE`/`BLOAD`: their bodies moved to bank 1
+  (`src/tape16.asm`, `$1500`), freeing about 250 bytes.  Bank 0 now ends at
+  `$1F30` (208 bytes free) after `SQRT`, `SIN`, `COS` and `TAN` were added
+  to the dictionary; their code is in bank 1.
 - the 16 KB corpus audit: **128/169 loads** (the 41 failures are tape-side),
   **1 unknown header** (`$1108` `2LITERAL`) and **126 unknown cells**
   (down from 180 on 8 KB and 145 before the does-stub/float passes).  The
@@ -123,7 +124,12 @@ value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
 ```
 
 - words: `F+`, `F-`, `F*`, `F/`, `FNEGATE`, `INT`, `UFLOAT` and `F.`
-  (fixed/scientific printing, matching the stock thresholds `-3 <= k <= 9`).
+  (fixed/scientific printing, matching the stock thresholds `-3 <= k <= 9`),
+  plus `SQRT`, `SIN`, `COS` and `TAN`.
+- `SQRT` is Newton's iteration (12 steps, y0 = 1.0); `SIN`/`COS` are
+  six-term Horner series in `x*x` (accurate to six digits for `|x| <= ~1.5`);
+  `TAN = SIN/COS`.  There is no range reduction, so very large arguments are
+  not meaningful.
 - literals: `1.5`, `.001`, `-2.5`, `1.5E3`, `1.5E-3`; in compile mode the
   literal is emitted as an inline two-cell float (`F-LIT`).
 - the package lives in bank 1 at `$0800`; bank-0 wrappers copy a five-byte
@@ -139,11 +145,17 @@ value = 0.d1..d6 x 10^(exponent&$7F-$40); zero is four zero bytes
   cell followed by the four float bytes.  `LOAD` relocates `$1064` to our
   `F-LIT` helper (`H_FLIT16`) and steps over the two data cells without
   rewriting them, so stock programs that carry floats run on SYNTON+.
-- `BSAVE`/`BLOAD`, the float literal parser and the float package are all
-  bank-1 code, so bank 0 still fits in 8 KB.
+- `BSAVE`/`BLOAD` (`src/tape16.asm`) call bank-0 tape helpers through a RAM
+  call bridge at `$2780` (the control-stack area, empty while a word runs)
+  and jump to `tape_err` through a bridge at `$2790`.  The marker byte and
+  its payload are written by one bank-0 helper (`TAPE_MARK_PAYLOAD`) so the
+  inter-byte gap stays stock-sized and tapes still decode.
+- the float literal parser and the whole float package are bank-1 code, so
+  bank 0 still fits in 8 KB.
 
 The 8 KB image remains the stock-compatible release (md5
 `9dc0b0fb…`); `synthetic-16k.rom` is the SYNTON+ image (md5
-`331ed51c…`).  `python3 -m unittest tests.test_monitor16` checks the
+`0110acd2…`).  `python3 -m unittest tests.test_monitor16` checks the
 monitor, the `MON` word and `0>`; `tests/test_float16.py` covers the
-literals, arithmetic, printing and the divide-by-zero error.
+literals, arithmetic, printing, `SQRT`/`SIN`/`COS`/`TAN` and the
+divide-by-zero error.
