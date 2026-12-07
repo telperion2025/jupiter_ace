@@ -102,8 +102,12 @@ class Twin:
         self.mon = []                       # [[type,hp,x,y], ...]
         self.items = [None] * 6             # [[type,x,y], ...]
         self.pack = [None] * 8              # item type per pack slot
+        self.waux = [255] * 8               # wand charges per pack slot
         self.wpn = -1                       # wielded weapon type
         self.armr = -1                      # worn armour type
+        self.ring = -1                      # worn ring type
+        self.hung = 200                     # hunger counter (0 = starving)
+        self.slp = 0                        # frozen-monster turns
         self.inv = False                    # inventory screen showing
         self.pending = None                 # 'w'/'o'/'f' awaiting a letter
         self.dead = False
@@ -237,7 +241,7 @@ class Twin:
         # items: 1+RAND(3) spawns, type RAND(12) (rogace.asm GMIP block)
         n = 1 + self.rand(3)
         for _ in range(n):
-            t = self.rand(12)
+            t = self.rand(19)
             slot = next((i for i in range(6) if self.items[i] is None),
                         None)
             if slot is None:                # no free floor slot: skip item
@@ -266,11 +270,30 @@ class Twin:
         return (x, y) != (self.px, self.py)
 
     def _ac(self):
-        """Armour class bonus (rogace.asm MTATT: ITAB[ARMR]+1)."""
-        return ITAB[self.armr][1] if self.armr >= 0 else 0
+        """Armour class bonus (rogace.asm MTATT: ITAB[ARMR]+1,
+        ring of protection +1)."""
+        v = ITAB[self.armr][1] if self.armr >= 0 else 0
+        if self.ring >= 0 and ITAB[self.ring][:2] == (6, 1):
+            v += 1
+        return v
 
     def mturn(self):
         """One monster turn for every living monster (rogace.asm MTURN)."""
+        # hunger (phase 3b): tick each turn; at zero, starve
+        if self.hung > 0:
+            self.hung -= 1
+        else:
+            self.hp -= 1
+            if self.hp == 0:
+                self.dead = True
+                self.msg = "you died"
+            else:
+                self.msg = "you faint from hunger"
+        # scroll of sleep: monsters freeze while slp > 0
+        if self.slp > 0:
+            self.slp -= 1
+            if self.slp > 0:
+                return
         for m in self.mon:
             if m[1] == 0:
                 continue
@@ -329,7 +352,9 @@ class Twin:
         if roll < row[3]:
             self.msg = "you miss the %s" % name
         else:
-            dmg = 1 + self.rand(self.strc // 2 + wdmg)
+            rstr = 2 if (self.ring >= 0 and
+                         ITAB[self.ring][:2] == (6, 2)) else 0
+            dmg = 1 + self.rand(self.strc // 2 + wdmg + rstr)
             newhp = m[1] - dmg
             if newhp <= 0:
                 m[1] = 0
@@ -397,7 +422,8 @@ class Twin:
         return r
 
     def _execute(self, mode, i):
-        """Carry out a confirmed selection (rogace.asm DWIELD/DWEAR/DQUAFF)."""
+        """Carry out a confirmed selection
+        (rogace.asm DWIELD/DWEAR/DQUAFF/DREAD/DZAP/DRING/DEAT)."""
         t = self.pack[i]
         if mode == "w":
             self.wpn = t
@@ -405,6 +431,61 @@ class Twin:
         elif mode == "o":
             self.armr = t
             self.msg = "you are wearing the " + INAMES[t]
+        elif mode == "r":                  # read a scroll
+            code = ITAB[t][1]
+            self.pack[i] = None
+            if code == 2:                  # sleep: freeze 3+RAND(3) turns
+                self.slp = 3 + self.rand(3)
+                self.msg = "the monsters fall asleep"
+            else:                          # teleport to a monster-free cell
+                rooms = sorted(self.slot_rooms)
+                while True:
+                    kth = self.rand(len(rooms))
+                    self._cell_in(rooms[kth])
+                    if self.monster_at(self.px_, self.py_) is None:
+                        break
+                self.px, self.py = self.px_, self.py_
+                self.msg = "you feel a wrenching sensation"
+        elif mode == "z":                  # zap the nearest living monster
+            best = None
+            for m in self.mon:
+                if m[1] <= 0:
+                    continue
+                d = abs(m[2] - self.px) + abs(m[3] - self.py)
+                if best is None or d < best[0]:
+                    best = (d, m)          # first slot wins ties
+            if best is None:
+                self.msg = "your wand fizzles"
+            else:
+                m = best[1]
+                self.waux[i] -= 1          # spend one charge
+                if ITAB[t][1] == 2:        # fire: 2+RAND(16)
+                    dmg = 2 + self.rand(16)
+                else:                      # drain: 1+RAND(8)
+                    dmg = 1 + self.rand(8)
+                if m[1] - dmg <= 0:
+                    m[1] = 0
+                    self.msg = "you destroyed the " + MNAMES[m[0]]
+                    self.expl += MTAB[m[0]][6]
+                    if self.expl >= self.lvl * 10:
+                        self.lvl += 1
+                        self.maxhp += 2
+                        self.hp = self.maxhp
+                        self.msg = "you feel stronger now"
+                else:
+                    m[1] -= dmg
+                    self.msg = "your wand hits the " + MNAMES[m[0]]
+                if self.waux[i] == 0:      # empty wand: remove
+                    self.pack[i] = None
+                    self.waux[i] = 255
+        elif mode == "p":                  # put on a ring (old one lost)
+            self.pack[i] = None
+            self.ring = t
+            self.msg = "you put on the " + INAMES[t]
+        elif mode == "e":                  # eat: HUNG+150 clamp 255
+            self.pack[i] = None
+            self.hung = min(self.hung + 150, 255)
+            self.msg = "that tasted delicious"
         else:                              # quaff: potion code from ITAB
             code = ITAB[t][1]
             self.pack[i] = None
@@ -438,7 +519,8 @@ class Twin:
                 i = ord(key) - ord("a")
                 if self.pack[i] is not None:
                     kind = ITAB[self.pack[i]][0]
-                    if kind == {"w": 1, "o": 2, "f": 3}[mode]:
+                    if kind == {"w": 1, "o": 2, "f": 3, "r": 4, "z": 5,
+                                "p": 6, "e": 7}[mode]:
                         self.pending = None
                         return self._execute(mode, i)
             return False                   # ignored key: GETITEM keeps polling
@@ -462,6 +544,30 @@ class Twin:
                 self.msg = "you have no potion"
                 return False
             self.pending = "f"
+            return False
+        if key == "r":
+            if not any(p is not None and ITAB[p][0] == 4 for p in self.pack):
+                self.msg = "you have no scroll"
+                return False
+            self.pending = "r"
+            return False
+        if key == "z":
+            if not any(p is not None and ITAB[p][0] == 5 for p in self.pack):
+                self.msg = "you have no wand"
+                return False
+            self.pending = "z"
+            return False
+        if key == "p":
+            if not any(p is not None and ITAB[p][0] == 6 for p in self.pack):
+                self.msg = "you have no ring"
+                return False
+            self.pending = "p"
+            return False
+        if key == "e":
+            if not any(p is not None and ITAB[p][0] == 7 for p in self.pack):
+                self.msg = "you have no food"
+                return False
+            self.pending = "e"
             return False
         if key in (" ", "s"):               # rest: pass a turn
             self.mturn()
@@ -496,6 +602,8 @@ class Twin:
                 else:
                     self.pack[free] = self.items[s][0]
                     self.items[s] = None
+                    if ITAB[self.pack[free]][0] == 5:    # wand: charges
+                        self.waux[free] = 4 + self.rand(5)
                     self.msg = "you found a " + INAMES[self.pack[free]]
             self.mturn()
             return True
@@ -627,7 +735,8 @@ class Game:
     KEY = {"h": "H", "j": "J", "k": "K", "l": "L", "y": "Y", "u": "U",
            "b": "B", "n": "N", "q": "Q", "s": "S", "x": "X", " ": "SPACE",
            "i": "I", "w": "W", "o": "O", "f": "F",
-           "a": "A", "c": "C", "d": "D", "e": "E", "g": "G"}
+           "a": "A", "c": "C", "d": "D", "e": "E", "g": "G",
+           "r": "R", "z": "Z", "p": "P"}
 
     def key(self, ch):
         """One press: hold until consumed (WAITKEY), release, next frame."""
@@ -1041,10 +1150,14 @@ class RogAce(unittest.TestCase):
                     q.append(((nx, ny), path + [key]))
         return None
 
-    def give(self, g, tw, slot, itype):
-        """Put an item in pack slot a+slot of both worlds."""
+    def give(self, g, tw, slot, itype, charges=None):
+        """Put an item in pack slot a+slot of both worlds. Wands get a
+        known charge count (the pickup RNG does not run here)."""
         g.m.bus.write(g.sym["invt"] + slot, itype)
         tw.pack[slot] = itype
+        if charges is not None:
+            g.m.bus.write(g.sym["waux"] + slot, charges)
+            tw.waux[slot] = charges
 
     def test_pickup(self):
         found = None
@@ -1207,6 +1320,142 @@ class RogAce(unittest.TestCase):
         self.assertEqual(g.screen()[0].strip(), "never mind")
         self.assertEqual(g.cell16("SEED"), seed_before)  # no turn
 
+
+
+    # ------------------------------------------------------------------
+    # Phase 3b: scrolls, wands, rings, food + hunger
+    # ------------------------------------------------------------------
+    def test_scroll_teleport(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 12)                 # scroll of teleportation
+        old = (tw.px, tw.py)
+        g.select_press("r", "a")
+        tw.apply("r")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.assertEqual((g.cell8("PX"), g.cell8("PY")), (tw.px, tw.py))
+        self.assertNotEqual((tw.px, tw.py), old)   # actually moved
+        self.assertEqual(g.screen()[0].strip(),
+                         "you feel a wrenching sensation")
+
+    def test_scroll_sleep(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 13)                 # scroll of sleep
+        g.select_press("r", "a")
+        tw.apply("r")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("SLP"), tw.slp)
+        self.assertGreaterEqual(tw.slp, 3)
+        self.assertEqual(g.screen()[0].strip(),
+                         "the monsters fall asleep")
+        # frozen: a rest turn ticks the counter and skips monsters
+        before = [list(m) for m in tw.mon]
+        g.key("s")
+        tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("SLP"), tw.slp)
+        self.assertEqual([list(m) for m in tw.mon], before)
+
+    def test_wand_zap(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 14, charges=9)      # wand of drain life
+        g.select_press("z", "a")
+        tw.apply("z")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.mon_bytes(g, tw)
+        self.assertEqual(g.m.bus.read(g.sym["waux"]), tw.waux[0])
+        self.assertTrue(tw.msg.startswith("your wand hits the ")
+                        or tw.msg.startswith("you destroyed the "))
+
+    def test_wand_empty_removed(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 14, charges=1)      # one charge
+        g.select_press("z", "a")
+        tw.apply("z")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.m.bus.read(g.sym["invt"]), 255)   # wand gone
+        self.assertEqual(g.m.bus.read(g.sym["waux"]), 255)
+        self.assertEqual(tw.pack[0], None)
+
+    def test_wand_fizzle(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        for m in tw.mon:
+            m[1] = 0                            # no living monsters
+        n = g.cell8("MNUM")
+        for i in range(n):
+            g.m.bus.write(g.sym["monst"] + 4 * i + 1, 0)
+        self.give(g, tw, 0, 15, charges=9)      # wand of fire bolts
+        g.select_press("z", "a")
+        tw.apply("z")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].strip(), "your wand fizzles")
+        # fizzle spends no charge
+        self.assertEqual(g.m.bus.read(g.sym["waux"]), 9)
+
+    def test_ring_put_on(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 16)                 # ring of protection
+        g.select_press("p", "a")
+        tw.apply("p")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("RING"), 16)
+        # 33 chars: cut by the Ace 32-column law
+        self.assertEqual(g.screen()[0].strip(),
+                         "you put on the ring of protectio")
+
+    def test_eat(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        g.poke8("HUNG", 10)                     # nearly starving
+        tw.hung = 10
+        self.give(g, tw, 0, 18)                 # food ration
+        g.select_press("e", "a")
+        tw.apply("e")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        # HUNG+150 then the turn ticks one: 10+150-1 = 159
+        self.assertEqual(g.cell8("HUNG"), 159)
+        self.assertEqual(g.screen()[0].strip(), "that tasted delicious")
+
+    def test_starve_faint_and_death(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        g.poke8("HUNG", 0)
+        tw.hung = 0
+        g.key("s")
+        tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("HP"), 11)
+        self.assertEqual(g.screen()[0].strip(), "you faint from hunger")
+        g.poke8("HP", 1)
+        tw.hp = 1
+        g.poke8("HUNG", 0)
+        tw.hung = 0
+        # the killing press: DDEATH renders and exits to the ROM park
+        g.m.bus.key_down("S")
+        g.run_until_waitkey()
+        g.m.bus.key_up("S")
+        g.run_t(300000)
+        tw.apply("s")
+        self.assertEqual(g.screen()[0].rstrip(), "you died score: 0")
+        self.assertEqual(g.cell8("DFLG"), 1)
+        self.assertEqual(g.m.cpu.pc, 0x0000)
+
+    def test_no_scroll_wand_ring_food(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        seed_before = g.cell16("SEED")
+        for key, msg in (("r", "you have no scroll"),
+                         ("z", "you have no wand"),
+                         ("p", "you have no ring"),
+                         ("e", "you have no food")):
+            g.key(key)
+            tw.apply(key)
+            self.compare_frame(g, tw)
+            self.assertEqual(g.screen()[0].strip(), msg)
+        self.assertEqual(g.cell16("SEED"), seed_before)    # no turns
 
 
 if __name__ == "__main__":

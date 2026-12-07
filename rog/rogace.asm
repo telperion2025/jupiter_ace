@@ -71,6 +71,17 @@ SPIN2:  LD (HL),A               ; every byte 255: all floor slots off
         INC HL
         DEC B
         JR NZ,SPIN2
+        LD (RING),A             ; phase 3b: worn ring (255 = none)
+        LD HL,WAUX              ; phase 3b: wand charges per pack slot
+        LD B,8
+SPIN3:  LD (HL),A
+        INC HL
+        DEC B
+        JR NZ,SPIN3
+        XOR A
+        LD (SLP),A              ; phase 3b: frozen-monster turns
+        LD A,200
+        LD (HUNG),A             ; phase 3b: hunger counter (0 = starving)
         LD DE,M_WELCOME
         CALL SETMSG
         CALL GENMAP
@@ -103,6 +114,14 @@ DISPATCH:
         JP Z,DWEAR
         CP 'f'                  ; quaff [Ace deviation: CP/M 'q']
         JP Z,DQUAFF
+        CP 'r'                  ; read a scroll
+        JP Z,DREAD
+        CP 'z'                  ; zap a wand
+        JP Z,DZAP
+        CP 'p'                  ; put on a ring
+        JP Z,DRING
+        CP 'e'                  ; eat food
+        JP Z,DEAT
         CP ' '                  ; SPACE: rest (a turn)
         JR Z,DREST
         CP 's'                  ; S key: rest
@@ -597,9 +616,9 @@ GMIP:   LD A,(SCR4)
         LD A,(ICNT)
         CP B
         JP C,GMIX               ; counter > n: done
-        LD BC,12
+        LD BC,19
         CALL RANDN
-        LD (MSEL),A             ; item type
+        LD (MSEL),A             ; item type (0..18; amulet never spawns)
         XOR A
         LD (ISLT),A             ; floor slot scan
 GMIS:   LD A,(ISLT)
@@ -1751,6 +1770,31 @@ APPNAME:
 MTURN:
         XOR A
         LD (MIDX),A
+; hunger (phase 3b): tick HUNG each turn; at zero, starve
+        LD A,(HUNG)
+        OR A
+        JR Z,MTSH
+        DEC A
+        LD (HUNG),A
+        JP MTSL
+MTSH:   LD A,(HP)               ; starving: 1 HP per turn
+        DEC A
+        LD (HP),A
+        JR NZ,MTSF
+        LD A,1                  ; starved to death
+        LD (DFLG),A
+        LD DE,M_YOUDIED
+        CALL SETMSG
+        JP MTSL
+MTSF:   LD DE,M_FAINTE
+        CALL SETMSG
+; scroll of sleep: monsters freeze while SLP > 0
+MTSL:   LD A,(SLP)
+        OR A
+        JR Z,MT1
+        DEC A
+        LD (SLP),A
+        JP NZ,MTX               ; still asleep: monsters skip this turn
 MT1:    LD A,(MNUM)
         LD B,A
         LD A,(MIDX)
@@ -1941,6 +1985,20 @@ MTATT:
         LD A,(MDX)
         ADD A,B
         LD (MDX),A
+        LD A,(RING)             ; phase 3b: ring of protection, +1
+        CP 255
+        JR Z,MTAR
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 6
+        JR NZ,MTAR
+        INC HL
+        LD A,(HL)               ; code
+        CP 1
+        JR NZ,MTAR
+        LD A,(MDX)
+        INC A
+        LD (MDX),A
 MTAR:   LD A,(MDX)
         LD B,A
         LD A,(T1)
@@ -2077,7 +2135,21 @@ PAW1:   LD (MDX),A               ; MDX free in PATTACK
         JR PAD1
 PAD0:   XOR A
 PAD1:   LD (MDX),A
-        LD A,(STRC)
+        LD A,(RING)             ; phase 3b: ring of strength, +2
+        CP 255
+        JR Z,PAD2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 6
+        JR NZ,PAD2
+        INC HL
+        LD A,(HL)               ; code
+        CP 2
+        JR NZ,PAD2
+        LD A,(MDX)
+        ADD A,2
+        LD (MDX),A
+PAD2:   LD A,(STRC)
         OR A
         RRA
         LD B,A
@@ -2228,24 +2300,24 @@ TAKEITM:
         LD (SCR4),A
 TI1:    LD A,(SCR4)
         CP 6
-        JR NC,TIX
+        JP NC,TIX
         LD A,(SCR4)
         CALL ITPTR
         LD C,(HL)               ; type
         INC HL
         LD A,(HL)               ; x
         CP 255
-        JR Z,TI2
+        JP Z,TI2
         LD B,A
         LD A,(PX)
         CP B
-        JR NZ,TI2
+        JP NZ,TI2
         INC HL
         LD A,(HL)               ; y
         LD B,A
         LD A,(PY)
         CP B
-        JR NZ,TI2
+        JP NZ,TI2
 ; item here: find a free pack slot
         XOR A
         LD (SCR3),A
@@ -2276,7 +2348,24 @@ TIADD:  LD A,(SCR3)
         LD (HL),C               ; pack gets the type
         LD A,C
         LD (BITEM),A            ; keep the type in scratch
-        LD A,(SCR4)
+        LD A,C
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 5
+        JR NZ,TINOW
+        LD BC,5                 ; wand: charges = 4+RAND(5)
+        CALL RANDN
+        ADD A,4
+        LD B,A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,WAUX
+        ADD HL,DE
+        LD (HL),B               ; WAUX[pack slot] = charges
+TINOW:  LD A,(SCR4)
         CALL ITPTR
         INC HL
         LD (HL),255             ; remove from the floor
@@ -2670,6 +2759,370 @@ IV9:    CALL GETK
         JR Z,IV9
         RET
 
+; DREAD: 'r' - read a scroll (letter selection; no turn if none).
+; Code 1: teleport to a random room cell free of a living monster.
+; Code 2: freeze all monsters for 3+RAND(3) turns.
+DREAD:
+        XOR A
+        LD (SCR3),A
+DRE1:   LD A,(SCR3)
+        CP 8
+        JP NC,DRENP
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DRE2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 4
+        JR Z,DRE3
+DRE2:   LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DRE1
+DRE3:   LD B,4                  ; letter selection (kind 4)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)               ; type
+        LD (BITEM),A
+        LD (HL),255             ; remove from the pack
+        LD A,(BITEM)
+        CALL ITABIX
+        INC HL
+        LD A,(HL)               ; scroll code
+        CP 2
+        JR Z,DRES
+; code 1: teleport to a free random room cell
+DRE4:   LD A,(RNUM)
+        LD C,A
+        LD B,0
+        CALL RANDN
+        LD (KTH),A
+        CALL KROOM
+        CALL PIR
+        CALL MLOOK
+        CP 255
+        JR NZ,DRE4              ; a living monster is there: redraw
+        LD A,(X1)
+        LD (PX),A
+        LD A,(Y1)
+        LD (PY),A
+        LD DE,M_TELE
+        CALL SETMSG
+        JP DRE9
+DRES:   LD BC,3                 ; code 2: monsters fall asleep
+        CALL RANDN
+        ADD A,3
+        LD (SLP),A
+        LD DE,M_SLEEP
+        CALL SETMSG
+DRE9:   CALL MTURN
+        RET
+DRENP:  LD DE,M_NOSCROLL
+        CALL SETMSG
+        RET
+
+; DZAP: 'z' - zap a wand (letter selection) at the nearest living
+; monster (manhattan distance, first slot wins ties; no RNG for target).
+; Drain: 1+RAND(8), fire: 2+RAND(16). A fizzle still consumes the
+; turn. An empty wand is removed from the pack.
+DZAP:
+        XOR A
+        LD (SCR3),A
+DZ1:    LD A,(SCR3)
+        CP 8
+        JP NC,DZNP
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DZ2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 5
+        JR Z,DZ3
+DZ2:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DZ1
+DZ3:    LD B,5                  ; letter selection (kind 5)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)               ; type
+        LD (BITEM),A
+; nearest living monster: SCR4 = scan slot, T2 = best dist, MIDX = slot
+        LD A,255
+        LD (T2),A
+        LD (MIDX),A
+        XOR A
+        LD (SCR4),A
+DZ4:    LD A,(MNUM)
+        LD B,A
+        LD A,(SCR4)
+        CP B
+        JP NC,DZ5
+        LD A,(SCR4)
+        CALL MPTR
+        INC HL
+        LD A,(HL)               ; hp
+        OR A
+        JR Z,DZ45
+        INC HL
+        LD C,(HL)               ; C = mx
+        INC HL
+        LD A,(HL)
+        LD B,A                  ; B = my
+        LD A,(PX)
+        LD E,A
+        LD A,C
+        SUB E
+        JR NC,DZ43
+        LD A,E
+        SUB C
+DZ43:   LD (MDX),A              ; MDX = |dx|
+        LD A,(PY)
+        LD E,A
+        LD A,B
+        SUB E
+        JR NC,DZ44
+        LD A,E
+        SUB B
+DZ44:   LD B,A                  ; B = |dy|
+        LD A,(MDX)
+        ADD A,B                 ; A = |dx|+|dy|
+        LD B,A
+        LD A,(T2)
+        CP B
+        JR C,DZ45
+        JR Z,DZ45               ; tie: first slot wins
+        LD A,B
+        LD (T2),A
+        LD A,(SCR4)
+        LD (MIDX),A
+DZ45:   LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        JP DZ4
+DZ5:    LD A,(MIDX)
+        CP 255
+        JR NZ,DZ6
+        LD DE,M_FIZZLE
+        CALL SETMSG
+        JP DZ9                  ; no target: turn still consumed
+DZ6:    ; spend one charge
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,WAUX
+        ADD HL,DE
+        LD A,(HL)
+        DEC A
+        LD (HL),A
+        ; damage by wand code
+        LD A,(BITEM)
+        CALL ITABIX
+        INC HL
+        LD A,(HL)               ; code
+        CP 2
+        JR Z,DZF
+        LD BC,8
+        CALL RANDN
+        INC A
+        JP DZDMG
+DZF:    LD BC,16
+        CALL RANDN
+        ADD A,2
+DZDMG:  LD (T1),A               ; damage
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD A,(HL)               ; hp
+        LD B,A
+        LD A,(T1)
+        LD C,A
+        LD A,B
+        SUB C
+        JP C,DZKIL
+        JR Z,DZKIL
+        LD (HL),A
+        LD DE,M_ZHIT
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        JP DZ7
+DZKIL:  LD DE,M_ZKILL
+        CALL KILLC
+DZ7:    ; empty wand: remove it from the pack
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,WAUX
+        ADD HL,DE
+        LD A,(HL)
+        OR A
+        JR NZ,DZ9
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD (HL),255
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,WAUX
+        ADD HL,DE
+        LD (HL),255
+DZ9:    CALL MTURN
+        RET
+DZNP:   LD DE,M_NOWAND
+        CALL SETMSG
+        RET
+
+; DRING: 'p' - put on a ring (letter selection; replaces the worn
+; ring; the old one is lost). No turn if none.
+DRING:
+        XOR A
+        LD (SCR3),A
+DRG1:   LD A,(SCR3)
+        CP 8
+        JP NC,DRGNP
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DRG2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 6
+        JR Z,DRG3
+DRG2:   LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DRG1
+DRG3:   LD B,6                  ; letter selection (kind 6)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)               ; type
+        LD (BITEM),A
+        LD (HL),255             ; remove from the pack
+        LD A,(BITEM)
+        LD (RING),A
+        LD DE,M_PUTON
+        CALL SETMSG
+        LD A,(BITEM)
+        CALL APPINAME
+        CALL MTURN
+        RET
+DRGNP:  LD DE,M_NORING
+        CALL SETMSG
+        RET
+
+; DEAT: 'e' - eat a food ration (letter selection): HUNG+150
+; (clamped to 255). No turn if none.
+DEAT:
+        XOR A
+        LD (SCR3),A
+DE1:    LD A,(SCR3)
+        CP 8
+        JP NC,DENP
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DE2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 7
+        JR Z,DE3
+DE2:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DE1
+DE3:    LD B,7                  ; letter selection (kind 7)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD (HL),255             ; remove from the pack
+        LD A,(HUNG)
+        ADD A,150
+        JR NC,DE4
+        LD A,255
+DE4:    LD (HUNG),A
+        LD DE,M_EAT
+        CALL SETMSG
+        CALL MTURN
+        RET
+DENP:   LD DE,M_NOFOOD
+        CALL SETMSG
+        RET
+
 ; ===========================================================================
 ; Tables
 ; ===========================================================================
@@ -2721,8 +3174,32 @@ M_NEVER:
         DB "never mind",0
 M_INVHDR:
         DB "inventory:",0
+M_NOSCROLL:
+        DB "you have no scroll",0
+M_NOWAND:
+        DB "you have no wand",0
+M_NORING:
+        DB "you have no ring",0
+M_NOFOOD:
+        DB "you have no food",0
+M_TELE:
+        DB "you feel a wrenching sensation",0
+M_SLEEP:
+        DB "the monsters fall asleep",0
+M_ZHIT:
+        DB "your wand hits the ",0
+M_ZKILL:
+        DB "you destroyed the ",0
+M_FIZZLE:
+        DB "your wand fizzles",0
+M_PUTON:
+        DB "you put on the ",0
+M_EAT:
+        DB "that tasted delicious",0
+M_FAINTE:
+        DB "you faint from hunger",0
 ; item glyph by ITAB kind 1..8: ) [ ! ? / = % "
-GTABI:  DB ')','[','!',47,61,37,34   ; kind 1..8: ) [ ! ? / = % "
+GTABI:  DB ')','[','!',63,47,61,37,34  ; kind 1..8: ) [ ! ? / = % "
 ITAB:   DB 1,0,1,0             ; mace
         DB 1,1,3,0             ; long sword
         DB 1,2,5,0             ; two-handed sword
@@ -2921,12 +3398,16 @@ MTPTR:  DS 2                    ; current MTAB row
 DFLG:   DS 1                    ; death flag (1 -> death screen)
 WPN:    DS 1                    ; wielded item type (255 = none)
 ARMR:   DS 1                    ; worn item type (255 = none)
+RING:   DS 1                    ; worn ring type (255 = none)
 ITMT:   DS 18                   ; 6 floor items x (type,x,y); x=255 off
 INVT:   DS 8                    ; pack: 8 item types, 255 = empty
 ICNT:   DS 1                    ; item spawn count
 ISLT:   DS 1                    ; item spawn floor-slot scan
 BITEM:  DS 1                    ; scratch: selected/working item type
 BSTAT:  DS 1                    ; scratch: best-stat scan / potion code
+HUNG:   DS 1                    ; hunger counter (0 = starving)
+SLP:    DS 1                    ; frozen-monster turns (scroll of sleep)
+WAUX:   DS 8                    ; wand charges per pack slot (255 = none)
 MAP:    DS 630                  ; 21 rows x 30 cols terrain
 MSG:    DS 44                   ; message buffer ('$'-terminated)
 
