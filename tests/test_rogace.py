@@ -1,9 +1,9 @@
-"""ROGACE battery (phase 0/1): bare-Z80 harness on the Ace emulator.
+"""ROGACE battery (phase 0-2): bare-Z80 harness on the Ace emulator.
 
 Runs the real rogace.bin image (rog/rogace.asm, SYNTON assembler) on the
 project's Jupiter Ace emulator (16 KB RAM pack at $4000, zero ROM with a
 park stub at $0000 for QUIT) with a byte-exact Python twin of the PRNG,
-map generator, movement, gold and rendering (seeds 1-7), plus scripted
+map generator, movement, gold, monsters and rendering (seeds 1-7), plus scripted
 keyboard walks through the Ace matrix ports.
 
 Run: python3 tests/test_rogace.py [TestClass.testName ...]
@@ -33,6 +33,30 @@ def build():
     return IMG, SYM
 
 
+# monster table (rogace.asm MTAB, exact): dmin,dmax,hp,arm,hit,dmg,exp,special
+MTAB = [
+    (4, 7, 8, 13, 1, 3, 4, 0), (1, 4, 2, 12, 0, 2, 1, 3),
+    (5, 12, 10, 13, 2, 5, 6, 0), (22, 26, 30, 18, 6, 14, 40, 0),
+    (1, 3, 2, 9, 0, 2, 1, 0), (7, 13, 12, 14, 2, 6, 7, 0),
+    (16, 26, 25, 17, 5, 12, 22, 0), (1, 5, 5, 10, 1, 4, 2, 0),
+    (18, 26, 24, 17, 5, 11, 20, 0), (1, 3, 2, 8, 0, 2, 1, 0),
+    (1, 3, 4, 8, 0, 3, 1, 0), (3, 8, 3, 12, 0, 1, 3, 1),
+    (4, 9, 6, 13, 1, 3, 4, 0), (5, 10, 5, 12, 1, 3, 5, 1),
+    (1, 4, 5, 9, 1, 4, 2, 0), (10, 16, 12, 14, 2, 6, 8, 0),
+    (8, 14, 10, 14, 2, 6, 8, 0), (6, 12, 8, 13, 2, 5, 5, 2),
+    (1, 6, 3, 10, 0, 3, 1, 0), (8, 16, 15, 14, 3, 7, 9, 0),
+    (12, 20, 18, 15, 3, 8, 12, 0), (14, 22, 20, 16, 4, 9, 15, 0),
+    (14, 22, 14, 15, 3, 7, 11, 0), (16, 26, 22, 16, 4, 10, 18, 0),
+    (10, 18, 16, 15, 3, 8, 12, 0), (2, 8, 8, 11, 1, 5, 4, 0),
+]
+W8 = [(-1, 0), (1, 0), (-1, -1), (1, -1),
+      (-1, 1), (1, 1), (0, -1), (0, 1)]   # wander steps (rogace.asm W8)
+MNAMES = ["aquator", "bat", "centaur", "dragon", "emu", "flytrap", "griffin",
+          "hobgoblin", "stalker", "jackal", "kobold", "leprechaun", "mimic",
+          "nymph", "orc", "phantom", "quasit", "rattlesnake", "snake", "troll",
+          "umber hulk", "vampire", "wraith", "xorn", "yeti", "zombie"]
+
+
 # ---------------------------------------------------------------------------
 # Twin: byte-exact model of the Ace realisation (core-spec 2 + 6)
 # ---------------------------------------------------------------------------
@@ -56,6 +80,9 @@ class Twin:
         self.map = [[0] * self.MAPW for _ in range(self.MAPH)]
         self.slot_rooms = {}
         self.goldt = []                     # (x, y, val)
+        self.mon = []                       # [[type,hp,x,y], ...]
+        self.dead = False
+        self.scored = False
         self.genmap()
 
     def rand(self, n):
@@ -167,9 +194,115 @@ class Twin:
         self.px = rx + rw // 2
         self.py = ry + rh // 2
 
+        # monsters: 2+RAND(3) spawns (rogace.asm GMMP block, exact)
+        n = 2 + self.rand(3)
+        for _ in range(n):
+            elig = [t for t in range(26)
+                    if MTAB[t][0] <= self.depth <= MTAB[t][1]]
+            t = elig[self.rand(len(elig))]
+            while True:
+                kth = self.rand(len(rooms))
+                rx, ry, rw, rh = self.slot_rooms[rooms[kth]]
+                x = rx + 1 + self.rand(rw - 2)
+                y = ry + 1 + self.rand(rh - 2)
+                if (x, y) != (self.px, self.py):
+                    break
+            self.mon.append([t, MTAB[t][2], x, y])
+
+    # ---- monster helpers ----
+    def monster_at(self, x, y):
+        for m in self.mon:
+            if m[1] > 0 and m[2] == x and m[3] == y:
+                return m
+        return None
+
+    def _mfree(self, x, y):
+        if self.map[y][x] in (0, 2):
+            return False
+        if self.monster_at(x, y) is not None:
+            return False
+        return (x, y) != (self.px, self.py)
+
+    def mturn(self):
+        """One monster turn for every living monster (rogace.asm MTURN)."""
+        for m in self.mon:
+            if m[1] == 0:
+                continue
+            t, hp, mx, my = m
+            row = MTAB[t]
+            ddx = self.px - mx
+            ddy = self.py - my
+            if abs(ddx) <= 1 and abs(ddy) <= 1 and (ddx or ddy):
+                # attack (rogace.asm MTATT, exact RNG order, no armour yet)
+                roll = 1 + self.rand(20) + row[4]
+                if roll < 10 + self.lvl:
+                    self.msg = "the %s misses" % MNAMES[t]
+                    continue
+                dmg = 1 + self.rand(row[5])
+                if row[7] == 1:                     # steal
+                    self.gold = 0
+                    m[1] = 0
+                    self.msg = "the %s stole your gold" % MNAMES[t]
+                    continue
+                newhp = self.hp - dmg
+                if newhp <= 0:                      # HP is not stored on death
+                    self.dead = True
+                    self.msg = "you died"
+                elif row[7] == 2:                   # drain
+                    self.strc = max(1, self.strc - 1)
+                    self.msg = "you feel weaker now"
+                else:
+                    self.hp = newhp
+                    self.msg = "the %s hits" % MNAMES[t]
+                continue
+            # move (rogace.asm MTMOV, exact)
+            dx = (self.px > mx) - (self.px < mx)
+            dy = (self.py > my) - (self.py < my)
+            if row[7] == 3 and self.coin() == 0:    # randwalk (bats)
+                w = W8[self.rand(8)]
+                nx, ny = mx + w[0], my + w[1]
+                if 0 <= nx < self.MAPW and 0 <= ny < self.MAPH                         and self._mfree(nx, ny):
+                    m[2], m[3] = nx, ny
+            else:
+                for sx, sy in ((dx, dy), (dx, 0), (0, dy)):
+                    if sx == 0 and sy == 0:
+                        continue
+                    nx, ny = mx + sx, my + sy
+                    if 0 <= nx < self.MAPW and 0 <= ny < self.MAPH                             and self._mfree(nx, ny):
+                        m[2], m[3] = nx, ny
+                        break
+
+    def pattack(self, m):
+        """Player attacks monster (rogace.asm PATTACK, no weapons yet)."""
+        t = m[0]
+        row = MTAB[t]
+        name = MNAMES[t]
+        roll = 1 + self.rand(20) + self.lvl
+        if roll < row[3]:
+            self.msg = "you miss the %s" % name
+        else:
+            dmg = 1 + self.rand(self.strc // 2)
+            newhp = m[1] - dmg
+            if newhp <= 0:
+                m[1] = 0
+                self.msg = "you killed the %s" % name
+                self.expl += row[6]
+                if self.expl >= self.lvl * 10:
+                    self.lvl += 1
+                    self.maxhp += 2
+                    self.hp = self.maxhp
+                    self.msg = "you feel stronger now"
+            else:
+                m[1] = newhp
+                self.msg = "you hit the %s" % name
+        self.mturn()
+
     def glyph(self, x, y):
         if (x, y) == (self.px, self.py):
             return '@'
+        for m in self.mon:
+            if m[1] > 0 and m[2] == x and m[3] == y:
+                return chr(ord('a') + m[0])
         for (gx, gy, val) in self.goldt:
             if (gx, gy) == (x, y):
                 return ','
@@ -191,14 +324,32 @@ class Twin:
     def frame(self):
         return "\n".join(self.screen())
 
+    KEYS = {"h": (-1, 0), "l": (1, 0), "k": (0, -1), "j": (0, 1),
+            "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
+
     def apply(self, key):
-        d = {"h": (-1, 0), "l": (1, 0), "k": (0, -1), "j": (0, 1),
-             "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
-        if key in d:
-            dx, dy = d[key]
+        """One keystroke (wrapper: appends the score line at death)."""
+        r = self._apply(key)
+        if self.dead and not self.scored:
+            self.msg = self.msg + " score: %d" % self.gold
+            self.scored = True
+        return r
+
+    def _apply(self, key):
+        """One keystroke. Returns True if the game consumed a turn."""
+        if self.dead:
+            return False
+        if key in (" ", "s"):               # rest: pass a turn
+            self.mturn()
+            return True
+        if key in self.KEYS:
+            dx, dy = self.KEYS[key]
             nx, ny = self.px + dx, self.py + dy
-            t = self.map[ny][nx]
-            if t in (0, 2):
+            m = self.monster_at(nx, ny)
+            if m is not None:               # bump-attack (a turn)
+                self.pattack(m)
+                return True
+            if self.map[ny][nx] in (0, 2):
                 return                      # blocked: nothing happens
             self.px, self.py = nx, ny
             for i, (gx, gy, val) in enumerate(self.goldt):
@@ -207,6 +358,9 @@ class Twin:
                     self.msg = "you found %d gold" % val
                     self.goldt.pop(i)
                     break
+            self.mturn()
+            return True
+        return False
 
 
 def plan_gold(tw, limit=60):
@@ -288,7 +442,7 @@ class Game:
     def run_until_waitkey(self):
         """Step until PC is inside WAITKEY (the pressed key was consumed)."""
         lo = self._addr("WAITKEY")
-        hi = lo + 40
+        hi = self._addr("WAITEND")
         pc = self.m.cpu.pc
         t = 0
         while not (lo <= pc < hi) and t < 4000000:
@@ -444,10 +598,170 @@ class RogAce(unittest.TestCase):
         self.assertEqual(g.cell16("GOLDL"), 0)
 
     def test_rest_space(self):
-        g = Game(seed=1)
-        before = g.frame()
-        g.key(" ")
-        self.assertEqual(g.frame(), before)
+        # phase 2: rest passes a turn (monsters move); twin must match
+        for key in (" ", "s"):
+            g = Game(seed=1)
+            tw = Twin(seed=1)
+            g.key(key)
+            tw.apply(key)
+            self.compare_frame(g, tw)
+            self.assertEqual(g.cell8("MNUM"), len(tw.mon))
+
+    def mon_bytes(self, g, tw):
+        a = g.sym["monst"]
+        n = g.cell8("MNUM")
+        self.assertEqual(n, len(tw.mon))
+        for i in range(n):
+            row = [g.m.bus.read(a + 4 * i + j) for j in range(4)]
+            self.assertEqual(row, list(tw.mon[i]),
+                             "monster slot %d: asm %r twin %r"
+                             % (i, row, tw.mon[i]))
+
+    def test_monster_cells_vs_twin(self):
+        for seed in (1, 2, 3):
+            g = Game(seed=seed)
+            tw = Twin(seed=seed)
+            self.mon_bytes(g, tw)
+            self.compare_frame(g, tw)
+
+    def plan_adjacent(self, tw, limit=40):
+        """BFS from the player to any cell adjacent to a living monster."""
+        mons = [(m[2], m[3]) for m in tw.mon if m[1] > 0]
+        if not mons:
+            return None
+        target = set()
+        for (mx, my) in mons:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if (dx or dy) and tw.map[my + dy][mx + dx] not in (0, 2):
+                        target.add((mx + dx, my + dy))
+        start = (tw.px, tw.py)
+        if start in target:
+            return []
+        q = deque([(start, [])])
+        seen = {start}
+        while q:
+            (x, y), path = q.popleft()
+            if len(path) >= limit:
+                return None
+            for key, (dx, dy) in (("h", (-1, 0)), ("l", (1, 0)),
+                                  ("k", (0, -1)), ("j", (0, 1)),
+                                  ("y", (-1, -1)), ("u", (1, -1)),
+                                  ("b", (-1, 1)), ("n", (1, 1))):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < tw.MAPW and 0 <= ny < tw.MAPH and \
+                        tw.map[ny][nx] not in (0, 2) and (nx, ny) not in seen:
+                    seen.add((nx, ny))
+                    npath = path + [key]
+                    if (nx, ny) in target:
+                        return npath
+                    q.append(((nx, ny), npath))
+        return None
+
+    def attack_key(self, tw, m):
+        dx, dy = m[2] - tw.px, m[3] - tw.py
+        return {(-1, 0): "h", (1, 0): "l", (0, -1): "k", (0, 1): "j",
+                (-1, -1): "y", (1, -1): "u", (-1, 1): "b",
+                (1, 1): "n"}[(dx, dy)]
+
+    def hunt_script(self, tw, maxkeys=70):
+        """Greedy: walk to the nearest living monster, bump-attack it."""
+        keys = []
+        for _ in range(maxkeys):
+            if tw.dead:
+                return keys, "died"
+            alive = [m for m in tw.mon if m[1] > 0]
+            if not alive:
+                return keys, "cleared"
+            adj = [m for m in alive
+                   if abs(m[2] - tw.px) <= 1 and abs(m[3] - tw.py) <= 1
+                   and (m[2] != tw.px or m[3] != tw.py)]
+            if adj:
+                m = adj[0]
+                key = self.attack_key(tw, m)
+            else:
+                path = self.plan_adjacent(tw)
+                if not path:
+                    return keys, "stuck"
+                key = path[0]
+            keys.append(key)
+            tw.apply(key)
+        return keys, "timeout"
+
+    def test_monster_hunt(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            keys, how = self.hunt_script(tw)
+            if how == "cleared" and 5 <= len(keys) <= 45:
+                found = (seed, tw, keys)
+                break
+        self.assertIsNotNone(found, "no short monster-clear walk in seeds")
+        seed, tw, keys = found
+        g = Game(seed=seed)
+        tw2 = Twin(seed=seed)
+        for ch in keys:
+            g.key(ch)
+            tw2.apply(ch)
+            self.compare_frame(g, tw2)
+            self.mon_bytes(g, tw2)
+        self.assertEqual(g.cell16("EXPL"), tw2.expl)
+        self.assertGreater(tw2.expl, 0)
+        # every monster dead: no letters left on the playfield
+        self.assertNotIn("died", tw2.msg)
+
+    def test_level_up(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            tw.expl = 9
+            keys, how = self.hunt_script(tw)
+            if how == "cleared" and len(keys) <= 45 and tw.lvl == 2:
+                found = (seed, tw, keys)
+                break
+        self.assertIsNotNone(found, "no short level-up walk in seeds")
+        seed, tw, keys = found
+        g = Game(seed=seed)
+        g.poke16("EXPL", 9)
+        tw2 = Twin(seed=seed)
+        tw2.expl = 9
+        for ch in keys:
+            g.key(ch)
+            tw2.apply(ch)
+            self.compare_frame(g, tw2)
+        self.assertEqual(g.cell8("LVL"), 2)
+        self.assertEqual(g.cell8("LVL"), tw2.lvl)
+
+    def test_death(self):
+        found = None
+        for seed in range(1, 60):
+            tw = Twin(seed=seed)
+            keys, how = self.hunt_script(tw)
+            if how == "died" and len(keys) <= 60:
+                found = (seed, tw, keys)
+                break
+        self.assertIsNotNone(found, "no short death script in seeds")
+        seed, tw, keys = found
+        g = Game(seed=seed)
+        tw2 = Twin(seed=seed)
+        for ch in keys[:-1]:
+            g.key(ch)
+            tw2.apply(ch)
+            self.compare_frame(g, tw2)
+        # the killing press: DDEATH runs (frame + score line), then the
+        # game exits to the ROM - the normal frame loop never resumes
+        ch = keys[-1]
+        g.m.bus.key_down(g.KEY[ch])
+        g.run_until_waitkey()
+        g.m.bus.key_up(g.KEY[ch])
+        g.run_t(300000)
+        tw2.apply(ch)
+        self.assertEqual(g.cell8("DFLG"), 1)
+        self.assertEqual(g.frame(), tw2.frame())
+        self.assertEqual(g.screen()[0].rstrip(),
+                         ("you died score: %d" % tw2.gold))
+        # the WAITKEY release path returned to the ROM park stub
+        self.assertEqual(g.m.cpu.pc, 0x0000)
 
     def test_gold_pickup(self):
         found = None

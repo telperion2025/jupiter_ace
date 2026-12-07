@@ -69,6 +69,9 @@ MAIN:
         OR A
         JR Z,MAIN               ; nothing pressed
         CALL DISPATCH
+        LD A,(DFLG)
+        OR A
+        JP NZ,DDEATH
         CALL WAITKEY            ; one action per press
         JR MAIN
 
@@ -76,10 +79,10 @@ MAIN:
 DISPATCH:
         CP 'q'
         JR Z,DQUIT
-        CP ' '                  ; SPACE: rest (no turn cost yet)
-        RET Z
+        CP ' '                  ; SPACE: rest (a turn)
+        JR Z,DREST
         CP 's'                  ; S key: rest
-        RET Z
+        JR Z,DREST
         PUSH AF
         LD HL,MVT               ; movement table: char, dx, dy
         LD B,8
@@ -108,8 +111,35 @@ DQUIT:
         CALL FRAME
         JP $0000                ; back to the ROM (test stub parks at 0)
 
-; DMOVE: step by (X1,Y1) = (dx,dy). Void/wall blocked, nothing happens.
-; Gold: pick up.
+; DREST: '.' equivalent keys - pass a turn (monsters move).
+DREST:
+        CALL MTURN
+        RET
+
+; DDEATH: append the score line (core-spec 5), render, one key, ROM.
+DDEATH:
+        LD DE,M_SCORE
+        CALL APPSTR
+        LD HL,(GOLDL)
+        LD B,H
+        LD C,L
+        LD HL,MSG
+DDT1:   LD A,(HL)
+        CP '$'
+        JR Z,DDT2
+        INC HL
+        JR DDT1
+DDT2:   CALL PR16B
+        LD (HL),'$'
+        CALL FRAME
+DD1:    CALL GETK
+        OR A
+        JR Z,DD1
+        CALL WAITKEY
+        JP $0000               ; back to the ROM
+
+; DMOVE: step by (X1,Y1) = (dx,dy). Void/wall blocked, nothing
+; happens. A monster on the target cell is bump-attacked (a turn).
 DMOVE:
         LD A,(PX)
         LD B,A
@@ -121,6 +151,9 @@ DMOVE:
         LD A,(Y1)
         ADD A,B
         LD (Y1),A               ; Y1 = PY + dy
+        CALL MLOOK
+        CP 255
+        JR NZ,DMATT             ; monster there: attack (a turn)
         CALL TERXY
         OR A
         RET Z                   ; void: blocked
@@ -131,6 +164,9 @@ DMOVE:
         LD A,(Y1)
         LD (PY),A
         CALL TAKEGOLD
+        CALL MTURN
+        RET
+DMATT:  CALL PATTACK
         RET
 
 ; ===========================================================================
@@ -396,7 +432,131 @@ GMPLAY:
         LD A,(T2)
         ADD A,B
         LD (PY),A
-        RET
+        ; ---- monsters: n = 2+RAND(3), depth-eligible type pick, cell
+        ; = interior of a random room, redrawn while on the player
+        LD BC,3
+        CALL RANDN
+        ADD A,2
+        LD (MNUM),A
+        XOR A
+        LD (SCR4),A             ; SCR4 = spawn counter (1-based)
+GMMP:   LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        LD B,A
+        LD A,(MNUM)
+        CP B                    ; n vs counter
+        JP C,GMMX               ; counter > n: done
+        ; count MTAB entries eligible at this depth (MSEL = index)
+        XOR A
+        LD (MCNT),A
+        LD (MSEL),A
+GMMC:   LD A,(MSEL)
+        CP 26
+        JR NC,GMMK
+        CALL MTABIX
+        LD A,(HL)               ; dmin
+        LD B,A
+        LD A,(DEPTH)
+        CP B
+        JR C,GMMN               ; depth < dmin: no
+        INC HL
+        LD A,(HL)               ; dmax
+        LD B,A
+        LD A,(DEPTH)
+        CP B
+        JR C,GMMY               ; depth < dmax: eligible
+        JR Z,GMMY
+        JR GMMN                 ; depth > dmax: no
+GMMY:   LD A,(MCNT)
+        INC A
+        LD (MCNT),A
+GMMN:   LD A,(MSEL)
+        INC A
+        LD (MSEL),A
+        JR GMMC
+GMMK:   LD A,(MCNT)             ; pick = RAND(MCNT); walk again
+        LD C,A
+        LD B,0
+        CALL RANDN
+        LD (T1),A               ; T1 = pick
+        XOR A
+        LD (MSEL),A
+        LD (T2),A               ; T2 = eligible seen
+GMME:   LD A,(MSEL)
+        CP 26
+        JP NC,GMMX              ; safety
+        CALL MTABIX
+        LD A,(HL)               ; dmin
+        LD B,A
+        LD A,(DEPTH)
+        CP B
+        JR C,GMMEN
+        INC HL
+        LD A,(HL)               ; dmax
+        LD B,A
+        LD A,(DEPTH)
+        CP B
+        JR C,GMMEL
+        JR Z,GMMEL
+        JR GMMEN
+GMMEL:  LD A,(T1)
+        LD B,A
+        LD A,(T2)
+        CP B                    ; the pick-th eligible?
+        JR Z,GMMSEL
+        LD A,(T2)
+        INC A
+        LD (T2),A
+GMMEN:  LD A,(MSEL)
+        INC A
+        LD (MSEL),A
+        JR GMME
+GMMSEL:
+        LD A,(SCR4)             ; store MONST[SCR4-1]
+        DEC A
+        LD E,A
+        LD D,0
+        CALL MPTR2              ; HL = &MONST[4*(SCR4-1)] from E
+        PUSH HL                 ; save entry ptr
+        LD A,(MSEL)
+        LD (HL),A               ; type
+        INC HL
+        PUSH HL                 ; save hp slot ptr
+        LD A,(MSEL)
+        CALL MTABIX
+        INC HL
+        INC HL
+        LD A,(HL)               ; MTAB.hp
+        POP DE
+        LD (DE),A               ; entry hp
+GMMEC:  LD A,(RNUM)             ; cell: room RAND(RNUM), PIR
+        LD C,A
+        LD B,0
+        CALL RANDN
+        LD (KTH),A
+        CALL KROOM
+        CALL PIR
+        LD A,(X1)
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,GMMOK
+        LD A,(Y1)
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR Z,GMMEC              ; on the player: redraw
+GMMOK:  POP HL                  ; entry ptr
+        INC HL
+        INC HL
+        LD A,(X1)
+        LD (HL),A               ; x
+        INC HL
+        LD A,(Y1)
+        LD (HL),A               ; y
+        JP GMMP
+GMMX:   RET
 
 ; ---------------------------------------------------------------------------
 ; CARVER: carve the room whose slot is in SCR3 (ring = wall, inside floor).
@@ -1084,9 +1244,41 @@ GLYPH:
         JR NZ,GL1
         LD A,'@'
         JR GLX
-GL1:    LD HL,GOLDT
+GL1:    XOR A                  ; monster layer: living monster letters
+        LD (MCNT),A             ; MPTR clobbers E: count in RAM
+GLM2:   LD A,(MCNT)
+        CP 6
+        JR NC,GL2
+        LD A,(MCNT)
+        CALL MPTR               ; HL = &MONST[4*MCNT]
+        INC HL
+        LD A,(HL)               ; hp
+        OR A
+        JR Z,GLM4
+        INC HL
+        LD A,(HL)               ; x (B/C hold the glyph cell: use D)
+        LD D,A
+        LD A,(X1)
+        CP D
+        JR NZ,GLM4
+        INC HL
+        LD A,(HL)               ; y
+        LD D,A
+        LD A,(Y1)
+        CP D
+        JR NZ,GLM4
+        LD A,(MCNT)             ; matched: glyph = type + 'a'
+        CALL MPTR
+        LD A,(HL)
+        ADD A,'a'
+        JR GLX
+GLM4:   LD A,(MCNT)
+        INC A
+        LD (MCNT),A
+        JR GLM2
+GL2:    LD HL,GOLDT
         LD E,0
-GL2:    LD A,(HL)
+GLG:    LD A,(HL)
         CP 255
         JR Z,GL3
         CP B
@@ -1104,7 +1296,7 @@ GL3:    INC HL
         INC E
         LD A,E
         CP 10
-        JR C,GL2
+        JR C,GLG
 GL4:    CALL TERXY
         LD E,A
         LD D,0
@@ -1258,6 +1450,7 @@ WK1:    IN A,(C)
         CP $FE                  ; all 8 rows scanned
         JR NZ,WK1
         RET
+WAITEND:                        ; harness boundary: [WAITKEY, WAITEND)
 
 ; ===========================================================================
 ; CLS: fill the screen store with spaces ($20).
@@ -1288,6 +1481,535 @@ SETMSG:
         LD HL,MSG
         CALL STRCP0
         LD (HL),'$'
+        RET
+
+; ===========================================================================
+; Phase 2: monsters
+; ===========================================================================
+
+; MTABIX: HL = &MTAB[8*A]  (A = monster type 0..25)
+MTABIX:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL               ; HL = 8*type
+        LD DE,MTAB
+        ADD HL,DE
+        RET
+
+; MPTR: HL = &MONST[4*A]  (A = monster slot 0..5)
+MPTR:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL
+        ADD HL,HL               ; HL = 4*slot
+        LD DE,MONST
+        ADD HL,DE
+        RET
+
+; MPTR2: HL = &MONST[4*E]  (E = monster slot, index form)
+MPTR2:
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL
+        ADD HL,HL
+        LD DE,MONST
+        ADD HL,DE
+        RET
+
+; MLOOK: A = slot of living monster at (X1,Y1), or 255
+MLOOK:
+        XOR A
+        LD (SCR3),A
+ML1:    LD A,(MNUM)
+        LD B,A
+        LD A,(SCR3)
+        CP B
+        JP NC,ML9
+        LD A,(SCR3)
+        CALL MPTR
+        INC HL
+        LD A,(HL)               ; hp
+        OR A
+        JP Z,ML8
+        INC HL
+        LD A,(HL)               ; x
+        LD B,A
+        LD A,(X1)
+        CP B
+        JR NZ,ML8
+        INC HL
+        LD A,(HL)               ; y
+        LD B,A
+        LD A,(Y1)
+        CP B
+        JR NZ,ML8
+        LD A,(SCR3)
+        RET
+ML8:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP ML1
+ML9:    LD A,255
+        RET
+
+; MFREE: A = 0 if (X1,Y1) is free for a monster, else 1
+MFREE:
+        CALL TERXY
+        OR A
+        JR Z,MF1                ; void
+        CP 2
+        JR Z,MF1                ; wall
+        CALL MLOOK
+        CP 255
+        JR NZ,MF1               ; monster there
+        LD A,(X1)
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,MF2
+        LD A,(Y1)
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR NZ,MF2
+MF1:    LD A,1
+        RET
+MF2:    XOR A
+        RET
+
+; APPSTR: append 0-terminated string at DE to MSG (replacing its '$')
+APPSTR:
+        LD HL,MSG
+AS1:    LD A,(HL)
+        CP '$'
+        JR Z,AS2
+        INC HL
+        JR AS1
+AS2:    LD A,(DE)
+        OR A
+        JR Z,AS3
+        LD (HL),A
+        INC HL
+        INC DE
+        JR AS2
+AS3:    LD (HL),'$'
+        RET
+
+; APPNAME: append name of monster type A to MSG
+APPNAME:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL               ; HL = 2*type
+        LD DE,NTAB
+        ADD HL,DE               ; HL = &NTAB[2*type]
+        LD E,(HL)
+        INC HL
+        LD D,(HL)               ; DE = name ptr
+        JP APPSTR
+
+; MTURN: one monster turn for every living monster. Sign deltas chase,
+; adjacency (raw deltas -1..1) attacks, bats wander via W8 + COIN.
+MTURN:
+        XOR A
+        LD (MIDX),A
+MT1:    LD A,(MNUM)
+        LD B,A
+        LD A,(MIDX)
+        CP B                    ; carry iff MIDX < MNUM
+        JP NC,MTX
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD A,(HL)               ; hp
+        OR A
+        JP Z,MT8
+        INC HL
+        LD A,(HL)               ; x
+        LD (T1),A
+        INC HL
+        LD A,(HL)               ; y
+        LD (T2),A
+; dx = sign(PX - mx)
+        LD A,(PX)
+        LD B,A
+        LD A,(T1)
+        CP B                    ; A = mx, B = px
+        JR Z,MTZ1
+        JR C,MTDXP              ; mx < px
+        LD A,$FF
+        JR MTDYS
+MTDXP:  LD A,1
+        JR MTDYS
+MTZ1:   XOR A
+MTDYS:  LD (MDX),A
+; dy = sign(PY - my)
+        LD A,(PY)
+        LD B,A
+        LD A,(T2)
+        CP B
+        JR Z,MTZ2
+        JR C,MTDYP
+        LD A,$FF
+        JR MTDY2
+MTDYP:  LD A,1
+        JR MTDY2
+MTZ2:   XOR A
+MTDY2:  LD (MDY),A
+; adjacent? raw deltas 0/1/-1 on both axes
+        LD A,(T1)
+        LD B,A
+        LD A,(PX)
+        SUB B                   ; A = PX - mx
+        JR Z,MTA1
+        CP 1
+        JR Z,MTA1
+        CP $FF
+        JR Z,MTA1
+        JP MTMOV
+MTA1:   LD A,(T2)
+        LD B,A
+        LD A,(PY)
+        SUB B                   ; A = PY - my
+        JR Z,MTA2
+        CP 1
+        JR Z,MTA2
+        CP $FF
+        JR Z,MTA2
+        JP MTMOV
+MTA2:   JP MTATT
+MTMOV:  LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)               ; type
+        CALL MTABIX
+        LD (MTPTR),HL
+        LD BC,7
+        ADD HL,BC
+        LD A,(HL)               ; special
+        CP 3                    ; randwalk?
+        JR NZ,MTCHASE
+        CALL COIN
+        OR A
+        JR NZ,MTCHASE
+; wander: step in direction RAND(8) from W8
+        LD BC,8
+        CALL RANDN
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL               ; HL = 2*dir
+        LD DE,W8
+        ADD HL,DE
+        LD A,(HL)
+        LD (MDX),A
+        INC HL
+        LD A,(HL)
+        LD (MDY),A
+        LD A,(MDX)
+        LD B,A
+        LD A,(T1)
+        ADD A,B
+        LD (X1),A
+        LD A,(MDY)
+        LD B,A
+        LD A,(T2)
+        ADD A,B
+        LD (Y1),A
+        CALL MFREE
+        OR A
+        JR NZ,MT8
+        JR MTDOMOVE
+MTCHASE:
+        LD A,(MDX)
+        LD B,A
+        LD A,(T1)
+        ADD A,B
+        LD (X1),A
+        LD A,(MDY)
+        LD B,A
+        LD A,(T2)
+        ADD A,B
+        LD (Y1),A
+        CALL MFREE
+        OR A
+        JR Z,MTDOMOVE
+        LD A,(MDX)
+        LD B,A
+        LD A,(T1)
+        ADD A,B
+        LD (X1),A
+        LD A,(T2)
+        LD (Y1),A
+        CALL MFREE
+        OR A
+        JR Z,MTDOMOVE
+        LD A,(T1)
+        LD (X1),A
+        LD A,(MDY)
+        LD B,A
+        LD A,(T2)
+        ADD A,B
+        LD (Y1),A
+        CALL MFREE
+        OR A
+        JR NZ,MT8
+MTDOMOVE:
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        INC HL
+        LD A,(X1)
+        LD (HL),A
+        INC HL
+        LD A,(Y1)
+        LD (HL),A
+MT8:    LD A,(MIDX)
+        INC A
+        LD (MIDX),A
+        JP MT1
+MTX:    RET
+
+; MTATT: monster MIDX attacks the player (no armour/ring yet: threshold
+; is 10+LVL). Steal (special 1) zeroes gold and vanishes; drain (2) is
+; one STRC. Hit rolls come from MTAB: hit at +4, dmg at +5, special +7.
+MTATT:
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)               ; type
+        CALL MTABIX
+        LD (MTPTR),HL
+        LD BC,20
+        CALL RANDN
+        INC A
+        LD (T1),A               ; T1 = 1+RAND(20)
+        LD HL,(MTPTR)
+        LD BC,4
+        ADD HL,BC
+        LD A,(HL)               ; hit bonus (MTAB+4)
+        LD B,A
+        LD A,(T1)
+        ADD A,B
+        LD (T1),A               ; T1 = 1+RAND(20)+hit
+        LD A,(LVL)
+        ADD A,10
+        LD B,A
+        LD A,(T1)
+        CP B
+        JP C,MTMISS
+; hit: damage = 1+RAND(dmg)
+        LD HL,(MTPTR)
+        LD BC,5
+        ADD HL,BC
+        LD A,(HL)               ; dmg
+        LD C,A
+        LD B,0
+        CALL RANDN
+        INC A
+        LD (T1),A               ; damage
+        LD HL,(MTPTR)
+        LD BC,7
+        ADD HL,BC
+        LD A,(HL)               ; special
+        CP 1
+        JR Z,MTSTEAL
+        LD A,(T1)
+        LD B,A
+        LD A,(HP)
+        SUB B
+        JP C,MTDTH
+        JP Z,MTDTH
+        LD (HP),A
+        LD HL,(MTPTR)
+        LD BC,7
+        ADD HL,BC
+        LD A,(HL)               ; special
+        CP 2
+        JR NZ,MTHITMSG
+        LD A,(STRC)
+        CP 1
+        JR Z,MTWEAK
+        DEC A
+        LD (STRC),A
+MTWEAK: LD DE,M_WEAKER
+        CALL SETMSG
+        JP MT8
+MTHITMSG:
+        LD A,30
+        CALL BEEP               ; crude hit cue
+        LD DE,M_THE
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        LD DE,M_HITS
+        CALL APPSTR
+        JP MT8
+MTMISS: LD DE,M_THE
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        LD DE,M_MISSES
+        CALL APPSTR
+        JP MT8
+MTSTEAL:
+        XOR A
+        LD (GOLDL),A
+        LD (GOLDL+1),A
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD (HL),0               ; monster vanishes
+        LD DE,M_THE
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        LD DE,M_STOLE
+        CALL APPSTR
+        JP MT8
+MTDTH:  LD A,1
+        LD (DFLG),A
+        LD DE,M_YOUDIED
+        CALL SETMSG
+        JP MT8
+
+; PATTACK: player attacks monster slot A (no weapons yet: rolls are
+; 1+RAND(20)+LVL vs MTAB.arm, damage 1+RAND(STRC/2)).
+PATTACK:
+        LD (MIDX),A
+        LD BC,20
+        CALL RANDN
+        INC A
+        LD (T1),A               ; T1 = 1+RAND(20)
+        LD A,(LVL)
+        LD B,A
+        LD A,(T1)
+        ADD A,B
+        LD (T1),A               ; +LVL
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)               ; type
+        CALL MTABIX
+        LD (MTPTR),HL
+        LD BC,3
+        ADD HL,BC
+        LD A,(HL)               ; arm
+        LD B,A
+        LD A,(T1)
+        CP B
+        JP C,PMISS
+; hit: damage = 1+RAND(STRC/2)
+        LD A,30
+        CALL BEEP               ; crude hit cue
+        LD A,(STRC)
+        OR A
+        RRA
+        LD C,A
+        LD B,0
+        CALL RANDN
+        INC A
+        LD (T1),A               ; damage
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD A,(T1)
+        LD B,A
+        LD A,(HL)               ; hp
+        SUB B
+        JP C,PKILL
+        JR Z,PKILL
+        LD (HL),A               ; store remaining hp
+        LD DE,M_YHIT
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        CALL MTURN
+        RET
+PMISS:  LD DE,M_YMISS
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+        CALL MTURN
+        RET
+PKILL:  LD DE,M_YKILL
+        CALL KILLC
+        CALL MTURN
+        RET
+
+; KILLC: shared kill epilogue. DE = message prefix, MIDX = slot.
+; Marks the monster dead, adds MTAB exp, levels up at EXPL >= LVL*10.
+; The caller calls MTURN afterwards.
+KILLC:
+        CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+; exp += MTAB.exp (+6)
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL MTABIX
+        LD BC,6
+        ADD HL,BC
+        LD A,(HL)
+        LD C,A
+        LD B,0
+        LD HL,(EXPL)
+        ADD HL,BC
+        LD (EXPL),HL
+; level-up? EXPL >= LVL*10
+        LD DE,10
+        LD A,(LVL)
+        LD C,A
+        LD B,0
+        CALL MUL16              ; HL = LVL*10
+        LD B,H
+        LD C,L                  ; BC = threshold
+        LD HL,(EXPL)
+        OR A
+        SBC HL,BC
+        JR C,KNOLEV
+KLEV:   LD A,(LVL)
+        INC A
+        LD (LVL),A
+        LD A,(MAXHP)
+        ADD A,2
+        LD (MAXHP),A
+        LD (HP),A
+        LD DE,M_STRONGER
+        CALL SETMSG
+KNOLEV: LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD (HL),0               ; monster dead
+        RET
+
+; BEEP: A = duration; crude $FE-port toggle buzz. The Ace has no sound
+; chip: this is the documented simplified cue, pitch law is later polish.
+BEEP:
+        LD B,A
+BEEP1:  IN A,($FE)
+        OUT ($FE),A
+        DEC B
+        JR NZ,BEEP1
         RET
 
 ; ===========================================================================
@@ -1331,6 +2053,91 @@ M_STSLASH:
 M_STS:  DB " S:",0
 M_STG:  DB " G:",0
 M_STL:  DB " L:",0
+
+M_THE:  DB "the ",0
+M_HITS: DB " hits",0
+M_MISSES:
+        DB " misses",0
+M_YHIT: DB "you hit the ",0
+M_YMISS:
+        DB "you miss the ",0
+M_YKILL:
+        DB "you killed the ",0
+M_STRONGER:
+        DB "you feel stronger now",0
+M_WEAKER:
+        DB "you feel weaker now",0
+M_STOLE:
+        DB " stole your gold",0
+M_YOUDIED:
+        DB "you died",0
+M_SCORE:
+        DB " score: ",0
+MTAB:   DB 4,7,8,13,1,3,4,0    ; a aquator
+        DB 1,4,2,12,0,2,1,3    ; b bat (randwalk)
+        DB 5,12,10,13,2,5,6,0  ; c centaur
+        DB 22,26,30,18,6,14,40,0
+                                ; d dragon
+        DB 1,3,2,9,0,2,1,0     ; e emu
+        DB 7,13,12,14,2,6,7,0  ; f flytrap
+        DB 16,26,25,17,5,12,22,0
+                                ; g griffin
+        DB 1,5,5,10,1,4,2,0    ; h hobgoblin
+        DB 18,26,24,17,5,11,20,0
+                                ; i stalker
+        DB 1,3,2,8,0,2,1,0     ; j jackal
+        DB 1,3,4,8,0,3,1,0     ; k kobold
+        DB 3,8,3,12,0,1,3,1    ; l leprechaun (steal)
+        DB 4,9,6,13,1,3,4,0    ; m mimic
+        DB 5,10,5,12,1,3,5,1   ; n nymph (steal)
+        DB 1,4,5,9,1,4,2,0     ; o orc
+        DB 10,16,12,14,2,6,8,0 ; p phantom
+        DB 8,14,10,14,2,6,8,0  ; q quasit
+        DB 6,12,8,13,2,5,5,2   ; r rattlesnake (drain)
+        DB 1,6,3,10,0,3,1,0    ; s snake
+        DB 8,16,15,14,3,7,9,0  ; t troll
+        DB 12,20,18,15,3,8,12,0
+                                ; u umber hulk
+        DB 14,22,20,16,4,9,15,0
+                                ; v vampire
+        DB 14,22,14,15,3,7,11,0
+                                ; w wraith
+        DB 16,26,22,16,4,10,18,0
+                                ; x xorn
+        DB 10,18,16,15,3,8,12,0
+                                ; y yeti
+        DB 2,8,8,11,1,5,4,0    ; z zombie
+W8:     DB $FF,0,1,0,$FF,$FF,1,$FF,$FF,1,1,1,0,$FF,0,1
+NTAB:   DW N_AQU,N_BAT,N_CEN,N_DRA,N_EMU,N_FLY,N_GRI,N_HOB
+        DW N_STA,N_JAC,N_KOB,N_LEP,N_MIM,N_NYM,N_ORC,N_PHA
+        DW N_QUA,N_RAT,N_SNA,N_TRO,N_UMB,N_VAM,N_WRA,N_XOR
+        DW N_YET,N_ZOM
+N_AQU:  DB "aquator",0
+N_BAT:  DB "bat",0
+N_CEN:  DB "centaur",0
+N_DRA:  DB "dragon",0
+N_EMU:  DB "emu",0
+N_FLY:  DB "flytrap",0
+N_GRI:  DB "griffin",0
+N_HOB:  DB "hobgoblin",0
+N_STA:  DB "stalker",0
+N_JAC:  DB "jackal",0
+N_KOB:  DB "kobold",0
+N_LEP:  DB "leprechaun",0
+N_MIM:  DB "mimic",0
+N_NYM:  DB "nymph",0
+N_ORC:  DB "orc",0
+N_PHA:  DB "phantom",0
+N_QUA:  DB "quasit",0
+N_RAT:  DB "rattlesnake",0
+N_SNA:  DB "snake",0
+N_TRO:  DB "troll",0
+N_UMB:  DB "umber hulk",0
+N_VAM:  DB "vampire",0
+N_WRA:  DB "wraith",0
+N_XOR:  DB "xorn",0
+N_YET:  DB "yeti",0
+N_ZOM:  DB "zombie",0
 
 ; ===========================================================================
 ; RAM cells (tests resolve these via the assembler symbol table)
@@ -1376,7 +2183,16 @@ REMC:   DS 1
 CNTM:   DS 1
 GOLDT:  DS 30                   ; 10 piles x (x,y,val); x=255 = absent
 ROOMT:  DS 45                   ; 9 rooms x (x,y,w,h,present)
+MONST:  DS 24                   ; 6 slots x (type,hp,x,y); hp 0 = dead
+MIDX:   DS 1                    ; monster loop/attack slot index
+MDX:    DS 1                    ; current monster sign dx
+MDY:    DS 1                    ; current monster sign dy
+MNUM:   DS 1                    ; monsters on this level
+MCNT:   DS 1                    ; spawn: eligible type count
+MSEL:   DS 1                    ; spawn: table scan index
+MTPTR:  DS 2                    ; current MTAB row
+DFLG:   DS 1                    ; death flag (1 -> death screen)
 MAP:    DS 630                  ; 21 rows x 30 cols terrain
-MSG:    DS 34                   ; message buffer ('$'-terminated)
+MSG:    DS 40                   ; message buffer ('$'-terminated)
 
         END
