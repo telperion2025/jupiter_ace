@@ -80,6 +80,7 @@ SPIN3:  LD (HL),A
         JR NZ,SPIN3
         XOR A
         LD (SLP),A              ; phase 3b: frozen-monster turns
+        LD (TURN),A             ; phase 5: turn counter (regen)
         LD A,200
         LD (HUNG),A             ; phase 3b: hunger counter (0 = starving)
         LD DE,M_WELCOME
@@ -212,6 +213,9 @@ DMOVE:
         LD (PY),A
         CALL TAKEGOLD
         CALL TAKEITM
+        CALL TRIG               ; phase 5: trap on this cell?
+        OR A
+        RET NZ                  ; trap door: new level, no monster turn
         CALL MTURN
         RET
 DMATT:  CALL PATTACK
@@ -241,6 +245,12 @@ GMR:    LD (HL),0
         INC HL
         DEC B
         JR NZ,GMR
+        LD HL,TRAPT             ; phase 5: traps do not persist either
+        LD B,32
+GMT1:   LD (HL),255
+        INC HL
+        DEC B
+        JR NZ,GMT1
         LD HL,ITMT              ; items do not persist across levels
         LD B,18
 GMI:    LD (HL),255
@@ -648,7 +658,7 @@ GMIP:   LD A,(SCR4)
         LD B,A
         LD A,(ICNT)
         CP B
-        JP C,GMIX               ; counter > n: done
+        JP C,GTRPB              ; done: fall into the trap section
         LD BC,19
         CALL RANDN
         LD (MSEL),A             ; item type (0..18; amulet never spawns)
@@ -695,6 +705,73 @@ GMIOK:  LD A,(ISLT)
         LD A,(Y1)
         LD (HL),A
 GMISK:  JP GMIP
+; phase 5 traps (GMIX path, like CP/M: the item loop falls through):
+GTRPB:                         ; n = 1+RAND(2) traps per level,
+                                ; type = 1+RAND(2) (1 dart, 2 door),
+; 2 trap door), first free of 8 slots, cell like the item spawn
+; (PIR of room RAND(RNUM), redrawn while it lands on the player)
+        LD BC,2
+        CALL RANDN
+        INC A
+        LD (ICNT),A             ; trap count
+        XOR A
+        LD (SCR4),A
+GTRP:   LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        LD B,A
+        LD A,(ICNT)
+        CP B
+        JP C,GMIX               ; counter > n: done
+        LD BC,2
+        CALL RANDN
+        INC A
+        LD (MSEL),A             ; trap type (1 dart, 2 door)
+        XOR A
+        LD (ISLT),A
+GTR1:   LD A,(ISLT)
+        CP 8
+        JR NC,GTRK              ; no free slot: skip this trap
+        LD A,(ISLT)
+        CALL TRPTR
+        LD A,(HL)               ; x (offset 0, unlike ITMT)
+        CP 255
+        JR Z,GTRC               ; free slot: draw a cell
+        LD A,(ISLT)
+        INC A
+        LD (ISLT),A
+        JP GTR1
+GTRC:   LD A,(RNUM)
+        LD C,A
+        LD B,0
+        CALL RANDN
+        LD (KTH),A
+        CALL KROOM
+        CALL PIR                ; X1,Y1
+        LD A,(X1)
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,GTROK
+        LD A,(Y1)
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR Z,GTRC               ; on the player: redraw
+GTROK:  LD A,(ISLT)
+        CALL TRPTR
+        LD A,(X1)
+        LD (HL),A               ; row.x
+        INC HL
+        LD A,(Y1)
+        LD (HL),A               ; row.y
+        INC HL
+        LD A,(MSEL)
+        LD (HL),A               ; row.type
+        INC HL
+        XOR A
+        LD (HL),A               ; row.found = 0
+GTRK:   JP GTRP
 GMIX:   RET
 
 ; ---------------------------------------------------------------------------
@@ -1359,6 +1436,18 @@ FRST:                                   ; row 23 ($22E0) follows
         LD C,A
         LD B,0
         CALL PR16B
+        LD DE,M_STE             ; phase 5: E:exp on the status row
+        CALL STRCP0
+        LD (DSTE),HL            ; save the row cursor (PR16B-loads-HL)
+        LD A,(EXPL)
+        LD C,A
+        LD A,(EXPL+1)
+        LD B,A
+        LD HL,(DSTE)
+        CALL PR16B
+        LD A,H                  ; overflow guard: past $2300 the row is
+        CP $23                  ; full: never pad backwards into row 0
+        JR Z,FRR
         LD A,L                  ; pad the status row to col 32
         NEG
         JR Z,FRR
@@ -1481,6 +1570,34 @@ GL3:    INC HL
         LD A,E
         CP 10
         JR C,GLG
+; phase 5: discovered traps render '^' (after gold, before terrain)
+GLT:    XOR A
+        LD (MCNT),A
+GLT1:   LD A,(MCNT)
+        CP 8
+        JR NC,GL4
+        LD A,(MCNT)
+        CALL TRPTR
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,GLT2
+        CP B
+        JR NZ,GLT2
+        INC HL
+        LD A,(HL)               ; y
+        CP C
+        JR NZ,GLT2
+        INC HL
+        INC HL
+        LD A,(HL)               ; found
+        OR A
+        JR Z,GLT2               ; hidden: terrain shows
+        LD A,'^'
+        JP GLX
+GLT2:   LD A,(MCNT)
+        INC A
+        LD (MCNT),A
+        JP GLT1
 GL4:    CALL TERXY
         LD E,A
         LD D,0
@@ -1805,12 +1922,41 @@ APPNAME:
 MTURN:
         XOR A
         LD (MIDX),A
+; phase 5 regen: every 4th turn heal 1 hp (up to MAXHP); not when dead
+        LD A,(TURN)
+        INC A
+        LD (TURN),A
+        AND 3
+        JR NZ,MTR1
+        LD A,(DFLG)
+        OR A
+        JR NZ,MTR1
+        LD A,(HP)
+        LD B,A
+        LD A,(MAXHP)
+        CP B
+        JR C,MTR1               ; MAXHP < HP: clamp already, no regen
+        JR Z,MTR1               ; full
+        LD A,(HP)
+        INC A
+        LD (HP),A
+MTR1:
 ; hunger (phase 3b): tick HUNG each turn; at zero, starve
         LD A,(HUNG)
         OR A
         JR Z,MTSH
         DEC A
         LD (HUNG),A
+; phase 5 hunger warnings at HUNG == 100 / 50
+        CP 100
+        JR NZ,MTHW1
+        LD DE,M_HUNGRY
+        CALL SETMSG
+        JP MTSL
+MTHW1:  CP 50
+        JR NZ,MTSL
+        LD DE,M_WEAK
+        CALL SETMSG
         JP MTSL
 MTSH:   LD A,(HP)               ; starving: 1 HP per turn
         DEC A
@@ -3246,6 +3392,87 @@ WELC2:  LD A,(DEPTH)
         LD (HL),'$'
         RET
 
+; TRIG (phase 5): fire the trap on (PX,PY) if any. Dart: 1+RAND(6)
+; damage (death via the DFLG path, hp clamped to 0). Trap door:
+; DEPTH+1 and GENMAP, no monster turn (like descending). Returns A = 1
+; when the level was regenerated, else 0.
+TRIG:
+        XOR A
+        LD (MCNT),A
+TRI1:   LD A,(MCNT)
+        CP 8
+        JR NC,TRI9
+        LD A,(MCNT)
+        CALL TRPTR
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,TRI2
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,TRI2
+        INC HL
+        LD A,(HL)               ; y
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR NZ,TRI2
+        INC HL
+        LD A,(HL)               ; type
+        LD (T1),A
+        INC HL
+        LD (HL),1               ; mark discovered
+        LD A,(T1)
+        CP 2
+        JR Z,TRID
+        LD BC,6                 ; dart
+        CALL RANDN
+        INC A
+        LD B,A                  ; B = damage
+        LD A,(HP)
+        SUB B
+        JR C,TRITH
+        JR Z,TRITH
+        LD (HP),A
+        LD DE,M_DART
+        CALL SETMSG
+        XOR A
+        RET
+TRITH:  XOR A
+        LD (HP),A               ; hp = 0
+        LD A,1
+        LD (DFLG),A
+        LD DE,M_YOUDIED
+        CALL SETMSG
+        XOR A
+        RET
+TRID:   LD A,(DEPTH)
+        INC A
+        LD (DEPTH),A
+        CALL GENMAP
+        LD DE,M_TRAPDOOR
+        CALL SETMSG
+        LD A,1
+        RET
+TRI2:   LD A,(MCNT)
+        INC A
+        LD (MCNT),A
+        JP TRI1
+TRI9:   XOR A
+        RET
+
+; TRPTR: HL = &TRAPT[4*A]  (A = trap slot 0..7)
+TRPTR:
+        LD E,A
+        LD D,0
+        LD HL,0
+        ADD HL,DE
+        ADD HL,HL
+        ADD HL,HL
+        LD DE,TRAPT
+        ADD HL,DE
+        RET
+
 ; ===========================================================================
 ; Tables
 ; ===========================================================================
@@ -3329,6 +3556,12 @@ M_NOWUP:
         DB "there is nothing up there",0
 M_WIN:
         DB "you escaped with the amulet of yendor",0
+M_TRAPDOOR:
+        DB "you fell through a trap door",0
+M_DART: DB "a dart hits you",0
+M_HUNGRY:
+        DB "you are starting to feel hungry",0
+M_WEAK: DB "you feel weak with hunger",0
 ; item glyph by ITAB kind 1..8: ) [ ! ? / = % "
 GTABI:  DB ')','[','!',63,47,61,37,34  ; kind 1..8: ) [ ! ? / = % "
 ITAB:   DB 1,0,1,0             ; mace
@@ -3388,6 +3621,7 @@ M_STSLASH:
 M_STS:  DB " S:",0
 M_STG:  DB " G:",0
 M_STL:  DB " L:",0
+M_STE:  DB " E:",0
 
 M_THE:  DB "the ",0
 M_HITS: DB " hits",0
@@ -3533,6 +3767,8 @@ RING:   DS 1                    ; worn ring type (255 = none)
 ITMT:   DS 18                   ; 6 floor items x (type,x,y); x=255 off
 INVT:   DS 8                    ; pack: 8 item types, 255 = empty
 ICNT:   DS 1                    ; item spawn count
+TURN:   DS 1                    ; turn counter (phase 5 regen)
+TRAPT:  DS 32                   ; 8 traps x (x,y,type,found); x=255 off
 ISLT:   DS 1                    ; item spawn floor-slot scan
 BITEM:  DS 1                    ; scratch: selected/working item type
 BSTAT:  DS 1                    ; scratch: best-stat scan / potion code

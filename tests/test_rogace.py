@@ -111,6 +111,7 @@ class Twin:
         self.inv = False                    # inventory screen showing
         self.pending = None                 # 'w'/'o'/'f' awaiting a letter
         self.dead = False
+        self.turn = 0                     # phase 5: regen counter
         self.scored = False
         self.genmap()
 
@@ -135,6 +136,7 @@ class Twin:
         self.goldt = []
         self.mon = []
         self.items = [None] * 6
+        self.traps = [None] * 8
         self.slp = 0
         for s in range(9):
             if s > 0 and self.rand(8) == 7:
@@ -269,6 +271,24 @@ class Twin:
                     break
             self.items[slot] = [t, x, y]
 
+        # phase 5 traps: n = 1+RAND(2), type 1+RAND(2) (1 dart,
+        # 2 trap door), first free of 8 slots (rogace.asm GTRP block)
+        n = 1 + self.rand(2)
+        for _ in range(n):
+            t = 1 + self.rand(2)
+            slot = next((i for i in range(8)
+                         if self.traps[i] is None), None)
+            if slot is None:               # no free slot: skip trap
+                continue
+            while True:
+                kth = self.rand(len(rooms))
+                rx, ry, rw, rh = self.slot_rooms[rooms[kth]]
+                x = rx + 1 + self.rand(rw - 2)
+                y = ry + 1 + self.rand(rh - 2)
+                if (x, y) != (self.px, self.py):
+                    break
+            self.traps[slot] = [x, y, t, 0]
+
     # ---- monster helpers ----
     def monster_at(self, x, y):
         for m in self.mon:
@@ -293,9 +313,18 @@ class Twin:
 
     def mturn(self):
         """One monster turn for every living monster (rogace.asm MTURN)."""
+        # phase 5 regen: every 4th turn heal 1 hp (up to maxhp)
+        self.turn += 1
+        if (self.turn % 4 == 0 and not self.dead
+                and self.hp < self.maxhp):
+            self.hp += 1
         # hunger (phase 3b): tick each turn; at zero, starve
         if self.hung > 0:
             self.hung -= 1
+            if self.hung == 100:         # phase 5 warnings
+                self.msg = "you are starting to feel hungry"
+            elif self.hung == 50:
+                self.msg = "you feel weak with hunger"
         else:
             self.hp -= 1
             if self.hp == 0:
@@ -396,6 +425,9 @@ class Twin:
         for (gx, gy, val) in self.goldt:
             if (gx, gy) == (x, y):
                 return ','
+        for tr in self.traps:            # phase 5: discovered traps
+            if tr is not None and tr[0] == x and tr[1] == y and tr[3]:
+                return '^'
         return self.GTAB[self.map[y][x]]
 
     def screen(self):
@@ -415,9 +447,9 @@ class Twin:
             rows.append(" " + "".join(self.glyph(x, y) for x in range(30))
                         + " ")
         rows.append(" " * 32)
-        status = ("F:%d H:%d/%d S:%d G:%d L:%d"
+        status = ("F:%d H:%d/%d S:%d G:%d L:%d E:%d"
                   % (self.depth, self.hp, self.maxhp,
-                     self.strc, self.gold, self.lvl))
+                     self.strc, self.gold, self.lvl, self.expl))
         rows.append(status.ljust(32)[:32])
         return rows
 
@@ -643,6 +675,25 @@ class Twin:
                     if ITAB[self.pack[free]][0] == 5:    # wand: charges
                         self.waux[free] = 4 + self.rand(5)
                     self.msg = "you found a " + INAMES[self.pack[free]]
+            # phase 5 trap (rogace.asm TRIG): dart or trap door
+            for tr in self.traps:
+                if (tr is not None and tr[0] == self.px
+                        and tr[1] == self.py):
+                    tr[3] = 1                      # discovered
+                    if tr[2] == 2:                  # trap door: new level
+                        self.depth += 1
+                        self.genmap()
+                        self.msg = "you fell through a trap door"
+                        return True                 # no monster turn
+                    dmg = 1 + self.rand(6)          # dart
+                    self.hp -= dmg
+                    if self.hp <= 0:
+                        self.hp = 0
+                        self.dead = True
+                        self.msg = "you died"
+                    else:
+                        self.msg = "a dart hits you"
+                    break
             self.mturn()
             return True
         return False
@@ -1224,14 +1275,19 @@ class RogAce(unittest.TestCase):
 
     def test_pickup(self):
         found = None
-        for seed in range(1, 30):
-            tw = Twin(seed=seed)
-            r = self.plan_item(tw)
-            if r and 3 <= len(r[0]) <= 25:
-                found = (seed, tw, r[0])
+        for seed in range(1, 60):
+            scratch = Twin(seed=seed)
+            r = self.plan_item(scratch)
+            if not (r and 3 <= len(r[0]) <= 25):
+                continue
+            for ch in r[0]:        # traps/monsters can block the walk
+                scratch.apply(ch)
+            if (not scratch.dead and scratch.depth == 1
+                    and any(p is not None for p in scratch.pack)):
+                found = (seed, r[0])
                 break
-        self.assertIsNotNone(found, "no short item walk in seeds 1..30")
-        seed, tw, path = found
+        self.assertIsNotNone(found, "no clean item walk in seeds 1..59")
+        seed, path = found
         g, tw2 = Game(seed=seed), Twin(seed=seed)
         for ch in path:
             g.key(ch)
@@ -1244,14 +1300,21 @@ class RogAce(unittest.TestCase):
 
     def test_pack_full(self):
         found = None
-        for seed in range(1, 30):
-            tw = Twin(seed=seed)
-            r = self.plan_item(tw)
-            if r and 2 <= len(r[0]) <= 25:
-                found = (seed, tw, r[0])
+        for seed in range(1, 60):
+            scratch = Twin(seed=seed)
+            r = self.plan_item(scratch)
+            if not (r and 2 <= len(r[0]) <= 25):
+                continue
+            for i in range(8):
+                scratch.pack[i] = 0      # pre-filled: no room
+            for ch in r[0]:
+                scratch.apply(ch)
+            if (not scratch.dead and scratch.depth == 1
+                    and scratch.msg == "your pack is full"):
+                found = (seed, r[0])
                 break
-        self.assertIsNotNone(found)
-        seed, tw, path = found
+        self.assertIsNotNone(found, "no clean pack-full walk")
+        seed, path = found
         g, tw2 = Game(seed=seed), Twin(seed=seed)
         for i in range(8):                      # pack pre-filled: no room
             self.give(g, tw2, i, 0)             # maces everywhere
@@ -1389,7 +1452,18 @@ class RogAce(unittest.TestCase):
     # Phase 3b: scrolls, wands, rings, food + hunger
     # ------------------------------------------------------------------
     def test_scroll_teleport(self):
-        g, tw = Game(seed=1), Twin(seed=1)
+        seed = None
+        for s in range(1, 40):
+            scratch = Twin(seed=s)
+            scratch.pack[0] = 12
+            scratch.apply("r")
+            scratch.apply("a")
+            if (not scratch.dead and scratch.depth == 1
+                    and scratch.msg == "you feel a wrenching sensation"):
+                seed = s
+                break
+        self.assertIsNotNone(seed)
+        g, tw = Game(seed=seed), Twin(seed=seed)
         self.give(g, tw, 0, 12)                 # scroll of teleportation
         old = (tw.px, tw.py)
         g.select_press("r", "a")
@@ -1409,7 +1483,8 @@ class RogAce(unittest.TestCase):
         tw.apply("a")
         self.compare_frame(g, tw)
         self.assertEqual(g.cell8("SLP"), tw.slp)
-        self.assertGreaterEqual(tw.slp, 3)
+        self.assertTrue(2 <= tw.slp <= 4,
+                        "SLP after the read turn: 3+RAND(3) - 1")
         self.assertEqual(g.screen()[0].strip(),
                          "the monsters fall asleep")
         # frozen: a rest turn ticks the counter and skips monsters
@@ -1708,6 +1783,164 @@ class RogAce(unittest.TestCase):
         # no stairs on level 26 (the amulet is the way out)
         self.assertFalse(any(c == 5 for row in tw.map for c in row))
         self.compare_frame(g, tw)              # amulet glyph '"' visible
+
+    # -- phase 5: traps, regen, hunger warnings, status exp ------------
+
+    def trap_bytes(self, g, tw):
+        a = g.sym["trapt"]
+        data = [g.m.bus.read(a + i) for i in range(32)]
+        twin = []
+        for tr in tw.traps:
+            twin.extend(tr if tr is not None else [255] * 4)
+        return data, twin
+
+    def test_trap_spawn_vs_twin(self):
+        for seed in (1, 2, 3, 4, 5):
+            g, tw = Game(seed=seed), Twin(seed=seed)
+            data, twin = self.trap_bytes(g, tw)
+            self.assertEqual(data, twin, "seed %d: %r vs %r"
+                             % (seed, data, twin))
+
+    def plan_trap(self, tw, kind=None, limit=60):
+        """BFS from the player to the nearest trap (optionally by type)."""
+        cands = [(tr[0], tr[1]) for tr in tw.traps
+                 if tr is not None and (kind is None or tr[2] == kind)]
+        if not cands:
+            return None
+        target = set(cands)
+        start = (tw.px, tw.py)
+        q = deque([(start, [])])
+        seen = {start}
+        while q:
+            (x, y), path = q.popleft()
+            if (x, y) in target:
+                return path
+            if len(path) >= limit:
+                return None
+            for key, (dx, dy) in (("h", (-1, 0)), ("l", (1, 0)),
+                                  ("k", (0, -1)), ("j", (0, 1)),
+                                  ("y", (-1, -1)), ("u", (1, -1)),
+                                  ("b", (-1, 1)), ("n", (1, 1))):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < tw.MAPW and 0 <= ny < tw.MAPH and \
+                        tw.map[ny][nx] not in (0, 2) and \
+                        (nx, ny) not in seen:
+                    seen.add((nx, ny))
+                    q.append(((nx, ny), path + [key]))
+        return None
+
+    def test_dart_trap(self):
+        found = None
+        for seed in range(1, 40):
+            scratch = Twin(seed=seed)
+            path = self.plan_trap(scratch, kind=1)
+            if not (path and 1 <= len(path) <= 20):
+                continue
+            hp0 = scratch.hp
+            for ch in path:
+                scratch.apply(ch)
+            if (not scratch.dead and scratch.depth == 1
+                    and scratch.msg == "a dart hits you"
+                    and scratch.hp < hp0):
+                found = (seed, path, hp0)
+                break
+        self.assertIsNotNone(found, "no clean dart walk in seeds 1..39")
+        seed, path, hp0 = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].strip(), "a dart hits you")
+        self.assertLess(tw.hp, hp0)
+        # discovered: step off the trap (player glyph wins while on it),
+        # then the '^' glyph marks the cell
+        inv = {"h": "l", "l": "h", "k": "j", "j": "k", "y": "n",
+               "u": "b", "b": "u", "n": "y"}
+        tx, ty = tw.px, tw.py
+        back = inv[path[-1]]
+        g.key(back)
+        tw.apply(back)
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[1 + ty][1 + tx], "^")
+        data, twin = self.trap_bytes(g, tw)
+        self.assertEqual(data, twin)
+
+    def test_trap_door(self):
+        found = None
+        for seed in range(1, 40):
+            scratch = Twin(seed=seed)
+            path = self.plan_trap(scratch, kind=2)
+            if not (path and 1 <= len(path) <= 20):
+                continue
+            for ch in path:
+                scratch.apply(ch)
+            if (not scratch.dead and scratch.depth == 2
+                    and scratch.msg == "you fell through a trap door"):
+                found = (seed, path)
+                break
+        self.assertIsNotNone(found, "no clean trap-door walk")
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("DEPTH"), 2)
+        self.assertEqual(g.screen()[0].strip(),
+                         "you fell through a trap door")
+        # the new level has fresh traps
+        data, twin = self.trap_bytes(g, tw)
+        self.assertEqual(data, twin)
+
+    def test_regen(self):
+        found = None
+        for seed in range(1, 30):
+            scratch = Twin(seed=seed)
+            scratch.hp = 6
+            for _ in range(8):        # 8 rest turns: no damage taken?
+                scratch.apply("s")
+                if scratch.hp < 6:
+                    break
+            if not scratch.dead and scratch.hp >= 8:
+                found = seed
+                break
+        self.assertIsNotNone(found, "no safe rest seed")
+        g, tw = Game(seed=found), Twin(seed=found)
+        g.poke8("HP", 6)
+        tw.hp = 6
+        for _ in range(8):
+            g.key("s")
+            tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.cell8("HP"), 8)     # +1 at turns 4 and 8
+        self.assertEqual(tw.turn, 8)
+
+    def test_hunger_warnings(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        g.poke8("HUNG", 101)
+        tw.hung = 101
+        g.key("s")
+        tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].strip(),
+                         "you are starting to feel hungry")
+        g.poke8("HUNG", 51)
+        tw.hung = 51
+        g.key("s")
+        tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].strip(),
+                         "you feel weak with hunger")
+
+    def test_status_exp(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        g.poke16("EXPL", 1234)
+        tw.expl = 1234
+        g.key("s")                       # any turn redraws the status
+        tw.apply("s")
+        self.compare_frame(g, tw)
+        self.assertIn("E:1234", g.screen()[23])
 
     def test_level_persistence(self):
         found = None
