@@ -122,6 +122,10 @@ DISPATCH:
         JP Z,DRING
         CP 'e'                  ; eat food
         JP Z,DEAT
+        CP 'g'                  ; descend [Ace deviation: CP/M '>']
+        JP Z,DDESCEND
+        CP 'a'                  ; ascend [Ace deviation: CP/M '<']
+        JP Z,DASCEND
         CP ' '                  ; SPACE: rest (a turn)
         JR Z,DREST
         CP 's'                  ; S key: rest
@@ -237,7 +241,14 @@ GMR:    LD (HL),0
         INC HL
         DEC B
         JR NZ,GMR
+        LD HL,ITMT              ; items do not persist across levels
+        LD B,18
+GMI:    LD (HL),255
+        INC HL
+        DEC B
+        JR NZ,GMI
         XOR A
+        LD (SLP),A              ; sleeping monsters stay on the old level
         LD (RNUM),A
         LD A,255
         LD (SCR3),A             ; SCR3 = slot, running -1
@@ -408,8 +419,30 @@ GMS0:   XOR A
         LD (KTH),A
 GMS1:   CALL KROOM              ; T3 = slot of that room
         CALL PIR                ; X1,Y1 = interior cell
-        CALL MADDR
+        LD A,(DEPTH)
+        CP 26
+        JR NZ,GMS2
+; depth 26: the amulet of Yendor (type 19) lies here, no stairs.
+; ITMT was cleared in the GENMAP head: the first free slot is used.
+        XOR A
+        LD (SCR3),A
+GMA1:   LD A,(SCR3)
+        CP 6
+        JP NC,GMSG              ; no free slot (cannot happen here)
+        LD A,(SCR3)
+        CALL ITPTR
+        LD A,19
+        LD (HL),A               ; type
+        INC HL
+        LD A,(X1)
+        LD (HL),A
+        INC HL
+        LD A,(Y1)
+        LD (HL),A
+        JP GMSG                 ; the cell stays floor: no stairs write
+GMS2:   CALL MADDR
         LD (HL),5               ; stairs
+GMSG:
         ; gold: n = 4+RAND(5) piles
         LD BC,5
         CALL RANDN
@@ -1355,8 +1388,10 @@ GLYPH:
         JP GLX
 GL1:    XOR A                  ; monster layer: living monster letters
         LD (MCNT),A             ; MPTR clobbers E: count in RAM
-GLM2:   LD A,(MCNT)
-        CP 6
+GLM2:   LD A,(MNUM)             ; scan only live slots: stale rows
+        LD D,A                  ; from a previous level must stay hidden
+        LD A,(MCNT)             ; (CP/M GLM1: MCNT >= MNUM -> terrain)
+        CP D
         JR NC,GL2
         LD A,(MCNT)
         CALL MPTR               ; HL = &MONST[4*MCNT]
@@ -3123,6 +3158,94 @@ DENP:   LD DE,M_NOFOOD
         CALL SETMSG
         RET
 
+; DDESCEND: 'g' - descend if standing on the stairs (terrain 5)
+; [Ace deviation: CP/M '>']. DEPTH+1, GENMAP regenerates the level from
+; the continuing PRNG stream; stats, gold, pack, weapon, armour, ring,
+; wand charges and hunger persist. No monster turn.
+DDESCEND:
+        LD A,(PX)
+        LD (X1),A
+        LD A,(PY)
+        LD (Y1),A
+        CALL TERXY
+        CP 5
+        JR NZ,DNOSTAIRS         ; not on the stairs
+        LD A,(DEPTH)
+        INC A
+        LD (DEPTH),A
+        CALL GENMAP
+        CALL WELC
+        RET
+DNOSTAIRS:
+        LD DE,M_NOSTAIRS
+        CALL SETMSG
+        RET
+
+; DASCEND: 'a' - ascend from the stairs [Ace deviation: CP/M '<'].
+; From depth 1: WIN with the amulet in the pack (DFLG=2, the DDEATH
+; path renders the win frame + score line); without it "there is
+; nothing up there". Deeper: DEPTH-1, GENMAP, welcome message.
+DASCEND:
+        LD A,(PX)
+        LD (X1),A
+        LD A,(PY)
+        LD (Y1),A
+        CALL TERXY
+        CP 5
+        JR NZ,DNOSTAIRS
+        LD A,(DEPTH)
+        CP 1
+        JR NZ,DAS2
+        CALL HASAMU
+        OR A
+        JR Z,DAS3
+        LD DE,M_WIN             ; carrying the amulet: victory
+        CALL SETMSG
+        LD A,2
+        LD (DFLG),A
+        RET
+DAS3:   LD DE,M_NOWUP
+        CALL SETMSG
+        RET
+DAS2:   LD A,(DEPTH)
+        DEC A
+        LD (DEPTH),A
+        CALL GENMAP
+        CALL WELC
+        RET
+
+; HASAMU: A = 1 if the pack holds the amulet (item type 19).
+HASAMU:
+        LD HL,INVT
+        LD B,8
+HA1:    LD A,(HL)
+        CP 19
+        JR Z,HA2
+        INC HL
+        DEC B
+        JR NZ,HA1
+        XOR A
+        RET
+HA2:    LD A,1
+        RET
+
+; WELC: "welcome to level " + DEPTH (decimal), into MSG.
+WELC:
+        LD DE,M_WELC2
+        CALL SETMSG
+        LD HL,MSG
+WELC1:  LD A,(HL)
+        CP '$'
+        JR Z,WELC2
+        INC HL
+        JR WELC1
+WELC2:  LD A,(DEPTH)
+        LD C,A
+        LD B,0
+        CALL PR16B
+        LD (HL),'$'
+        RET
+
 ; ===========================================================================
 ; Tables
 ; ===========================================================================
@@ -3198,6 +3321,14 @@ M_EAT:
         DB "that tasted delicious",0
 M_FAINTE:
         DB "you faint from hunger",0
+M_NOSTAIRS:
+        DB "you see no stairs here",0
+M_WELC2:
+        DB "welcome to level ",0
+M_NOWUP:
+        DB "there is nothing up there",0
+M_WIN:
+        DB "you escaped with the amulet of yendor",0
 ; item glyph by ITAB kind 1..8: ) [ ! ? / = % "
 GTABI:  DB ')','[','!',63,47,61,37,34  ; kind 1..8: ) [ ! ? / = % "
 ITAB:   DB 1,0,1,0             ; mace
@@ -3409,6 +3540,7 @@ HUNG:   DS 1                    ; hunger counter (0 = starving)
 SLP:    DS 1                    ; frozen-monster turns (scroll of sleep)
 WAUX:   DS 8                    ; wand charges per pack slot (255 = none)
 MAP:    DS 630                  ; 21 rows x 30 cols terrain
-MSG:    DS 44                   ; message buffer ('$'-terminated)
+MSG:    DS 52                   ; message buffer ('$'-terminated; 52
+                                ; holds the 37-char win msg + score)
 
         END

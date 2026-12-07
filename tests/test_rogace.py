@@ -128,6 +128,14 @@ class Twin:
         self.py_ = ry + 1 + self.rand(rh - 2)
 
     def genmap(self):
+        # level-scoped state: the map, rooms, gold, monsters, items and
+        # sleep all reset; stats/gold/pack/equipment/hunger persist
+        self.map = [[0] * self.MAPW for _ in range(self.MAPH)]
+        self.slot_rooms = {}
+        self.goldt = []
+        self.mon = []
+        self.items = [None] * 6
+        self.slp = 0
         for s in range(9):
             if s > 0 and self.rand(8) == 7:
                 continue
@@ -209,7 +217,13 @@ class Twin:
         else:
             kth = 0
         self._cell_in(rooms[kth])
-        self.map[self.py_][self.px_] = 5
+        if self.depth == 26:             # phase 4: the amulet, no stairs
+            slot = next((i for i in range(6) if self.items[i] is None),
+                        None)
+            if slot is not None:
+                self.items[slot] = [19, self.px_, self.py_]
+        else:
+            self.map[self.py_][self.px_] = 5
 
         # gold: 4+RAND(5) piles of 2+RAND(23)
         n = 4 + self.rand(5)
@@ -569,6 +583,30 @@ class Twin:
                 return False
             self.pending = "e"
             return False
+        if key == "g":                # descend [CP/M '>']
+            if self.map[self.py][self.px] != 5:
+                self.msg = "you see no stairs here"
+                return False
+            self.depth += 1
+            self.genmap()
+            self.msg = "welcome to level %d" % self.depth
+            return False                   # fresh level: no monster turn
+        if key == "a":                # ascend [CP/M '<']
+            if self.map[self.py][self.px] != 5:
+                self.msg = "you see no stairs here"
+                return False
+            if self.depth == 1:
+                if any(p == 19 for p in self.pack):
+                    self.msg = ("you escaped with the "
+                                "amulet of yendor")
+                    self.dead = True        # DFLG=2: the win frame
+                    return False
+                self.msg = "there is nothing up there"
+                return False
+            self.depth -= 1
+            self.genmap()
+            self.msg = "welcome to level %d" % self.depth
+            return False
         if key in (" ", "s"):               # rest: pass a turn
             self.mturn()
             return True
@@ -613,6 +651,31 @@ class Twin:
 def plan_gold(tw, limit=60):
     """BFS from the player to the nearest gold pile."""
     target = set((gx, gy) for (gx, gy, val) in tw.goldt)
+    start = (tw.px, tw.py)
+    q = deque([(start, [])])
+    seen = {start}
+    while q:
+        (x, y), path = q.popleft()
+        if (x, y) in target:
+            return path
+        if len(path) >= limit:
+            return None
+        for key, (dx, dy) in (("h", (-1, 0)), ("l", (1, 0)),
+                              ("k", (0, -1)), ("j", (0, 1)),
+                              ("y", (-1, -1)), ("u", (1, -1)),
+                              ("b", (-1, 1)), ("n", (1, 1))):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < tw.MAPW and 0 <= ny < tw.MAPH and \
+                    tw.map[ny][nx] not in (0, 2) and (nx, ny) not in seen:
+                seen.add((nx, ny))
+                q.append(((nx, ny), path + [key]))
+    return None
+
+
+def plan_stairs(tw, limit=60):
+    """BFS from the player to the nearest staircase cell (terrain 5)."""
+    target = set((x, y) for y in range(tw.MAPH) for x in range(tw.MAPW)
+                 if tw.map[y][x] == 5)
     start = (tw.px, tw.py)
     q = deque([(start, [])])
     seen = {start}
@@ -1456,6 +1519,232 @@ class RogAce(unittest.TestCase):
             self.compare_frame(g, tw)
             self.assertEqual(g.screen()[0].strip(), msg)
         self.assertEqual(g.cell16("SEED"), seed_before)    # no turns
+
+
+    # -- phase 4: stairs, descend/ascend, amulet, win -----------------
+
+    def test_descend(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=30)
+            if path and 0 < len(path) <= 22:
+                scratch = Twin(seed=seed)
+                for ch in path:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, path)
+                    break
+        self.assertIsNotNone(found, "no short stairs walk in seeds 1..39")
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        g.key("g")
+        tw.apply("g")
+        self.assertEqual(g.cell8("DEPTH"), 2)
+        self.assertEqual(tw.depth, 2)
+        self.assertEqual(g.screen()[0].rstrip(), "welcome to level 2")
+        self.compare_frame(g, tw)
+        d, t = self.item_bytes(g, tw)
+        self.assertEqual(d, t)
+        self.mon_bytes(g, tw)
+
+    def test_descend_not_on_stairs(self):
+        for seed in range(1, 20):
+            tw = Twin(seed=seed)
+            if tw.map[tw.py][tw.px] != 5:
+                break
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        seed0 = g.cell16("SEED")
+        g.key("g")
+        tw.apply("g")
+        self.assertEqual(g.screen()[0].rstrip(),
+                         "you see no stairs here")
+        self.assertEqual(g.cell16("SEED"), seed0)   # no turn, no RNG
+        self.assertEqual(g.cell8("DEPTH"), 1)
+        self.compare_frame(g, tw)
+
+    def test_ascend_deeper(self):
+        found = None
+        for seed in range(1, 60):
+            scratch = Twin(seed=seed)
+            p1 = plan_stairs(scratch, limit=30)
+            if not (p1 and 0 < len(p1) <= 18):
+                continue
+            for ch in p1:
+                scratch.apply(ch)
+            if scratch.dead or \
+                    scratch.map[scratch.py][scratch.px] != 5:
+                continue
+            scratch.apply("g")
+            p2 = plan_stairs(scratch, limit=30)
+            if p2 and 0 < len(p2) <= 18:
+                for ch in p2:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, p1, p2)
+                    break
+        self.assertIsNotNone(found, "no two-level walk found")
+        seed, p1, p2 = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in p1:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        g.key("g")
+        tw.apply("g")
+        self.compare_frame(g, tw)
+        for ch in p2:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        g.key("a")
+        tw.apply("a")
+        self.assertEqual(g.cell8("DEPTH"), 1)
+        self.assertEqual(tw.depth, 1)
+        self.assertEqual(g.screen()[0].rstrip(), "welcome to level 1")
+        self.compare_frame(g, tw)
+
+    def test_ascend_no_amulet(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=30)
+            if path and 0 < len(path) <= 18:
+                scratch = Twin(seed=seed)
+                for ch in path:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, path)
+                    break
+        self.assertIsNotNone(found)
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        seed0 = g.cell16("SEED")
+        g.key("a")
+        tw.apply("a")
+        self.assertEqual(g.screen()[0].rstrip(),
+                         "there is nothing up there")
+        self.assertEqual(g.cell16("SEED"), seed0)   # no turn
+        self.assertEqual(g.cell8("DEPTH"), 1)
+        self.compare_frame(g, tw)
+
+    def test_win(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=30)
+            if path and 0 < len(path) <= 20:
+                scratch = Twin(seed=seed)
+                scratch.pack[0] = 19
+                for ch in path:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, path)
+                    break
+        self.assertIsNotNone(found)
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        self.give(g, tw, 0, 19)               # the amulet of yendor
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        # the winning press: DDEATH renders the win frame + score, then
+        # the game exits to the ROM park stub (DFLG = 2)
+        g.m.bus.key_down(g.KEY["a"])
+        g.run_until_waitkey()
+        g.m.bus.key_up(g.KEY["a"])
+        g.run_t(300000)
+        tw.apply("a")
+        self.assertEqual(g.cell8("DFLG"), 2)
+        self.assertEqual(g.frame(), tw.frame())
+        self.assertEqual(g.screen()[0].rstrip(),
+                         ("you escaped with the amulet of yendor"
+                          " score: %d" % tw.gold)[:32].rstrip())
+        self.assertEqual(g.m.cpu.pc, 0x0000)
+
+    def test_amulet_depth_26(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=30)
+            if path and 0 < len(path) <= 18:
+                scratch = Twin(seed=seed)
+                for ch in path:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, path)
+                    break
+        self.assertIsNotNone(found)
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        # poke both worlds to depth 25, then descend into level 26
+        g.poke8("DEPTH", 25)
+        tw.depth = 25
+        g.key("g")
+        tw.apply("g")
+        self.assertEqual(g.cell8("DEPTH"), 26)
+        self.assertEqual(tw.depth, 26)
+        d, t = self.item_bytes(g, tw)
+        self.assertEqual(d, t)
+        self.assertEqual(d[0], 19)             # amulet in ITMT slot 0
+        # no stairs on level 26 (the amulet is the way out)
+        self.assertFalse(any(c == 5 for row in tw.map for c in row))
+        self.compare_frame(g, tw)              # amulet glyph '"' visible
+
+    def test_level_persistence(self):
+        found = None
+        for seed in range(1, 40):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=30)
+            if path and 0 < len(path) <= 18:
+                scratch = Twin(seed=seed)
+                for ch in path:
+                    scratch.apply(ch)
+                if not scratch.dead and \
+                        scratch.map[scratch.py][scratch.px] == 5:
+                    found = (seed, path)
+                    break
+        self.assertIsNotNone(found)
+        seed, path = found
+        g, tw = Game(seed=seed), Twin(seed=seed)
+        for ch in path:
+            g.key(ch)
+            tw.apply(ch)
+            self.compare_frame(g, tw)
+        # gear and gold survive the level change
+        self.give(g, tw, 0, 1)                # mace
+        self.give(g, tw, 1, 2)                # leather armour
+        g.poke8("WPN", 1)                # mace type (WPN holds types)
+        tw.wpn = 1
+        g.poke8("ARMR", 2)                # leather armour type
+        tw.armr = 2
+        pack0 = self.pack_bytes(g)
+        gold0 = g.cell16("GOLDL")
+        g.key("g")
+        tw.apply("g")
+        self.assertEqual(g.cell8("WPN"), 1)
+        self.assertEqual(g.cell8("ARMR"), 2)
+        self.assertEqual(self.pack_bytes(g), pack0)
+        self.assertEqual(g.cell16("GOLDL"), gold0)
+        self.compare_frame(g, tw)
 
 
 if __name__ == "__main__":
