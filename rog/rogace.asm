@@ -55,6 +55,22 @@ SPD1:
         LD (EXPL+1),A
         LD (GOLDL),A
         LD (GOLDL+1),A
+        ; Phase 3: pack, weapon, armour start empty; floor items all off
+        LD A,255
+        LD (WPN),A
+        LD (ARMR),A
+        LD HL,INVT
+        LD B,8
+SPIN1:  LD (HL),A
+        INC HL
+        DEC B
+        JR NZ,SPIN1
+        LD HL,ITMT
+        LD B,18
+SPIN2:  LD (HL),A               ; every byte 255: all floor slots off
+        INC HL
+        DEC B
+        JR NZ,SPIN2
         LD DE,M_WELCOME
         CALL SETMSG
         CALL GENMAP
@@ -79,6 +95,14 @@ MAIN:
 DISPATCH:
         CP 'q'
         JR Z,DQUIT
+        CP 'i'                  ; inventory (no turn)
+        JP Z,DINV
+        CP 'w'                  ; wield (letter selection)
+        JP Z,DWIELD
+        CP 'o'                  ; wear [Ace deviation: CP/M 'W']
+        JP Z,DWEAR
+        CP 'f'                  ; quaff [Ace deviation: CP/M 'q']
+        JP Z,DQUAFF
         CP ' '                  ; SPACE: rest (a turn)
         JR Z,DREST
         CP 's'                  ; S key: rest
@@ -164,6 +188,7 @@ DMOVE:
         LD A,(Y1)
         LD (PY),A
         CALL TAKEGOLD
+        CALL TAKEITM
         CALL MTURN
         RET
 DMATT:  CALL PATTACK
@@ -556,7 +581,69 @@ GMMOK:  POP HL                  ; entry ptr
         LD A,(Y1)
         LD (HL),A               ; y
         JP GMMP
-GMMX:   RET
+GMMX:
+        ; ---- items: n = 1+RAND(3), type = RAND(12) (Phase 3: weapons,
+        ; armour, potions), cell like gold, redrawn while on the player
+        LD BC,3
+        CALL RANDN
+        ADD A,1
+        LD (ICNT),A
+        XOR A
+        LD (SCR4),A             ; item counter (1-based)
+GMIP:   LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        LD B,A
+        LD A,(ICNT)
+        CP B
+        JP C,GMIX               ; counter > n: done
+        LD BC,12
+        CALL RANDN
+        LD (MSEL),A             ; item type
+        XOR A
+        LD (ISLT),A             ; floor slot scan
+GMIS:   LD A,(ISLT)
+        CP 6
+        JR NC,GMISK             ; no free floor slot: skip item
+        LD A,(ISLT)
+        CALL ITPTR
+        INC HL
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,GMISC              ; free slot: draw a cell
+        LD A,(ISLT)
+        INC A
+        LD (ISLT),A
+        JP GMIS
+GMISC:  LD A,(RNUM)
+        LD C,A
+        LD B,0
+        CALL RANDN
+        LD (KTH),A
+        CALL KROOM
+        CALL PIR                ; X1,Y1 = cell
+        LD A,(X1)
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,GMIOK
+        LD A,(Y1)
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR Z,GMISC              ; on the player: redraw
+GMIOK:  LD A,(ISLT)
+        CALL ITPTR
+        LD A,(MSEL)
+        LD (HL),A               ; type
+        INC HL
+        LD A,(X1)
+        LD (HL),A
+        INC HL
+        LD A,(Y1)
+        LD (HL),A
+GMISK:  JP GMIP
+GMIX:   RET
 
 ; ---------------------------------------------------------------------------
 ; CARVER: carve the room whose slot is in SCR3 (ring = wall, inside floor).
@@ -1158,7 +1245,10 @@ FR2:    CALL GLYPH
         JR FR1
 FR5:    LD HL,$2000              ; row 0: the message, padded with spaces
         LD DE,MSG
-FRM:    LD A,(DE)
+FRM:    LD A,L
+        CP $20                  ; row 0 holds 32 columns: a longer
+        JR Z,FRST               ; message is cut (Ace 32-col law)
+        LD A,(DE)
         CP '$'
         JR Z,FRMP
         OR A
@@ -1243,7 +1333,7 @@ GLYPH:
         CP C
         JR NZ,GL1
         LD A,'@'
-        JR GLX
+        JP GLX
 GL1:    XOR A                  ; monster layer: living monster letters
         LD (MCNT),A             ; MPTR clobbers E: count in RAM
 GLM2:   LD A,(MCNT)
@@ -1271,12 +1361,52 @@ GLM2:   LD A,(MCNT)
         CALL MPTR
         LD A,(HL)
         ADD A,'a'
-        JR GLX
+        JP GLX
 GLM4:   LD A,(MCNT)
         INC A
         LD (MCNT),A
         JR GLM2
-GL2:    LD HL,GOLDT
+GL2:                            ; item layer: glyph by ITAB kind
+        XOR A
+        LD (SCR4),A
+GLI1:   LD A,(SCR4)
+        CP 6
+        JR NC,GLGO              ; no item here: gold scan
+        LD A,(SCR4)
+        CALL ITPTR
+        INC HL
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,GLI2
+        LD D,A                  ; B/C hold the glyph cell: use D
+        LD A,(X1)
+        CP D
+        JR NZ,GLI2
+        INC HL
+        LD A,(HL)               ; y
+        LD D,A
+        LD A,(Y1)
+        CP D
+        JR NZ,GLI2
+        LD A,(SCR4)
+        CALL ITPTR
+        LD A,(HL)               ; type
+        CALL ITABIX
+        LD A,(HL)               ; kind 1..8
+        DEC A
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,GTABI
+        ADD HL,DE
+        LD A,(HL)
+        JP GLX
+GLI2:   LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        JP GLI1
+GLGO:   LD HL,GOLDT
         LD E,0
 GLG:    LD A,(HL)
         CP 255
@@ -1289,7 +1419,7 @@ GLG:    LD A,(HL)
         DEC HL
         JR NZ,GL3
         LD A,','
-        JR GLX
+        JP GLX
 GL3:    INC HL
         INC HL
         INC HL
@@ -1778,8 +1908,7 @@ MT8:    LD A,(MIDX)
         JP MT1
 MTX:    RET
 
-; MTATT: monster MIDX attacks the player (no armour/ring yet: threshold
-; is 10+LVL). Steal (special 1) zeroes gold and vanishes; drain (2) is
+; MTATT: monster MIDX attacks the player (threshold 10+LVL+armour). Steal (special 1) zeroes gold and vanishes; drain (2) is
 ; one STRC. Hit rolls come from MTAB: hit at +4, dmg at +5, special +7.
 MTATT:
         LD A,(MIDX)
@@ -1801,6 +1930,18 @@ MTATT:
         LD (T1),A               ; T1 = 1+RAND(20)+hit
         LD A,(LVL)
         ADD A,10
+        LD (MDX),A               ; MDX free in MTATT: threshold base
+        LD A,(ARMR)
+        CP 255
+        JR Z,MTAR
+        CALL ITABIX
+        INC HL
+        LD A,(HL)               ; armour class (ITAB+1)
+        LD B,A
+        LD A,(MDX)
+        ADD A,B
+        LD (MDX),A
+MTAR:   LD A,(MDX)
         LD B,A
         LD A,(T1)
         CP B
@@ -1886,19 +2027,31 @@ MTDTH:  LD A,1
         CALL SETMSG
         JP MT8
 
-; PATTACK: player attacks monster slot A (no weapons yet: rolls are
-; 1+RAND(20)+LVL vs MTAB.arm, damage 1+RAND(STRC/2)).
+; PATTACK: player attacks monster slot A. Rolls are
+; 1+RAND(20)+LVL+whit vs MTAB.arm, damage 1+RAND(STRC/2+wdmg).
 PATTACK:
         LD (MIDX),A
         LD BC,20
         CALL RANDN
         INC A
         LD (T1),A               ; T1 = 1+RAND(20)
+        LD A,(WPN)
+        CP 255
+        JR Z,PAW0
+        CALL ITABIX
+        INC HL
+        LD A,(HL)               ; weapon hit bonus (ITAB+1)
+        JR PAW1
+PAW0:   XOR A
+PAW1:   LD (MDX),A               ; MDX free in PATTACK
         LD A,(LVL)
         LD B,A
         LD A,(T1)
         ADD A,B
-        LD (T1),A               ; +LVL
+        LD B,A
+        LD A,(MDX)
+        ADD A,B
+        LD (T1),A               ; +LVL+whit
         LD A,(MIDX)
         CALL MPTR
         LD A,(HL)               ; type
@@ -1911,12 +2064,25 @@ PATTACK:
         LD A,(T1)
         CP B
         JP C,PMISS
-; hit: damage = 1+RAND(STRC/2)
+; hit: damage = 1+RAND(STRC/2 + weapon dmg bonus)
         LD A,30
         CALL BEEP               ; crude hit cue
+        LD A,(WPN)
+        CP 255
+        JR Z,PAD0
+        CALL ITABIX
+        INC HL
+        INC HL
+        LD A,(HL)               ; weapon dmg bonus (ITAB+2)
+        JR PAD1
+PAD0:   XOR A
+PAD1:   LD (MDX),A
         LD A,(STRC)
         OR A
         RRA
+        LD B,A
+        LD A,(MDX)
+        ADD A,B                 ; STRC/2 + wdmg
         LD C,A
         LD B,0
         CALL RANDN
@@ -2012,6 +2178,498 @@ BEEP1:  IN A,($FE)
         JR NZ,BEEP1
         RET
 
+
+; ===========================================================================
+; Phase 3: items
+; ===========================================================================
+
+; ITPTR: HL = &ITMT[3*A]  (A = floor slot 0..5; rows are type,x,y)
+ITPTR:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,D                ; HL = 0 (not E: rows are 3 bytes, not 4)
+        ADD HL,DE
+        ADD HL,DE
+        ADD HL,DE               ; HL = 3*slot
+        LD DE,ITMT
+        ADD HL,DE
+        RET
+
+; ITABIX: HL = &ITAB[4*A]  (A = item type 0..18)
+ITABIX:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL
+        ADD HL,HL               ; HL = 4*type
+        LD DE,ITAB
+        ADD HL,DE
+        RET
+
+; APPINAME: append the name of item type A to MSG
+APPINAME:
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL               ; HL = 2*type
+        LD DE,ITN
+        ADD HL,DE
+        LD E,(HL)
+        INC HL
+        LD D,(HL)               ; DE = name ptr
+        JP APPSTR
+
+; TAKEITM: pick up the floor item at (PX,PY), if any
+TAKEITM:
+        XOR A
+        LD (SCR4),A
+TI1:    LD A,(SCR4)
+        CP 6
+        JR NC,TIX
+        LD A,(SCR4)
+        CALL ITPTR
+        LD C,(HL)               ; type
+        INC HL
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,TI2
+        LD B,A
+        LD A,(PX)
+        CP B
+        JR NZ,TI2
+        INC HL
+        LD A,(HL)               ; y
+        LD B,A
+        LD A,(PY)
+        CP B
+        JR NZ,TI2
+; item here: find a free pack slot
+        XOR A
+        LD (SCR3),A
+TI3:    LD A,(SCR3)
+        CP 8
+        JR NC,TIFULL
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,TIADD
+        LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP TI3
+TIADD:  LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD (HL),C               ; pack gets the type
+        LD A,C
+        LD (BITEM),A            ; keep the type in scratch
+        LD A,(SCR4)
+        CALL ITPTR
+        INC HL
+        LD (HL),255             ; remove from the floor
+        LD DE,M_FOUNDA
+        CALL SETMSG
+        LD A,(BITEM)
+        CALL APPINAME
+        JP TIX
+TIFULL: LD DE,M_PACKFULL
+        CALL SETMSG
+        JP TIX
+TI2:    LD A,(SCR4)
+        INC A
+        LD (SCR4),A
+        JP TI1
+TIX:    RET
+
+; GETITEM: B = wanted ITAB kind (255 = any). Waits for a pack letter
+; a..h; empty slot or wrong kind is ignored; 'x' cancels (Ace
+; deviation: no ESC key). Returns A = slot index, or 255 = cancelled.
+GETITEM:
+        LD A,B
+        LD (BITEM),A            ; the kind must survive GETK polls
+GI0:    CALL GETK               ; release guard: wait for all keys up
+        OR A                    ; (else a held 'f' would pick slot f)
+        JR NZ,GI0
+GI1:    CALL GETK
+        OR A
+        JR Z,GI1
+        CP 'x'
+        JR Z,GIESC
+        CP 'a'
+        JR C,GI1
+        CP 'i'
+        JR NC,GI1
+        SUB 'a'
+        LD (SCR4),A             ; candidate slot
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,GI1                ; empty slot: ignore
+        LD (MDX),A              ; save the type
+        LD A,(BITEM)
+        CP 255
+        JR Z,GIOK               ; any kind accepted
+        LD B,A
+        LD A,(MDX)
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP B
+        JR NZ,GI1
+GIOK:   LD A,(SCR4)
+        RET
+GIESC:  LD A,255
+        RET
+
+; DNEVER: selection cancelled: "never mind", no turn
+DNEVER:
+        LD DE,M_NEVER
+        CALL SETMSG
+        RET
+
+; DWIELD: 'w' - wield a weapon (letter selection)
+DWIELD:
+        LD A,255
+        LD (BITEM),A
+        XOR A
+        LD (BSTAT),A
+        LD (SCR3),A
+DW1:    LD A,(SCR3)
+        CP 8
+        JR NC,DW2
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DW3
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 1
+        JR NZ,DW3
+        INC HL
+        INC HL
+        LD A,(HL)               ; dmg bonus
+        LD B,A
+        LD A,(BSTAT)
+        CP B                    ; carry iff BSTAT < bonus
+        JR NC,DW3
+        LD A,B
+        LD (BSTAT),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        LD (BITEM),A
+DW3:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DW1
+DW2:    LD A,(BITEM)
+        CP 255
+        JR NZ,DW4I
+        LD DE,M_NOWEAPON
+        CALL SETMSG
+        RET                     ; no weapon: no turn
+DW4I:   LD B,1                  ; letter selection (kind 1)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        LD (BITEM),A
+DW4:    LD A,(BITEM)
+        LD (WPN),A
+        LD DE,M_WIELD
+        CALL SETMSG
+        LD A,(BITEM)
+        CALL APPINAME
+        CALL MTURN
+        RET
+
+; DWEAR: 'o' - wear armour (letter selection) [Ace deviation: CP/M 'W']
+DWEAR:
+        LD A,255
+        LD (BITEM),A
+        XOR A
+        LD (BSTAT),A
+        LD (SCR3),A
+DW5:    LD A,(SCR3)
+        CP 8
+        JR NC,DW6
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DW7
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 2
+        JR NZ,DW7
+        INC HL
+        LD A,(HL)               ; armour class
+        LD B,A
+        LD A,(BSTAT)
+        CP B
+        JR NC,DW7
+        LD A,B
+        LD (BSTAT),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        LD (BITEM),A
+DW7:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DW5
+DW6:    LD A,(BITEM)
+        CP 255
+        JR NZ,DW8I
+        LD DE,M_NOARMOUR
+        CALL SETMSG
+        RET                     ; no armour: no turn
+DW8I:   LD B,2                  ; letter selection (kind 2)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        LD (BITEM),A
+DW8:    LD A,(BITEM)
+        LD (ARMR),A
+        LD DE,M_WEAR
+        CALL SETMSG
+        LD A,(BITEM)
+        CALL APPINAME
+        CALL MTURN
+        RET
+
+; DQUAFF: 'f' - quaff a potion [Ace deviation: CP/M 'q'; 'q' quits].
+; Potion codes: 1 heal, 2 extra heal (MAXHP+1), 3 strength.
+DQUAFF:
+        XOR A
+        LD (SCR3),A
+DQ1:    LD A,(SCR3)
+        CP 8
+        JP NC,DQNP
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,DQ2
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        CP 3
+        JR Z,DQ3
+DQ2:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP DQ1
+DQ3:    LD B,3                  ; letter selection (kind 3)
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (SCR3),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD A,(HL)               ; type
+        LD (BITEM),A
+        CALL ITABIX
+        INC HL
+        LD A,(HL)               ; potion code
+        LD (BSTAT),A
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE
+        LD (HL),255             ; remove from the pack
+        LD A,(BSTAT)
+        CP 2
+        JR Z,DQXH
+        CP 3
+        JR Z,DQST
+; code 1: heal 1+RAND(8), clamp to MAXHP
+        LD BC,8
+        CALL RANDN
+        INC A
+        LD (MDX),A
+        LD A,(HP)
+        LD B,A
+        LD A,(MDX)
+        ADD A,B
+        LD B,A                   ; B = HP + heal
+        LD A,(MAXHP)
+        CP B
+        JR C,DQH1
+        LD A,B
+        LD (HP),A
+        JR DQH2
+DQH1:   LD A,(MAXHP)
+        LD (HP),A
+DQH2:   LD DE,M_HEAL
+        CALL SETMSG
+        JP DQ9
+DQXH:   ; code 2: extra heal 1+RAND(16), MAXHP+1, clamp
+        LD BC,16
+        CALL RANDN
+        INC A
+        LD (MDX),A
+        LD A,(MAXHP)
+        ADD A,1
+        LD (MAXHP),A
+        LD A,(HP)
+        LD B,A
+        LD A,(MDX)
+        ADD A,B
+        LD B,A
+        LD A,(MAXHP)
+        CP B
+        JR C,DQX1
+        LD A,B
+        LD (HP),A
+        JR DQX2
+DQX1:   LD A,(MAXHP)
+        LD (HP),A
+DQX2:   LD DE,M_XHEAL
+        CALL SETMSG
+        JP DQ9
+DQST:   LD A,(STRC)
+        ADD A,1
+        LD (STRC),A
+        LD DE,M_STRONGP
+        CALL SETMSG
+DQ9:    CALL MTURN
+        RET
+DQNP:   LD DE,M_NOPOTION
+        CALL SETMSG
+        RET
+
+; DINV: 'i' - show the pack on screen rows; any key dismisses (no
+; turn). The whole screen is blanked first; MAIN's next FRAME redraws.
+DINV:
+        CALL CLS
+        LD HL,$2000
+        LD DE,M_INVHDR
+        CALL STRCP0             ; row 0: "inventory:"
+        XOR A
+        LD (SCR3),A
+IV1:    LD A,(SCR3)
+        CP 8
+        JR NC,IV9
+; name ptr of INVT[SCR3] -> BC
+        LD A,(SCR3)
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        LD DE,INVT
+        ADD HL,DE               ; HL = &INVT[SCR3]
+        LD A,(HL)
+        CP 255
+        JR Z,IV2
+        LD E,A
+        LD D,0
+        LD H,D
+        LD L,E
+        ADD HL,HL               ; HL = 2*type
+        LD DE,ITN
+        ADD HL,DE
+        LD C,(HL)
+        INC HL
+        LD B,(HL)               ; BC = name ptr
+; screen row = $2000 + 32*(SCR3+1)
+        LD A,(SCR3)
+        INC A
+        LD L,A
+        LD H,0
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL               ; 32*(slot+1)
+        LD DE,$2000
+        ADD HL,DE
+        INC HL                  ; start at col 1: MAIN FRAME redraws
+        LD A,(SCR3)             ; cols 1..30 only (col 0 would linger)
+        ADD A,'a'
+        LD (HL),A               ; slot letter
+        INC HL
+        LD (HL),')'
+        INC HL
+        LD (HL),' '
+        INC HL
+        LD D,B
+        LD E,C
+        CALL STRCP0
+IV2:    LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JP IV1
+IV9:    CALL GETK
+        OR A
+        JR Z,IV9
+        RET
+
 ; ===========================================================================
 ; Tables
 ; ===========================================================================
@@ -2041,6 +2699,75 @@ KTAB:   DB 0,0,'z','x','c'
 
 M_WELCOME:
         DB "welcome to the dungeons of doom!",0
+M_FOUNDA:
+        DB "you found a ",0
+M_PACKFULL:
+        DB "your pack is full",0
+M_NOWEAPON:
+        DB "you have no weapon",0
+M_NOARMOUR:
+        DB "you have no armour",0
+M_NOPOTION:
+        DB "you have no potion",0
+M_WIELD:
+        DB "you are wielding the ",0
+M_WEAR: DB "you are wearing the ",0
+M_HEAL: DB "you feel better now",0
+M_XHEAL:
+        DB "you feel much better now",0
+M_STRONGP:
+        DB "you feel strong",0
+M_NEVER:
+        DB "never mind",0
+M_INVHDR:
+        DB "inventory:",0
+; item glyph by ITAB kind 1..8: ) [ ! ? / = % "
+GTABI:  DB ')','[','!',47,61,37,34   ; kind 1..8: ) [ ! ? / = % "
+ITAB:   DB 1,0,1,0             ; mace
+        DB 1,1,3,0             ; long sword
+        DB 1,2,5,0             ; two-handed sword
+        DB 2,2,0,0             ; leather armour
+        DB 2,3,0,0             ; ring mail
+        DB 2,4,0,0             ; scale mail
+        DB 2,5,0,0             ; chain mail
+        DB 2,6,0,0             ; banded mail
+        DB 2,7,0,0             ; plate mail
+        DB 3,1,0,0             ; potion of healing
+        DB 3,2,0,0             ; potion of extra healing
+        DB 3,3,0,0             ; potion of strength
+        DB 4,1,0,0             ; scroll of teleportation
+        DB 4,2,0,0             ; scroll of sleep
+        DB 5,1,0,0             ; wand of drain life
+        DB 5,2,0,0             ; wand of fire bolts
+        DB 6,1,0,0             ; ring of protection
+        DB 6,2,0,0             ; ring of strength
+        DB 7,1,0,0             ; food ration
+        DB 8,0,0,0             ; amulet of yendor (phase 4)
+ITN:    DW I_MAC,I_LSW,I_2SW,I_LEA,I_RIN,I_SCA,I_CHA,I_BAN,I_PLA
+        DW I_PHE,I_PXH,I_PST
+        DW I_SCT,I_SCS,I_WDR,I_WFI,I_RPR,I_RST,I_FOO
+        DW I_AMU
+I_MAC:  DB "mace",0
+I_LSW:  DB "long sword",0
+I_2SW:  DB "two-handed sword",0
+I_LEA:  DB "leather armour",0
+I_RIN:  DB "ring mail",0
+I_SCA:  DB "scale mail",0
+I_CHA:  DB "chain mail",0
+I_BAN:  DB "banded mail",0
+I_PLA:  DB "plate mail",0
+I_PHE:  DB "potion of healing",0
+I_PXH:  DB "potion of extra healing",0
+I_PST:  DB "potion of strength",0
+I_SCT:  DB "scroll of teleportation",0
+I_SCS:  DB "scroll of sleep",0
+I_WDR:  DB "wand of drain life",0
+I_WFI:  DB "wand of fire bolts",0
+I_RPR:  DB "ring of protection",0
+I_RST:  DB "ring of strength",0
+I_FOO:  DB "food ration",0
+I_AMU:  DB "amulet of yendor",0
+
 M_FOUND:
         DB "you found ",0
 M_GOLDSUF:
@@ -2192,7 +2919,15 @@ MCNT:   DS 1                    ; spawn: eligible type count
 MSEL:   DS 1                    ; spawn: table scan index
 MTPTR:  DS 2                    ; current MTAB row
 DFLG:   DS 1                    ; death flag (1 -> death screen)
+WPN:    DS 1                    ; wielded item type (255 = none)
+ARMR:   DS 1                    ; worn item type (255 = none)
+ITMT:   DS 18                   ; 6 floor items x (type,x,y); x=255 off
+INVT:   DS 8                    ; pack: 8 item types, 255 = empty
+ICNT:   DS 1                    ; item spawn count
+ISLT:   DS 1                    ; item spawn floor-slot scan
+BITEM:  DS 1                    ; scratch: selected/working item type
+BSTAT:  DS 1                    ; scratch: best-stat scan / potion code
 MAP:    DS 630                  ; 21 rows x 30 cols terrain
-MSG:    DS 40                   ; message buffer ('$'-terminated)
+MSG:    DS 44                   ; message buffer ('$'-terminated)
 
         END
