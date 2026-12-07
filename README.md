@@ -102,6 +102,23 @@ Status:
   win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
   pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
   the 16 K pack, the spec's documented fallback (docs/gorillas §11).
+- **ROGACE (complete, 16K pack):** a from-scratch Rogue clone in clean-room
+  Z80 machine code (`rog/rogace.asm`, not Forth): a bare image at `$4000`
+  that never touches the ROM at runtime — direct keyboard-matrix polling
+  and screen-RAM writes only. 9 KB of code covering the full core-spec:
+  deterministic seeded dungeons (3×3 room slots, 30×21 playfield, 32-col
+  message/status law), 26-monster ladder with depth-scaled spawns, greedy
+  chase AI, steal/drain/randwalk specials, melee both ways with exp/levels,
+  weapons/armour/potions/scrolls/wands/rings/food, 8-slot pack with a
+  letter-selection inventory screen, hunger with faint/starve, hidden
+  traps (darts, trap doors), hp regeneration, stairs, the depth-26 amulet
+  of Yendor and the win screen. Verified against a byte-exact Python twin
+  of the PRNG and game logic: `tests/test_rogace.py` (51 tests) boots the
+  real image on the emulator harness and compares every screen frame.
+  Documented Ace key deviations from CP/M Rogue: hjkl/yubn moves,
+  SPACE/s rest, g/a descend/ascend, i/w/o/f/r/z/p/e commands, a..h pack
+  letters, x cancel, q quit. Build: `python3 tools/asm.py
+  rog/rogace.asm -o build/rogace.bin --org '$4000'`.
 - **Diagnostics/demo tape (in-house, 16K pack):** a menu-driven Forth
   suite (`probes/diagnostics/diag.fth`) covering a `$2800` memory test,
   screen/glyph/PLOT checks, an INKEY code viewer, a BEEP scale and siren,
@@ -263,6 +280,8 @@ run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
                       acceptance drivers, shared headless harness
+rog/                  ROGACE: the Rogue clone in clean-room Z80 (rogace.asm)
+tests/test_rogace.py  ROGACE battery: byte-exact twin, 51 tests, real image
 probes/diagnostics/   DIAG: menu-driven Forth diagnostics/demo, build script
 probes/synthetic-rom/ SYNTON M0-M8: contract, boot, Forth, I/O, tape,
                       contract-audit, screen-conformance and corpus audits
@@ -333,6 +352,10 @@ python -m ace.tkfrontend --self-test            # headless GUI-logic battery
 python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
 python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
 python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
+
+# ROGACE (needs the 16K pack; runs ROM-free)
+python3 tools/asm.py rog/rogace.asm -o build/rogace.bin --org '$4000'
+python3 tests/test_rogace.py           # 51-test twin battery (~4 min)
 
 # DIAG (needs the 16K pack; ROM is user-supplied)
 python3 probes/diagnostics/build_diag.py <rom.bin>   # compile + SAVE + smoke
