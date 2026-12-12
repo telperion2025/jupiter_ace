@@ -60,9 +60,28 @@ jobs:
           fi
 
   conformance:
-    name: Screen conformance (paired references)
+    # SYNTON against committed stock-ROM references: the period tapes in
+    # resources/ (screenshots/paired/) and the in-house demos and games
+    # (screenshots/conformance/), split into parallel parts.
+    name: Screen conformance (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: period tapes
+            probe: screen_conformance.py
+            args: --paired-dir screenshots/paired
+          - part: in-house demos
+            probe: inhouse_conformance.py
+            args: --paired-dir screenshots/conformance --only BASES,SPIRO,QUILT,RAIN,CHIMES
+          - part: in-house games 1
+            probe: inhouse_conformance.py
+            args: --paired-dir screenshots/conformance --only SPRING,COILS,TRAILS
+          - part: in-house games 2
+            probe: inhouse_conformance.py
+            args: --paired-dir screenshots/conformance --only SWERVE,DEPTHS,CROSSING,FLATTEN
     steps:
       - uses: actions/checkout@v4
 
@@ -70,15 +89,107 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compare SYNTON with paired stock references
+      - name: Build ROM
         run: |
-          python probes/synthetic-rom/screen_conformance.py \
-            --paired-dir screenshots/paired --skip-missing
+          python tools/make_dict.py
+          python tools/make_fixups.py
+          python tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+            --size 8192 --pad --pins src/pins.asm \
+            --pinmap build/synthetic.pins --map build/synthetic.map \
+            --lst build/synthetic.lst --sym build/synthetic.sym \
+            --split --check
+
+      - name: Compare SYNTON with the stock references
+        run: |
+          python probes/synthetic-rom/${{ matrix.probe }} build/synthetic.rom \
+            ${{ matrix.args }} --svg-dir build/conformance-svg
+
+      - name: Upload SYNTON frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-${{ strategy.job-index }}
+          path: build/conformance-svg
+          if-no-files-found: warn
+
+  demos:
+    # The in-house demo tape (build/demos/demos.tap) on a stock 3K Ace.
+    name: In-house demo tape on SYNTON
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build ROM
+        run: |
+          python tools/make_dict.py
+          python tools/make_fixups.py
+          python tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+            --size 8192 --pad --pins src/pins.asm \
+            --pinmap build/synthetic.pins --map build/synthetic.map \
+            --lst build/synthetic.lst --sym build/synthetic.sym \
+            --split --check
+
+      - name: Run the five demos
+        run: python demos/play_demos.py build/synthetic.rom --svg-dir build/demos-svg
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-screens
+          path: build/demos-svg
+          if-no-files-found: warn
 
   games:
     # In-house game tapes (build/games/): card, LOAD, RUN, speed prompt,
-    # glyphs and motion, on the SYNTON image built from this commit.
-    name: In-house game tapes on SYNTON
+    # glyphs and motion, on the SYNTON image built from this commit.  The
+    # thirty games are split over six parallel jobs.
+    name: In-house game tapes on SYNTON (${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build ROM
+        run: |
+          python tools/make_dict.py
+          python tools/make_fixups.py
+          python tools/build_rom.py src/rom.asm --out build/synthetic.rom \
+            --size 8192 --pad --pins src/pins.asm \
+            --pinmap build/synthetic.pins --map build/synthetic.map \
+            --lst build/synthetic.lst --sym build/synthetic.sym \
+            --split --check
+
+      - name: Run this shard of the games
+        run: |
+          python games/play_games.py build/synthetic.rom \
+            --shard ${{ matrix.shard }}/6 --svg-dir build/games-svg
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-screens-${{ matrix.shard }}
+          path: build/games-svg
+          if-no-files-found: warn
+
+  audit:
+    # M6: every dictionary on every stock-built tape (in-house and period)
+    # dispatches inside SYNTON after relocation.
+    name: Relocation audit of the stock-built tapes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -98,16 +209,5 @@ jobs:
             --lst build/synthetic.lst --sym build/synthetic.sym \
             --split --check
 
-      - name: Run the seven games
-        run: python games/play_games.py build/synthetic.rom --svg-dir build/games-svg
-
-      - name: Relocation audit of every stock-built tape
+      - name: Relocation audit
         run: python probes/synthetic-rom/m6_audit.py build/synthetic.rom
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: game-screens
-          path: build/games-svg
-          if-no-files-found: warn

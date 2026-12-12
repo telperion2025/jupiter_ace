@@ -1,5 +1,8 @@
 # Screenshots
 
+The captures of period software here (Bouncing Bill, the six games and
+`paired/`) are kept for historical accuracy under `../resources/NOTICE.md`.
+
 Headless captures of the emulator running the real ROM (user-supplied,
 md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken with the generators at
 the repo root. The committed captures are pixel-exact SVG renders (one
@@ -55,6 +58,22 @@ Regenerate with:
 ```
 python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-086.tap screenshots
 python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
+```
+
+## In-house screen conformance references
+
+`conformance/` holds the references for
+`probes/synthetic-rom/inhouse_conformance.py`, the conformance check on
+our own software: for each of the five in-house demos and seven of the
+original in-house games, the stock ROM's character-code grid at the end
+of a fixed run (`<name>-stock.codes`), that grid drawn with the program's
+own glyphs and SYNTON's font (`<name>-stock.svg`), SYNTON's best-matching
+frame (`<name>-synton.svg`) and the numbers (`<name>.json`).  See
+`docs/synthetic-rom/conformance.md`.  Regenerate with:
+
+```
+python3 probes/synthetic-rom/inhouse_conformance.py \
+        --stock-rom resources/ROM/ace.rom --write-refs screenshots/conformance
 ```
 
 ## Stage 6 — RAM packs

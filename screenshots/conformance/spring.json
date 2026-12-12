@@ -1,0 +1,9 @@
+{
+ "program": "SPRING",
+ "tape": "build/games/spring.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 149,
+ "synton_frame": 82,
+ "code_equality": 0.9804,
+ "status": "PASS"
+}

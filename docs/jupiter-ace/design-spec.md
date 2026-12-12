@@ -132,7 +132,7 @@ Symbol-shift layer [C, empirically recovered, held SYMBOL + key and read the ech
 ## 8. ROM and legal
 
 - 8 KB ROM, 2×4 KB EPROMs. Contents: Ace Forth, built-in dictionary, FP library, character definitions, tape access, decompiler. [C]
-- **User-supplied ROM policy** (universal house doctrine, same as TRS-80/QL): never ship ROMs. Config points at a user-supplied dump, verified by md5 against the canonical fingerprint: **`db6efdfd82cebdfbb493d85b1a5efc3c`** [C] (standard ROM set; a Reconstruction from Geoff Wearmouth's listing is available via monsonite/Jupiter-ACE `aceROM_1.hex`). `run_headless.py` carries the fingerprint; ROM images are never committed.
+- **User-supplied ROM policy** (universal house doctrine, same as TRS-80/QL): never ship ROMs. Config points at a user-supplied dump, verified by md5 against the canonical fingerprint: **`db6efdfd82cebdfbb493d85b1a5efc3c`** [C] (standard ROM set; a Reconstruction from Geoff Wearmouth's listing is available via monsonite/Jupiter-ACE `aceROM_1.hex`). `run_headless.py` carries the fingerprint. **Amended 2026-12-12:** the standard image is now kept at `resources/ROM/ace.rom` for historical accuracy, under `resources/NOTICE.md` (rights holders can ask for removal); the emulator does not need it, since SYNTON is built from `src/`.
 - Software for acceptance testing: commercial/preserved Ace tapes exist on the usual archive sites; any legally-grey material stays out of the repo.
 
 ---

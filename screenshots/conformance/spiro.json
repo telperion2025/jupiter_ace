@@ -1,0 +1,9 @@
+{
+ "program": "SPIRO",
+ "tape": "build/demos/demos.tap",
+ "ram_pack_kb": 0,
+ "stock_frame": 399,
+ "synton_frame": 94,
+ "code_equality": 0.9831,
+ "status": "PASS"
+}

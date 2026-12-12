@@ -1,0 +1,9 @@
+{
+ "program": "FLATTEN",
+ "tape": "build/games/flatten.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 43,
+ "code_equality": 0.9444,
+ "status": "PHASE"
+}
