@@ -68,18 +68,15 @@ class AceMachine:
 
     def __init__(self, rom: bytes, ram_pack_kb: int = 0,
                  strict_echoes: bool = False,
-                 video_wait: bool = False) -> None:
+                 video_wait: bool = True) -> None:
         self.bus = AceBus(rom, ram_pack_kb=ram_pack_kb,
                           strict_echoes=strict_echoes)
         self.cpu = Z80(self.bus)
         self.total_tstates = 0
         self.frames = 0
         # Video-priority mirror wait (design-spec TBD #2, settled from the
-        # schematic): see `video_wait_states`.  Off by default for now:
-        # the SYNTON ROM keeps its tape state at $2710/$2711 (video-priority
-        # mirror), so with the wait on its SAVE/LOAD pulses jitter by up to
-        # 128 T, exactly as they would on a real Ace.  The stock ROM passes
-        # SAVE/LOAD/BEEP acceptance with it on.  Pass video_wait=True.
+        # schematic): see `video_wait_states`.  On by default, as on real
+        # hardware; video_wait=False gives the old free-running timing.
         self.video_wait = video_wait
         self.stall_tstates = 0
         # T-state at which the current frame's INT started; the beam

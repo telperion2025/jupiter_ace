@@ -300,9 +300,9 @@ font and a scroll phase.  Paired stock/SYNTON frames and code grids are in
 in `conformance.md`.
 
 The emulator's TBD #2 video-priority wait is settled from the schematic
-(beam-position-dependent, 0-128 T, opt-in via `AceMachine(video_wait=True)`;
-tested in `tests/test_machine_stall.py`).  With it on, SYNTON's SAVE/LOAD
-breaks because `TAPE_LVL`/`TAPE_BYTE` live at `$2710`/`$2711`.  `tools/rom_space.py`
+(beam-position-dependent, 0-128 T, on by default; tested in
+`tests/test_machine_stall.py`).  SYNTON's tape variables are addressed
+through the `$23xx` CPU-priority alias so SAVE/LOAD pulses never wait.  `tools/rom_space.py`
 reports zero free bytes before the font and confirms `$1BB1` is occupied, so
 the physical contract pin stays inactive (`rom-space.md`).
 

@@ -36,18 +36,21 @@ CTRLSTK EQU $2780
 PAD     EQU $2700
 
 ; Tape state, held in the PAD (free while SAVE/LOAD runs; the CTRLSTK at
-; $2780 is above it).  TAPE_HDR is the 25-byte stock header.
-TAPE_LVL   EQU $2710           ; current port high byte ($00/$08)
-TAPE_BYTE  EQU $2711
-TAPE_BITS  EQU $2712
-TAPE_SUM   EQU $2713
-TAPE_CNT   EQU $2714           ; 2 bytes
-TAPE_LEN   EQU $2716           ; 2 bytes
-TAPE_PTR   EQU $2718           ; 2 bytes
-TAPE_PREV  EQU $271A           ; EAR level at the last edge
-TAPE_PULS  EQU $271B           ; 2 bytes: pilot pulse count
-TAPE_REQ   EQU $271D           ; requested name, 10 bytes
-TAPE_HDR   EQU $2730           ; 25-byte header
+; $2780 is above it).  TAPE_HDR is the 25-byte stock header.  Addressed
+; through the CPU-priority alias ($23xx = the same bytes as $27xx): on a
+; real Ace a $27xx access waits up to 128 T for the beam to leave the
+; display window, which would jitter every SAVE/LOAD pulse (TBD #2).
+TAPE_LVL   EQU $2310           ; current port high byte ($00/$08)
+TAPE_BYTE  EQU $2311
+TAPE_BITS  EQU $2312
+TAPE_SUM   EQU $2313
+TAPE_CNT   EQU $2314           ; 2 bytes
+TAPE_LEN   EQU $2316           ; 2 bytes
+TAPE_PTR   EQU $2318           ; 2 bytes
+TAPE_PREV  EQU $231A           ; EAR level at the last edge
+TAPE_PULS  EQU $231B           ; 2 bytes: pilot pulse count
+TAPE_REQ   EQU $231D           ; requested name, 10 bytes
+TAPE_HDR   EQU $2330           ; 25-byte header
 HLD        EQU $2750           ; pictured-numeric hold pointer (M6)
 NUMBUF     EQU $277F           ; pictured-numeric buffer, grows down
 

@@ -21,8 +21,8 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
 **Current state (2026-12-12):** stock-compatible 8 KB release image
-`42f909310c53378c503a54590c2e2dd8`; optional banked 16 KB SYNTON+ image
-`dcb8c041f4496f1fd99abb33dc545aa5` (monitor, floating point,
+`4c54910ec88161cee0a340a27684c439`; optional banked 16 KB SYNTON+ image
+`7777f04c6b2db6cf78fae87aec25d9ef` (monitor, floating point,
 `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX; not a release);
 eight in-house games on tape, passing on the stock ROM and on SYNTON;
 **290 tests OK** (2 skipped);
@@ -56,9 +56,9 @@ Status:
 - **Video timing (TBD #2, resolved from the schematic):** a CPU access
   through the video-priority mirrors (`$2400`, `$2C00`) waits until the
   beam leaves the display part of the line: 0 T in the border, up to
-  128 T at the left edge of a display line. Opt-in with
-  `AceMachine(video_wait=True)` until SYNTON's tape variables move out of
-  the `$27xx` pad (they would make its SAVE/LOAD jitter on real hardware). Lines are 208 T and
+  128 T at the left edge of a display line. On by default
+  (`AceMachine(video_wait=False)` turns it off). SYNTON addresses its tape
+  variables through the `$23xx` alias so its SAVE/LOAD pulses never wait. Lines are 208 T and
   frames 312 lines = 64896 T. Pinned by `tests/test_machine_stall.py`;
   derivation and sources in the design spec, ledger #2 and #9.
 - **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is

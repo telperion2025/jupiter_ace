@@ -129,11 +129,12 @@ class TestMachineWait(unittest.TestCase):
         self.assertEqual(m.stall_tstates, 0)
         self.assertEqual(m.bus.cpu_priority_hits, 1)
 
-    def test_off_by_default(self):
+    def test_on_by_default_and_can_be_switched_off(self):
         rom = rom_with(0x3A, 0x00, 0x24, 0x76)
-        m = AceMachine(rom)
-        m.frame_start = 0
-        m.total_tstates = TOP
+        on = AceMachine(rom)
+        on.frame_start, on.total_tstates = 0, TOP
+        self.assertGreater(on.step(), 13)
+        m = self._at(rom, TOP, video_wait=False)
         self.assertEqual(m.step(), 13)
         self.assertEqual(m.stall_tstates, 0)
 

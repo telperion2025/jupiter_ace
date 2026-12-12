@@ -432,18 +432,21 @@
         PAD     EQU $2700
         
         ; Tape state, held in the PAD (free while SAVE/LOAD runs; the CTRLSTK at
-        ; $2780 is above it).  TAPE_HDR is the 25-byte stock header.
-        TAPE_LVL   EQU $2710           ; current port high byte ($00/$08)
-        TAPE_BYTE  EQU $2711
-        TAPE_BITS  EQU $2712
-        TAPE_SUM   EQU $2713
-        TAPE_CNT   EQU $2714           ; 2 bytes
-        TAPE_LEN   EQU $2716           ; 2 bytes
-        TAPE_PTR   EQU $2718           ; 2 bytes
-        TAPE_PREV  EQU $271A           ; EAR level at the last edge
-        TAPE_PULS  EQU $271B           ; 2 bytes: pilot pulse count
-        TAPE_REQ   EQU $271D           ; requested name, 10 bytes
-        TAPE_HDR   EQU $2730           ; 25-byte header
+        ; $2780 is above it).  TAPE_HDR is the 25-byte stock header.  Addressed
+        ; through the CPU-priority alias ($23xx = the same bytes as $27xx): on a
+        ; real Ace a $27xx access waits up to 128 T for the beam to leave the
+        ; display window, which would jitter every SAVE/LOAD pulse (TBD #2).
+        TAPE_LVL   EQU $2310           ; current port high byte ($00/$08)
+        TAPE_BYTE  EQU $2311
+        TAPE_BITS  EQU $2312
+        TAPE_SUM   EQU $2313
+        TAPE_CNT   EQU $2314           ; 2 bytes
+        TAPE_LEN   EQU $2316           ; 2 bytes
+        TAPE_PTR   EQU $2318           ; 2 bytes
+        TAPE_PREV  EQU $231A           ; EAR level at the last edge
+        TAPE_PULS  EQU $231B           ; 2 bytes: pilot pulse count
+        TAPE_REQ   EQU $231D           ; requested name, 10 bytes
+        TAPE_HDR   EQU $2330           ; 25-byte header
         HLD        EQU $2750           ; pictured-numeric hold pointer (M6)
         NUMBUF     EQU $277F           ; pictured-numeric buffer, grows down
         
@@ -2536,9 +2539,9 @@
         ; ---------------------------------------------------------------------------
         ; tape_pulse: HL = delay units; toggles the tape output and holds it.
         TAPE_PULSE:
-0EE5  3A 10 27               LD A,(TAPE_LVL)
+0EE5  3A 10 23               LD A,(TAPE_LVL)
 0EE8  EE 08                  XOR $08
-0EEA  32 10 27               LD (TAPE_LVL),A
+0EEA  32 10 23               LD (TAPE_LVL),A
 0EED  47                     LD B,A
 0EEE  0E FE                  LD C,$FE
 0EF0  ED 79                  OUT (C),A
@@ -2551,7 +2554,7 @@
         
         ; Pilot: TAPE_PULS pulses of PILOT_N units.
         WRITE_PILOT:
-0EF8  2A 1B 27               LD HL,(TAPE_PULS)
+0EF8  2A 1B 23               LD HL,(TAPE_PULS)
         WP_LOOP:
 0EFB  E5                     PUSH HL
 0EFC  21 4B 00               LD HL,PILOT_N
@@ -2572,13 +2575,13 @@
         
         ; A = byte, MSB first as two equal pulses per bit.
         TAPE_WRITE_BYTE:
-0F16  32 11 27               LD (TAPE_BYTE),A
+0F16  32 11 23               LD (TAPE_BYTE),A
 0F19  3E 08                  LD A,8
-0F1B  32 12 27               LD (TAPE_BITS),A
+0F1B  32 12 23               LD (TAPE_BITS),A
         TWB_LOOP:
-0F1E  3A 11 27               LD A,(TAPE_BYTE)
+0F1E  3A 11 23               LD A,(TAPE_BYTE)
 0F21  CB 27                  SLA A                  ; carry = MSB
-0F23  32 11 27               LD (TAPE_BYTE),A
+0F23  32 11 23               LD (TAPE_BYTE),A
 0F26  38 05                  JR C, TWB_ONE
 0F28  21 1C 00               LD HL,BIT0_N
 0F2B  18 03                  JR TWB_EMIT
@@ -2593,7 +2596,7 @@
                 ; last bit of a byte also carries the next-byte setup, so trim a
                 ; little more, but stay inside the decoder's short-pulse band.
 0F35  11 02 00               LD DE,2
-0F38  3A 12 27               LD A,(TAPE_BITS)
+0F38  3A 12 23               LD A,(TAPE_BITS)
 0F3B  FE 01                  CP 1
 0F3D  20 03                  JR NZ, TWB_TRIM
 0F3F  11 09 00               LD DE,9
@@ -2601,16 +2604,16 @@
 0F42  B7                     OR A
 0F43  ED 52                  SBC HL,DE
 0F45  CD E5 0E               CALL TAPE_PULSE
-0F48  3A 12 27               LD A,(TAPE_BITS)
+0F48  3A 12 23               LD A,(TAPE_BITS)
 0F4B  3D                     DEC A
-0F4C  32 12 27               LD (TAPE_BITS),A
+0F4C  32 12 23               LD (TAPE_BITS),A
 0F4F  20 CD                  JR NZ, TWB_LOOP
 0F51  C9                     RET
         
         ; HL = source, BC = count; writes the bytes then the XOR checksum.
         TAPE_WRITE_PAYLOAD:
 0F52  AF                     XOR A
-0F53  32 13 27               LD (TAPE_SUM),A
+0F53  32 13 23               LD (TAPE_SUM),A
         TWP_LOOP:
 0F56  78                     LD A,B
 0F57  B1                     OR C
@@ -2623,21 +2626,21 @@
 0F61  E1                     POP HL
 0F62  7E                     LD A,(HL)
 0F63  57                     LD D,A
-0F64  3A 13 27               LD A,(TAPE_SUM)
+0F64  3A 13 23               LD A,(TAPE_SUM)
 0F67  AA                     XOR D
-0F68  32 13 27               LD (TAPE_SUM),A
+0F68  32 13 23               LD (TAPE_SUM),A
 0F6B  23                     INC HL
 0F6C  0B                     DEC BC
 0F6D  18 E7                  JR TWP_LOOP
         TWP_DONE:
-0F6F  3A 13 27               LD A,(TAPE_SUM)
+0F6F  3A 13 23               LD A,(TAPE_SUM)
 0F72  CD 16 0F               CALL TAPE_WRITE_BYTE
 0F75  C9                     RET
         
         ; wait for the next edge; TAPE_PREV becomes the level after it, i.e. the
         ; start of a pulse.
         TAPE_WAIT_EDGE:
-0F76  3A 1A 27               LD A,(TAPE_PREV)
+0F76  3A 1A 23               LD A,(TAPE_PREV)
 0F79  57                     LD D,A
 0F7A  01 FE 7F               LD BC,$7FFE
 0F7D  21 00 00               LD HL,0
@@ -2650,7 +2653,7 @@
 0F87  E6 20                  AND $20
 0F89  BA                     CP D
 0F8A  28 F4                  JR Z, TWE_LOOP
-0F8C  32 1A 27               LD (TAPE_PREV),A
+0F8C  32 1A 23               LD (TAPE_PREV),A
 0F8F  B7                     OR A
 0F90  C9                     RET
         TWE_FAIL:
@@ -2661,7 +2664,7 @@
         ; (~41 T each); TAPE_PREV is left at the next pulse's start, so the next
         ; call measures immediately (no pulse is skipped).
         TAPE_MEASURE:
-0F93  3A 1A 27               LD A,(TAPE_PREV)
+0F93  3A 1A 23               LD A,(TAPE_PREV)
 0F96  57                     LD D,A
 0F97  01 FE 7F               LD BC,$7FFE
 0F9A  21 00 00               LD HL,0
@@ -2674,7 +2677,7 @@
 0FA4  E6 20                  AND $20
 0FA6  BA                     CP D
 0FA7  28 F4                  JR Z, TRP_MEAS
-0FA9  32 1A 27               LD (TAPE_PREV),A
+0FA9  32 1A 23               LD (TAPE_PREV),A
 0FAC  C9                     RET
         TRP_TIMEOUT:
 0FAD  21 00 00               LD HL,0
@@ -2719,14 +2722,14 @@
 0FDB  01 FE 7F               LD BC,$7FFE
 0FDE  ED 78                  IN A,(C)
 0FE0  E6 20                  AND $20
-0FE2  32 1A 27               LD (TAPE_PREV),A
+0FE2  32 1A 23               LD (TAPE_PREV),A
 0FE5  C9                     RET
         
         ; Read one bit: two consecutive pulses of the same length, measured without
         ; returning between them.  A call boundary inside a pulse used to split the
         ; timing and misclassify the occasional bit on stock tapes.
         TAPE_READ_BIT:
-0FE6  3A 1A 27               LD A,(TAPE_PREV)
+0FE6  3A 1A 23               LD A,(TAPE_PREV)
 0FE9  57                     LD D,A
 0FEA  01 FE 7F               LD BC,$7FFE
 0FED  21 00 00               LD HL,0
@@ -2737,7 +2740,7 @@
 0FF5  E6 20                  AND $20
 0FF7  BA                     CP D
 0FF8  28 F8                  JR Z, TRB_WAIT
-0FFA  32 1A 27               LD (TAPE_PREV),A
+0FFA  32 1A 23               LD (TAPE_PREV),A
 0FFD  57                     LD D,A
 0FFE  1D                     DEC E
 0FFF  20 F1                  JR NZ, TRB_WAIT
@@ -2756,25 +2759,25 @@
         ; A = byte read (MSB first; every bit is two pulses).
         TAPE_READ_BYTE:
 100E  AF                     XOR A
-100F  32 11 27               LD (TAPE_BYTE),A
+100F  32 11 23               LD (TAPE_BYTE),A
 1012  3E 08                  LD A,8
-1014  32 12 27               LD (TAPE_BITS),A
+1014  32 12 23               LD (TAPE_BITS),A
         TRB_LOOP:
 1017  CD E6 0F               CALL TAPE_READ_BIT
-101A  3A 11 27               LD A,(TAPE_BYTE)
+101A  3A 11 23               LD A,(TAPE_BYTE)
 101D  17                     RLA                     ; shift in the bit (carry from the read)
-101E  32 11 27               LD (TAPE_BYTE),A
-1021  3A 12 27               LD A,(TAPE_BITS)
+101E  32 11 23               LD (TAPE_BYTE),A
+1021  3A 12 23               LD A,(TAPE_BITS)
 1024  3D                     DEC A
-1025  32 12 27               LD (TAPE_BITS),A
+1025  32 12 23               LD (TAPE_BITS),A
 1028  20 ED                  JR NZ, TRB_LOOP
-102A  3A 11 27               LD A,(TAPE_BYTE)
+102A  3A 11 23               LD A,(TAPE_BYTE)
 102D  C9                     RET
         
         ; HL = destination, BC = count; checksum in TAPE_SUM.
         TAPE_READ_PAYLOAD:
 102E  AF                     XOR A
-102F  32 13 27               LD (TAPE_SUM),A
+102F  32 13 23               LD (TAPE_SUM),A
         TRP_LOOP:
 1032  78                     LD A,B
 1033  B1                     OR C
@@ -2787,9 +2790,9 @@
 103D  77                     LD (HL),A
 103E  23                     INC HL
 103F  57                     LD D,A
-1040  3A 13 27               LD A,(TAPE_SUM)
+1040  3A 13 23               LD A,(TAPE_SUM)
 1043  AA                     XOR D
-1044  32 13 27               LD (TAPE_SUM),A
+1044  32 13 23               LD (TAPE_SUM),A
 1047  0B                     DEC BC
 1048  18 E8                  JR TRP_LOOP
         TRP_DONE:
@@ -2798,7 +2801,7 @@
         ; BC = count; read and discard, still accumulating the XOR checksum.
         TAPE_SKIP_PAYLOAD:
 104B  AF                     XOR A
-104C  32 13 27               LD (TAPE_SUM),A
+104C  32 13 23               LD (TAPE_SUM),A
         TSP_LOOP:
 104F  78                     LD A,B
 1050  B1                     OR C
@@ -2807,9 +2810,9 @@
 1053  CD 0E 10               CALL TAPE_READ_BYTE
 1056  C1                     POP BC
 1057  57                     LD D,A
-1058  3A 13 27               LD A,(TAPE_SUM)
+1058  3A 13 23               LD A,(TAPE_SUM)
 105B  AA                     XOR D
-105C  32 13 27               LD (TAPE_SUM),A
+105C  32 13 23               LD (TAPE_SUM),A
 105F  0B                     DEC BC
 1060  18 ED                  JR TSP_LOOP
         
@@ -2822,44 +2825,44 @@
 106C  F3                     DI
 106D  CD AC 11               CALL TAPE_NAME_IN_HDR
 1070  AF                     XOR A
-1071  32 30 27               LD (TAPE_HDR),A        ; type 0 = dictionary
+1071  32 30 23               LD (TAPE_HDR),A        ; type 0 = dictionary
 1074  2A 37 3C               LD HL,(STKBOT)
 1077  11 51 3C               LD DE,$3C51
 107A  B7                     OR A
 107B  ED 52                  SBC HL,DE
-107D  22 16 27               LD (TAPE_LEN),HL
-1080  22 3B 27               LD (TAPE_HDR+11),HL
+107D  22 16 23               LD (TAPE_LEN),HL
+1080  22 3B 23               LD (TAPE_HDR+11),HL
 1083  21 51 3C               LD HL,$3C51
-1086  22 3D 27               LD (TAPE_HDR+13),HL
+1086  22 3D 23               LD (TAPE_HDR+13),HL
 1089  2A 4C 3C               LD HL,($3C4C)          ; word-list head (latest len byte)
-108C  22 3F 27               LD (TAPE_HDR+15),HL
+108C  22 3F 23               LD (TAPE_HDR+15),HL
 108F  2A 31 3C               LD HL,(CURRENT)
-1092  22 41 27               LD (TAPE_HDR+17),HL
+1092  22 41 23               LD (TAPE_HDR+17),HL
 1095  2A 33 3C               LD HL,(CONTEXT)
-1098  22 43 27               LD (TAPE_HDR+19),HL
+1098  22 43 23               LD (TAPE_HDR+19),HL
 109B  2A 35 3C               LD HL,(VOCLNK)
-109E  22 45 27               LD (TAPE_HDR+21),HL
+109E  22 45 23               LD (TAPE_HDR+21),HL
 10A1  2A 37 3C               LD HL,(STKBOT)
-10A4  22 47 27               LD (TAPE_HDR+23),HL
+10A4  22 47 23               LD (TAPE_HDR+23),HL
 10A7  AF                     XOR A
-10A8  32 10 27               LD (TAPE_LVL),A
+10A8  32 10 23               LD (TAPE_LVL),A
 10AB  21 00 20               LD HL,8192
-10AE  22 1B 27               LD (TAPE_PULS),HL
+10AE  22 1B 23               LD (TAPE_PULS),HL
 10B1  CD F8 0E               CALL WRITE_PILOT
 10B4  CD 09 0F               CALL WRITE_SYNC
 10B7  AF                     XOR A
 10B8  CD 16 0F               CALL TAPE_WRITE_BYTE   ; header marker 0
-10BB  21 30 27               LD HL,TAPE_HDR
+10BB  21 30 23               LD HL,TAPE_HDR
 10BE  01 19 00               LD BC,25
 10C1  CD 52 0F               CALL TAPE_WRITE_PAYLOAD
 10C4  21 00 04               LD HL,1024
-10C7  22 1B 27               LD (TAPE_PULS),HL
+10C7  22 1B 23               LD (TAPE_PULS),HL
 10CA  CD F8 0E               CALL WRITE_PILOT
 10CD  CD 09 0F               CALL WRITE_SYNC
 10D0  3E FF                  LD A,$FF
 10D2  CD 16 0F               CALL TAPE_WRITE_BYTE   ; data marker $FF
 10D5  21 51 3C               LD HL,$3C51
-10D8  ED 4B 16 27            LD BC,(TAPE_LEN)
+10D8  ED 4B 16 23            LD BC,(TAPE_LEN)
 10DC  CD 52 0F               CALL TAPE_WRITE_PAYLOAD
 10DF  21 21 00               LD HL,TAIL_N
 10E2  CD E5 0E               CALL TAPE_PULSE
@@ -2882,20 +2885,20 @@
 1103  DA DE 11               JP C, tape_err
 1106  CD 0E 10               CALL TAPE_READ_BYTE
 1109  32 00 3C               LD (T0),A              ; block type (0 = dictionary)
-110C  21 30 27               LD HL,TAPE_HDR
+110C  21 30 23               LD HL,TAPE_HDR
 110F  01 19 00               LD BC,25
 1112  CD 2E 10               CALL TAPE_READ_PAYLOAD
 1115  CD 0E 10               CALL TAPE_READ_BYTE
 1118  57                     LD D,A
-1119  3A 13 27               LD A,(TAPE_SUM)
+1119  3A 13 23               LD A,(TAPE_SUM)
 111C  BA                     CP D
 111D  C2 DE 11               JP NZ, tape_err
 1120  3A 00 3C               LD A,(T0)
 1123  B7                     OR A
 1124  C2 92 11               JP NZ, LOAD_SKIP       ; a bytes file, not a dictionary
                 ; name must match the one requested
-1127  21 31 27               LD HL,TAPE_HDR+1
-112A  11 1D 27               LD DE,TAPE_REQ
+1127  21 31 23               LD HL,TAPE_HDR+1
+112A  11 1D 23               LD DE,TAPE_REQ
 112D  06 0A                  LD B,10
         LD_CMP:
 112F  1A                     LD A,(DE)
@@ -2909,28 +2912,28 @@
 113E  CD 0E 10               CALL TAPE_READ_BYTE
 1141  FE FF                  CP $FF
 1143  C2 DE 11               JP NZ, tape_err
-1146  2A 3D 27               LD HL,(TAPE_HDR+13)
-1149  22 18 27               LD (TAPE_PTR),HL
-114C  2A 3B 27               LD HL,(TAPE_HDR+11)
-114F  22 16 27               LD (TAPE_LEN),HL
-1152  2A 18 27               LD HL,(TAPE_PTR)
-1155  ED 4B 16 27            LD BC,(TAPE_LEN)
+1146  2A 3D 23               LD HL,(TAPE_HDR+13)
+1149  22 18 23               LD (TAPE_PTR),HL
+114C  2A 3B 23               LD HL,(TAPE_HDR+11)
+114F  22 16 23               LD (TAPE_LEN),HL
+1152  2A 18 23               LD HL,(TAPE_PTR)
+1155  ED 4B 16 23            LD BC,(TAPE_LEN)
 1159  CD 2E 10               CALL TAPE_READ_PAYLOAD
 115C  CD 0E 10               CALL TAPE_READ_BYTE
 115F  57                     LD D,A
-1160  3A 13 27               LD A,(TAPE_SUM)
+1160  3A 13 23               LD A,(TAPE_SUM)
 1163  BA                     CP D
 1164  C2 DE 11               JP NZ, tape_err
                 ; restore the dictionary chain and stack base
-1167  2A 3F 27               LD HL,(TAPE_HDR+15)
+1167  2A 3F 23               LD HL,(TAPE_HDR+15)
 116A  22 4C 3C               LD ($3C4C),HL
-116D  2A 41 27               LD HL,(TAPE_HDR+17)
+116D  2A 41 23               LD HL,(TAPE_HDR+17)
 1170  22 31 3C               LD (CURRENT),HL
-1173  2A 43 27               LD HL,(TAPE_HDR+19)
+1173  2A 43 23               LD HL,(TAPE_HDR+19)
 1176  22 33 3C               LD (CONTEXT),HL
-1179  2A 45 27               LD HL,(TAPE_HDR+21)
+1179  2A 45 23               LD HL,(TAPE_HDR+21)
 117C  22 35 3C               LD (VOCLNK),HL
-117F  2A 47 27               LD HL,(TAPE_HDR+23)
+117F  2A 47 23               LD HL,(TAPE_HDR+23)
 1182  22 37 3C               LD (STKBOT),HL
 1185  CD 20 15               CALL FIX_DICT
 1188  CD A7 05               CALL ADJUST_SPARE
@@ -2943,8 +2946,8 @@
 1192  CD B1 0F               CALL READ_BLOCK_START
 1195  DA DE 11               JP C, tape_err
 1198  CD 0E 10               CALL TAPE_READ_BYTE     ; data marker
-119B  2A 3B 27               LD HL,(TAPE_HDR+11)
-119E  22 16 27               LD (TAPE_LEN),HL
+119B  2A 3B 23               LD HL,(TAPE_HDR+11)
+119E  22 16 23               LD (TAPE_LEN),HL
 11A1  44                     LD B,H
 11A2  4D                     LD C,L
 11A3  CD 4B 10               CALL TAPE_SKIP_PAYLOAD
@@ -2953,11 +2956,11 @@
         
         ; copy the parsed name (PAD) into the header name field, space-padded.
         TAPE_NAME_IN_HDR:
-11AC  11 31 27               LD DE,TAPE_HDR+1
+11AC  11 31 23               LD DE,TAPE_HDR+1
 11AF  18 03                  JR TAPE_NAME_COPY
         ; ... and into the LOAD request buffer.
         TAPE_NAME_IN_REQ:
-11B1  11 1D 27               LD DE,TAPE_REQ
+11B1  11 1D 23               LD DE,TAPE_REQ
         TAPE_NAME_COPY:
 11B4  62                     LD H,D
 11B5  6B                     LD L,E
