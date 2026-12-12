@@ -52,12 +52,13 @@ define Z80 code words with the manual's `DEFINER CODE DOES> CALL ;` idiom
 (row scrolls and rotates), which covers stock `DEFINER`/`DOES>` children and
 `CALL`.  All dictionaries extend past `$4000` into the RAM pack.
 
-Building them found four SYNTON bugs, all fixed in `src/kernel.asm`:
+Building them found five SYNTON bugs, all fixed in `src/kernel.asm`:
 the relocation walk stopped at `$4000`, so 16K-pack dictionaries were left
 with stock code values; a stock `DOES>` child skipped its action thread
 (and leaked a return-stack cell), so the code words never ran; `ROT` gave
-`( a c b )` instead of `( b c a )`; and `.` did not print the stock
-trailing space.  `ROT`, like `OVER`, `J` and `SPACES`, has no name in the
+`( a c b )` instead of `( b c a )`; `.` did not print the stock
+trailing space; and `PICK`/`ROLL` counted from 0 where the stock Ace
+counts from 1 (`1 PICK` is `DUP`, `3 ROLL` is `ROT`).  `ROT`, like `OVER`, `J` and `SPACES`, has no name in the
 8 KB dictionary and is reached only through relocated stock threads,
 which is why nothing caught it before CHIMPS.
 

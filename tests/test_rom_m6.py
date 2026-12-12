@@ -121,12 +121,20 @@ class TestContractCoverage(unittest.TestCase):
 
 class TestStockWords(unittest.TestCase):
     def test_pick(self):
-        m = run("1 2 3 2 PICK .")
-        self.assertIn("1", row(m, 22))
+        # Stock counts from 1: 1 PICK = DUP, 2 PICK = OVER.
+        m = run("CLS 1 2 3 2 PICK . . . .")
+        self.assertIn("2 3 2 1 ", row(m, 0))
+        m = run("CLS 1 2 3 1 PICK . . . .")
+        self.assertIn("3 3 2 1 ", row(m, 0))
 
     def test_roll(self):
-        m = run("CLS 1 2 3 2 ROLL . . .")
+        # Stock counts from 1: 3 ROLL = ROT, 2 ROLL = SWAP, 1 ROLL no-op.
+        m = run("CLS 1 2 3 3 ROLL . . .")
         self.assertIn("1 3 2 ", row(m, 0))
+        m = run("CLS 1 2 3 2 ROLL . . .")
+        self.assertIn("2 3 1 ", row(m, 0))
+        m = run("CLS 1 2 3 1 ROLL . . .")
+        self.assertIn("3 2 1 ", row(m, 0))
 
     def test_unsigned_less_than(self):
         m = run("CLS 5 3 U< . 3 5 U< .")

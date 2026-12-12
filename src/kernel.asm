@@ -2942,7 +2942,8 @@ P_FAST:
 P_SLOW:
         JP NEXT
 
-; PICK ( ... n -- ... nth )  0 PICK = DUP, 1 PICK = OVER.
+; PICK ( ... n -- ... nth )  stock counts from 1: 1 PICK = DUP,
+; 2 PICK = OVER.
 P_PICK:
         RST $18
         LD H,D
@@ -2952,21 +2953,24 @@ P_PICK:
         LD C,L
         LD HL,(SPARE)
         OR A
-        SBC HL,BC
-        DEC HL
-        DEC HL
+        SBC HL,BC              ; nth cell, counting the top as 1
         LD E,(HL)
         INC HL
         LD D,(HL)
         RST $10
         JP NEXT
 
-; ROLL ( ... n -- ... ) move the nth item to the top.
+; ROLL ( ... n -- ... ) move the nth item to the top, counting the
+; top as 1 like stock: 2 ROLL = SWAP, 3 ROLL = ROT, 0 and 1 do nothing.
 P_ROLL:
         RST $18
         LD A,D
-        OR E
-        JP Z, NEXT             ; 0 ROLL is a no-op
+        OR A
+        JR NZ, ROLL_GO
+        LD A,E
+        CP 2
+        JP C, NEXT             ; 0 and 1 ROLL are no-ops
+ROLL_GO:
         LD H,D
         LD L,E
         ADD HL,HL
@@ -2975,8 +2979,6 @@ P_ROLL:
         LD HL,(SPARE)
         OR A
         SBC HL,BC
-        DEC HL
-        DEC HL
         LD (T0),HL             ; destination
         LD E,(HL)
         INC HL

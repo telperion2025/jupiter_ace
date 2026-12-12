@@ -21,8 +21,8 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
 **Current state (2026-12-12):** stock-compatible 8 KB release image
-`1f6d25f58042d3d30a96b9177f1af817`; optional banked 16 KB SYNTON+ image
-`917d2f9b85348dd703b0db7d69bf2e6e` (monitor, floating point,
+`42f909310c53378c503a54590c2e2dd8`; optional banked 16 KB SYNTON+ image
+`dcb8c041f4496f1fd99abb33dc545aa5` (monitor, floating point,
 `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX; not a release);
 eight in-house games on tape, passing on the stock ROM and on SYNTON;
 **290 tests OK** (2 skipped);
@@ -125,10 +125,11 @@ Status:
   `games/build_games.py` compiles them through the stock ROM; SWERVE, DEPTHS
   and CROSSING add Z80 code words with `DEFINER CODE DOES> CALL ;`.
   `games/play_games.py` passes all eight on the stock ROM and on SYNTON.
-  They found four SYNTON bugs, now fixed: relocation stopped at `$4000`
+  They found five SYNTON bugs, now fixed: relocation stopped at `$4000`
   (16K-pack dictionaries hung), a stock `DOES>` child skipped its action
   thread (new `P_DODOES`), `ROT` returned `( a c b )` instead of
-  `( b c a )`, and `.` left out the stock trailing space.  The period tapes were removed from
+  `( b c a )`, `.` left out the stock trailing space, and `PICK`/`ROLL`
+  counted from 0 where the stock Ace counts from 1.  The period tapes were removed from
   `resources/`; the 12-program batch passed on the fixed ROM before they
   went.
 - **Diagnostics/demo tape (in-house, 16K pack):** a menu-driven Forth
