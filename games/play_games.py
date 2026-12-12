@@ -139,13 +139,15 @@ def moves(ace, rows, frames, step=5):
     Sampling the whole window catches motion that comes in bursts (shells,
     a banana after the Ace's turn) instead of comparing two snapshots that
     can both land in a quiet spell.
+    The whole window always runs, so the rest of the script sees the same
+    timeline whether or not the motion came early.
     """
     before = region(ace, rows)
+    moved = False
     for _ in range(frames // step):
         ace.m.run(step)
-        if region(ace, rows) != before:
-            return True
-    return False
+        moved = moved or region(ace, rows) != before
+    return moved
 
 
 def inject_line(ace, line, settle=40):
@@ -214,7 +216,7 @@ def run_game(rom, cfg, svg_dir=""):
         for key in cfg["throw"]:
             press(ace, key, frames=4, up=8)
         ace.m.run(10)
-        moved = moves(ace, cfg["motion"], 150)
+        moved = moves(ace, cfg["motion"], 100)
     elif cfg["motion"]:
         # Motion with no key pressed, early (before the first crash).
         ace.m.run(cfg.get("settle", 0) + 60)
