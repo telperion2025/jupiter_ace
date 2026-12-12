@@ -3,10 +3,10 @@
 [![CI](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml/badge.svg)](https://github.com/telperion2025/jupiter_ace/actions/workflows/ci.yml)
 
 > **Development repository — not a release.**  This is the working tree, not
-> a published release.  It carries a small set of period tape images under
-> `resources/` only as acceptance fixtures for the emulator and ROM tests;
-> those images are omitted from the separate **public release repository**,
-> which is exported from this tree without them.  The `v1.x` git tags here
+> a published release; the separate **public release repository** is
+> exported from it.  It no longer carries period tape images: the acceptance
+> fixtures are in-house games and programs (`games/`, `build/games/`,
+> DIAG).  The `v1.x` git tags here
 > are development milestones, not release tags; no release is tagged in this
 > repository.  See `RELEASING.md`.
 
@@ -20,11 +20,12 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 `docs/jupiter-ace/design-spec.md`, Python (stdlib-only core), macOS/Linux
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
-**Current state (2026-11-30):** stock-compatible 8 KB release image
-`9dc0b0fb6ed6fd19fc93b4f5bf36154f`; optional banked 16 KB SYNTON+ image
-`0110acd27a127780b0561e46fd3ead82` (development tag `v1.7`; not a release;
-monitor, floating point, `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX);
-**236 tests OK** (1 skipped);
+**Current state (2026-12-12):** stock-compatible 8 KB release image
+`42f909310c53378c503a54590c2e2dd8`; optional banked 16 KB SYNTON+ image
+`dcb8c041f4496f1fd99abb33dc545aa5` (monitor, floating point,
+`SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX; not a release);
+eight in-house games on tape, passing on the stock ROM and on SYNTON;
+**290 tests OK** (2 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
 
@@ -59,7 +60,7 @@ Status:
 - **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is
   open bus above the mounted size, the ROM's RAMTOP/SP probe follows the
   pack, Forth can read/write expansion RAM, `ALLOT` grows the dictionary
-  past the stock 1 KB, and the 2.9 KB Gorillas dictionary loads and starts
+  past the stock 1 KB, and the 3.7 KB CHIMPS dictionary loads and starts
   on a 16K pack. `probes/stage6_packs.py` (14/14); the mirror-priority
   stall penalty is modelled (`AceMachine(video_stall=N)`, off by
   default) and awaits hardware calibration (TBD #2).
@@ -92,16 +93,11 @@ Status:
   P, SPEED? prompts answered where asked; SPACE is BREAK, Error 3).
   Screenshots in screenshots/ show instruction cards, gameplay, and
   game-over screens for all six games; capture_tape.py regenerates them.
-- **Gorillas (complete, 16K pack):** a from-scratch Ace Forth artillery
-  duel (`probes/gorillas/gorillas.fth`): generated 32-column skyline,
-  4×6 gorilla sprites, a sun, wind, integer ballistics off a 19-entry
-  sine table, destructible craters, angle/power input, first to 3.
-  `build_game.py` compiles it through the ROM's own interpreter, SAVEs it
-  and writes `build/gorillas.tap`; `play_game.py` cold-boots, LOADs the
-  tape through the emulated EAR line and plays a scripted 3–2 game to the
-  win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
-  pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
-  the 16 K pack, the spec's documented fallback (docs/gorillas §11).
+- **GORILLAS → CHIMPS:** the from-scratch artillery duel that used to live
+  in `probes/gorillas/` was retired and replaced by CHIMPS, one of the
+  in-house games below.  Its design record stays in
+  `docs/gorillas/design-spec.md`; its Phase 1 probes (word lifecycle,
+  PLOT, speed, INKEY, RNG) and the shared harness `ace_drive.py` remain.
 - **ROGACE (complete, 3K Ace + 16K pack, on tape):** a from-scratch Rogue
   clone in clean-room Z80 machine code (`rog/rogace.asm`, not Forth). On a
   3K Ace with the 16K RAM pack, `LOAD ROGACE` then `ROGACE` (about a minute
@@ -127,6 +123,23 @@ Status:
   the stock ROM with `ACE_ROM`). Ace keys: hjkl/yubn move, SPACE rest,
   s search, t throw, g/a descend/ascend, i/w/o/f/r/z/p/e commands, a..h
   pack letters, x cancel, q quit. No save game: a game is one sitting.
+- **In-house games (complete, 16K pack):** eight original Ace Forth games
+  replace the period tapes as acceptance fixtures (`games/`, see
+  `games/README.md`): SPRING (jumper), COILS (snake), TRAILS (light-trail
+  duel), SWERVE (twisting road), DEPTHS (submarine), CROSSING (road and
+  river), FLATTEN (city bomber) and CHIMPS (rooftop banana duel against a
+  friend or the Ace), each with an instruction card on the
+  same tape (`LOAD CARD`, `CARD`, `FORGET CARD`, `LOAD <game>`, `RUN`).
+  `games/build_games.py` compiles them through the stock ROM; SWERVE, DEPTHS
+  and CROSSING add Z80 code words with `DEFINER CODE DOES> CALL ;`.
+  `games/play_games.py` passes all eight on the stock ROM and on SYNTON.
+  They found five SYNTON bugs, now fixed: relocation stopped at `$4000`
+  (16K-pack dictionaries hung), a stock `DOES>` child skipped its action
+  thread (new `P_DODOES`), `ROT` returned `( a c b )` instead of
+  `( b c a )`, `.` left out the stock trailing space, and `PICK`/`ROLL`
+  counted from 0 where the stock Ace counts from 1.  The period tapes were removed from
+  `resources/`; the 12-program batch passed on the fixed ROM before they
+  went.
 - **Diagnostics/demo tape (in-house, 16K pack):** a menu-driven Forth
   suite (`probes/diagnostics/diag.fth`) covering a `$2800` memory test,
   screen/glyph/PLOT checks, an INKEY code viewer, a BEEP scale and siren,
@@ -279,15 +292,15 @@ tests/                unittest suite (no stock ROM required; includes
 acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
                       (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
-resources/            curated source archive
+resources/            curated source list (no tapes; see resources/README.md)
 screenshots/          pixel-exact SVG captures (Bouncing Bill acceptance set
                       + all six preserved games: cards, gameplay, game-overs)
 screenshots/paired/   paired stock/SYNTON best frames + JSON for conformance
 make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
 run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
-probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
-                      acceptance drivers, shared headless harness
+probes/gorillas/      shared headless harness (ace_drive.py) and the
+                      Phase 1 ROM-law probes (the game became CHIMPS)
 rog/                  ROGACE: the Rogue clone in clean-room Z80 (rogace.asm)
 tests/test_rogace.py  ROGACE battery: byte-exact twin, 65 tests, real image
 tests/test_rogace_tape.py  ROGACE tape: layout, drift, LOAD and play
@@ -321,7 +334,9 @@ src/font.asm          generated 1 KB character set (tools/make_font.py)
 src/font_rle.asm      RLE font for the 8 KB dev image (tools/make_font_rle.py)
 LICENSE               MIT licence for the emulator, tools and SYNTON ROM
 RELEASING.md          development tree vs. public release repository
-resources/            acceptance tape fixtures (not in the public release)
+games/                in-house games: Forth sources, cards, tape builder,
+                      acceptance run (games/README.md)
+build/games/          the game tapes (.tap/.tzx, our own code)
 build/synthetic.rom   SYNTON release image (8 KB, our own code)
 build/synthetic-a.rom / -b.rom   2x4K halves for stock ROM sockets
 build/synthetic-16k.rom / .sym   banked SYNTON+ image and bank-0 symbols
@@ -330,7 +345,6 @@ build/synthetic-16k-dev.rom / .sym  dev variant (monitor E/G, 2LITERAL, editor; 
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
                       release, screen-conformance, corpus and SYNTON+ notes
-build/gorillas.tap    generated Gorillas dictionary (our own code)
 build/diagnostics.tap / .tzx   DIAG diagnostics/demo dictionary (our own code)
 ```
 
@@ -358,41 +372,40 @@ python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 python -m ace.tkfrontend <rom.bin> --scale 2    # GUI (tkinter, stdlib-only)
 python -m ace.tkfrontend --self-test            # headless GUI-logic battery
 
-# Gorillas (needs the 16K pack; ROM is user-supplied)
-python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
-python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
-python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
-
 # ROGACE (3K Ace + 16K pack; LOAD ROGACE, then ROGACE)
 python3 tools/build_rogace_tape.py     # build/rogace.tap + .tzx
 python3 tests/test_rogace.py           # 65-test twin battery (~1.5 min)
 python3 -m unittest tests.test_rogace_tape   # tape LOAD + play (~3 min)
+
+# In-house games (16K pack; the stock ROM is needed only to rebuild)
+python3 games/build_games.py <rom.bin>         # compile + SAVE -> build/games/
+python3 games/play_games.py                    # acceptance on SYNTON
+python3 games/play_games.py <rom.bin>          # ... and on the stock ROM
 
 # DIAG (needs the 16K pack; ROM is user-supplied)
 python3 probes/diagnostics/build_diag.py <rom.bin>   # compile + SAVE + smoke
 ACE_ROM=<rom.bin> python3 -m unittest tests.test_diagnostics_tap
 ```
 
-CI (`.github/workflows/ci.yml`) runs the 236-test suite, a deterministic
-`--check` rebuild, and a font-independent screen-conformance comparison
-against the committed paired references on every push and pull request.  The
-12-program preserved-software batch runs weekly and on manual dispatch, and
-uploads its SVG screens as artifacts.
+CI (`.github/workflows/ci.yml`) runs the unit suite, a deterministic
+`--check` rebuild, a font-independent screen-conformance comparison against
+the committed paired references (it needs the period tapes, so in CI it
+skips them and compares nothing; run it locally with your own copies in
+`resources/`), and the in-house game tapes on SYNTON
+(`games/play_games.py` plus the M6 relocation audit, with SVG screens
+uploaded as artifacts) on every push and pull request.
 
 The stock ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
-standard ROM set).  For the public release, sample period software must
-come from your own legally obtained tape collection; this development tree
-keeps a small acceptance set under `resources/` only as fixtures
-(`RELEASING.md`).
+standard ROM set).  Period software must come from your own legally
+obtained tape collection; this tree does not carry any (`RELEASING.md`).
 
 ## Licence
 
 MIT — see `LICENSE`.  The emulator, tools and the SYNTON replacement ROM
 are original work.  Stock ROM images are not included; supply your own.
-The public release repository omits period tape images; this development
-tree keeps a small acceptance set under `resources/` as test fixtures only
-(see the notice above and `RELEASING.md`).  The replacement ROM is a
+Neither this tree nor the public release carries period tape images (see
+`RELEASING.md`).  The replacement ROM is a
 functional reimplementation at the addresses the preserved software
 expects, not a copy of the original code.  There is no affiliation with,
 or endorsement by, the Jupiter Ace brand owner.

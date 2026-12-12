@@ -1,0 +1,95 @@
+\ CROSSING - in-house road-and-river game for the Jupiter Ace.
+\ Original work (MIT).  Walk the duckling across five lanes
+\ of traffic, then over the river on the drifting logs, into
+\ one of the four nests in the hedge.  Fill all four nests to
+\ go up a level.  Z/X = left/right, K = forward, M = back.
+\ ROTL/ROTR are Z80 routines (DEFINER CODE idiom) that rotate
+\ the 32-cell row at the address in RA one cell left/right.
+0 VARIABLE SEED 0 VARIABLE T 0 VARIABLE DL 0 VARIABLE N
+0 VARIABLE K 0 VARIABLE RA 0 VARIABLE PX 0 VARIABLE PY
+0 VARIABLE U 0 VARIABLE ON 0 VARIABLE DEAD 0 VARIABLE LK
+0 VARIABLE SC 0 VARIABLE HI 0 VARIABLE LV 0 VARIABLE TM
+0 VARIABLE BAYS 0 VARIABLE LVL 0 VARIABLE CZ 0 VARIABLE CF
+DEFINER CODE DOES> CALL ;
+CODE ROTL 42 C, RA , 126 C, 84 C, 93 C, 35 C, 1 C, 31 C,
+0 C, 237 C, 176 C, 18 C, 253 C, 233 C,
+CODE ROTR 42 C, RA , 17 C, 31 C, 0 C, 25 C, 126 C, 84 C,
+93 C, 43 C, 1 C, 31 C, 0 C, 237 C, 184 C, 18 C, 253 C,
+233 C,
+\ lanes 0-4 river, 5-9 road: row, direction (1 = right),
+\ period in ticks at level 1
+CREATE LR 3 C, 4 C, 5 C, 6 C, 7 C, 9 C, 10 C, 11 C, 12 C,
+13 C,
+CREATE LD 1 C, 0 C, 1 C, 0 C, 1 C, 0 C, 1 C, 0 C, 1 C, 0 C,
+CREATE LP 4 C, 3 C, 5 C, 3 C, 4 C, 3 C, 5 C, 2 C, 4 C, 3 C,
+\ glyphs 1 hedge, 2 water, 3 log, 4 grass, 5 car, 7 duck
+CREATE GL
+34 C, 119 C, 255 C, 255 C, 221 C, 255 C, 119 C, 34 C,
+0 C, 0 C, 51 C, 204 C, 0 C, 0 C, 51 C, 204 C,
+0 C, 126 C, 255 C, 171 C, 213 C, 255 C, 126 C, 0 C,
+0 C, 68 C, 0 C, 17 C, 0 C, 68 C, 0 C, 17 C,
+0 C, 56 C, 124 C, 254 C, 255 C, 255 C, 66 C, 0 C,
+0 C, 0 C, 0 C, 0 C, 0 C, 0 C, 0 C, 0 C,
+12 C, 30 C, 12 C, 62 C, 127 C, 127 C, 62 C, 0 C,
+: GLY 56 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: SYNC BEGIN 15403 C@ T @ - 255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: ME PX @ PY @ AD ;
+: LROW K @ LR + C@ ;
+: RIVER? K @ 5 < ;
+: PER K @ LP + C@ LVL @ - 1 MAX ;
+: OLEN RIVER? IF 3 RAN 2 + ELSE 2 RAN 1+ THEN ;
+: GLEN RIVER? IF 3 RAN 3 + ELSE 4 RAN 4 + THEN ;
+: BG RIVER? IF 2 ELSE 32 THEN ;
+: OBJ RIVER? IF 3 ELSE 5 THEN ;
+: FILL 0 CZ ! 0 CF ! 32 0 DO CZ @ 0= IF CF @ 0= CF !
+CF @ IF OLEN ELSE GLEN THEN CZ ! THEN CZ @ 1- CZ !
+CF @ IF OBJ ELSE BG THEN I LROW AD C! LOOP ;
+: HEDGE 32 0 DO 1 I 2 AD C! LOOP 32 3 2 AD C!
+32 11 2 AD C! 32 19 2 AD C! 32 27 2 AD C! 0 BAYS ! ;
+: STAT 0 0 AT ." SCORE " SC @ . 0 12 AT ." DUCKS " LV @ .
+0 22 AT ." TIME " TM @ . ;
+: CHECK PY @ 8 < IF U @ 3 = ELSE PY @ 8 > PY @ 14 < AND
+IF U @ 32 = ELSE 1 THEN THEN 0= IF 1 DEAD ! THEN ;
+: LAND ME C@ U ! CHECK 7 ME C! ;
+: RESET 15 PX ! 14 PY ! LAND 60 TM ! 0 LK ! ;
+: LEVEL LVL @ 1+ 3 MIN LVL ! HEDGE
+20 0 DO 40 I 2 * + 6 BEEP LOOP ;
+: HOME U @ 32 = IF 135 ME C! SC @ 50 + TM @ + SC !
+BAYS @ 1+ BAYS ! 30 0 DO 60 I - 4 BEEP LOOP
+BAYS @ 4 = IF LEVEL THEN RESET STAT ELSE 1 DEAD ! THEN ;
+: GO U @ ME C! PY @ + 2 MAX 14 MIN PY !
+PX @ + 0 MAX 31 MIN PX ! 30 3 BEEP
+PY @ 2 = IF ME C@ U ! HOME ELSE LAND THEN ;
+: STEP DUP 90 = IF -1 0 GO THEN DUP 88 = IF 1 0 GO THEN
+DUP 75 = IF 0 -1 GO THEN 77 = IF 0 1 GO THEN ;
+: KEYS INKEY 223 AND DUP LK @ = 0= IF DUP LK ! STEP
+ELSE DROP THEN ;
+: SWEPT PX @ + DUP PX ! DUP 0< SWAP 31 > OR IF
+1 DEAD ! PX @ 0 MAX 31 MIN PX ! THEN ;
+: LANE LROW PY @ = DUP ON ! IF U @ ME C! THEN
+0 LROW AD RA ! K @ LD + C@ IF ROTR 1 ELSE ROTL -1 THEN
+ON @ IF RIVER? IF SWEPT ELSE DROP THEN LAND
+ELSE DROP THEN ;
+: LANES 10 0 DO I K ! N @ PER MOD 0= IF LANE THEN LOOP ;
+: CLOCK N @ 8 MOD 0= IF TM @ 1- DUP TM ! 0 22 AT
+." TIME " DUP . 0= IF 1 DEAD ! THEN THEN ;
+: DIE 8 0 DO 135 ME C! 200 10 BEEP 7 ME C! 150 10 BEEP
+LOOP U @ ME C! LV @ 1- LV ! 0 DEAD ! RESET STAT
+30 PAUSE 15403 C@ T ! ;
+: TICK N @ 1+ N ! LANES KEYS CLOCK SYNC ;
+: SPEED CLS 10 7 AT ." SPEED 1-9 ?" BEGIN INKEY
+DUP 48 > OVER 58 < AND 0= WHILE DROP REPEAT 48 - 10
+SWAP - DL ! BEGIN INKEY 0= UNTIL ;
+: INIT SPEED CLS GLY 15403 @ SEED ! 0 SC ! 3 LV !
+0 LVL ! 0 N ! 0 DEAD ! HEDGE 32 0 DO 4 I 8 AD C!
+4 I 14 AD C! LOOP 10 0 DO I K ! FILL LOOP
+RESET STAT 15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK DEAD @ IF DIE THEN
+LV @ 0= UNTIL SC @ HI @ MAX HI ! STAT
+11 11 AT ." GAME OVER" 22 0 AT SLOW ;

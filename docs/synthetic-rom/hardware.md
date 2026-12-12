@@ -22,7 +22,7 @@ order; the 16 KB file is bank 0 followed by bank 1.
 Release fingerprint:
 
 ```
-md5 9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom
+md5 42f909310c53378c503a54590c2e2dd8  build/synthetic.rom
 ```
 
 ## Building from source
@@ -72,8 +72,9 @@ At the prompt: `1 2 + .` prints `3`, and `VLIST` lists the dictionary.
 
 - Stock ports and timing: IM 1 at 50 Hz, the normal keyboard/speaker/tape
   ports, and the 1 KB character set copied to RAM at boot.
-- Base 3 KB RAM is enough for the ROM and the demos/games.  Gorillas needs a
-  16 KB RAM pack (a 32 KB dictionary does not fit the stock 1 KB).
+- Base 3 KB RAM is enough for the ROM and the demos/games.  The in-house games
+  need a 16 KB RAM pack (their 1.4-3.7 KB dictionaries do not fit the
+  stock 1 KB).
 - No other hardware modification is required beyond the ROM device(s).
 
 ## SYNTON+ 16 KB banked option
@@ -90,7 +91,7 @@ at boot), freeing `$1C00-$1FFF` in bank 0 for extra words.  The design is in
 `synton-plus.md`.
 
 ```
-md5 0110acd27a127780b0561e46fd3ead82  build/synthetic-16k.rom
+md5 dcb8c041f4496f1fd99abb33dc545aa5  build/synthetic-16k.rom
 ```
 
 `build/synthetic-16k.rom` boots bank 0, copies the bank-1 font to RAM, and

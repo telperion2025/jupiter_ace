@@ -1,0 +1,82 @@
+\ DEPTHS - in-house submarine game for the Jupiter Ace.
+\ Original work (MIT).  Steer your sub through a drifting
+\ field of mines and shoals of fish while a patrol boat on
+\ the surface drops charges.  Torpedo the mines (10 points);
+\ hitting a fish costs 5.  Q/A = up/down, P = fire.
+\ DRIFT is a Z80 routine (DEFINER CODE idiom): it shifts
+\ rows 4-20 left one cell and blanks column 31.
+0 VARIABLE SEED 0 VARIABLE T 0 VARIABLE DL
+0 VARIABLE SY 0 VARIABLE TX 0 VARIABLE TY
+0 VARIABLE BX 0 VARIABLE BY 0 VARIABLE SX
+0 VARIABLE SC 0 VARIABLE HI 0 VARIABLE LV
+0 VARIABLE HIT 0 VARIABLE N
+3 CONSTANT SUBX
+DEFINER CODE DOES> CALL ;
+CODE DRIFT
+33 C, 129 C, 36 C, 17 C, 128 C, 36 C,
+1 C, 31 C, 2 C, 237 C, 176 C,
+33 C, 159 C, 36 C, 17 C, 32 C, 0 C,
+6 C, 17 C, 54 C, 32 C, 25 C, 16 C, 251 C,
+253 C, 233 C,
+\ glyphs 1 sub, 2 torpedo, 3 mine, 4 fish, 5 boat,
+\ 6 charge, 7 wave, 8 rock
+CREATE GL
+0 C, 16 C, 56 C, 126 C, 255 C, 255 C, 126 C, 0 C,
+0 C, 0 C, 0 C, 120 C, 255 C, 120 C, 0 C, 0 C,
+0 C, 90 C, 60 C, 126 C, 126 C, 60 C, 90 C, 0 C,
+0 C, 0 C, 98 C, 247 C, 255 C, 98 C, 0 C, 0 C,
+0 C, 8 C, 24 C, 62 C, 255 C, 254 C, 124 C, 0 C,
+0 C, 0 C, 60 C, 126 C, 126 C, 60 C, 0 C, 0 C,
+0 C, 0 C, 0 C, 0 C, 51 C, 204 C, 0 C, 0 C,
+24 C, 60 C, 126 C, 255 C, 255 C, 255 C, 255 C, 255 C,
+: GLY 64 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: SYNC BEGIN 15403 C@ T @ - 255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: SEA CLS 32 0 DO 7 I 3 AD C! 8 I 21 AD C! LOOP ;
+: STAT 0 0 AT ." SCORE " SC @ . 0 12 AT ." BEST " HI @ .
+0 23 AT ." SUBS " LV @ . ;
+: SUB SUBX SY @ AD ;
+: TOR TX @ TY @ AD ;
+: CHG BX @ BY @ AD ;
+: BOAT SX @ 3 AD ;
+: SHIFTED 32 SUBX 1- SY @ AD C!
+TX @ IF 32 TX @ 1- TY @ AD C! THEN
+BY @ IF 32 BX @ 1- BY @ AD C! THEN
+SUB C@ 32 = 0= HIT ! 1 SUB C! ;
+: MV 32 SUB C! SY ! SUB C@ 32 = 0= HIT @ OR HIT !
+1 SUB C! ;
+: SPAWN 6 RAN 0= IF 3 31 17 RAN 4 + AD C! THEN
+9 RAN 0= IF 4 31 17 RAN 4 + AD C! THEN ;
+: KEYS INKEY 223 AND DUP 81 = IF SY @ 1- 4 MAX MV THEN
+DUP 65 = IF SY @ 1+ 20 MIN MV THEN
+80 = TX @ 0= AND IF SUBX 1+ TX ! SY @ TY !
+20 4 BEEP THEN ;
+: BLAST 32 TOR C! 0 TX ! 10 0 DO 30 I 7 * + 2 BEEP LOOP ;
+: TSTEP TX @ 1+ DUP TX ! 31 > IF 0 TX ! ELSE TOR C@
+DUP 3 = IF SC @ 10 + SC ! BLAST STAT THEN
+4 = IF SC @ 5 - 0 MAX SC ! BLAST STAT THEN THEN ;
+: TORP TX @ IF TSTEP TX @ IF TSTEP THEN THEN ;
+: CSTEP BY @ IF BY @ 1+ DUP BY ! 20 > IF 0 BY ! ELSE
+CHG C@ 1 = IF 1 HIT ! THEN 6 CHG C! THEN
+ELSE SX @ SUBX - ABS 3 < 3 RAN 0= AND IF SX @ BX !
+4 BY ! THEN THEN ;
+: SAIL 7 BOAT C! 3 RAN 1- SX @ + 1 MAX 12 MIN SX !
+5 BOAT C! ;
+: TICK DRIFT SHIFTED SPAWN KEYS TORP TX @ IF 2 TOR C! THEN
+CSTEP SAIL N @ 1+ DUP N ! 8 MOD 0= IF SC @ 1+ SC !
+0 6 AT SC @ . THEN SYNC ;
+: CRASH 12 0 DO 129 SUB C! 200 I 9 * - 12 BEEP 1 SUB C!
+4 PAUSE LOOP 32 SUB C! 0 TX ! 0 BY ! LV @ 1- LV ! STAT
+12 SY ! 40 PAUSE 15403 C@ T ! ;
+: SPEED CLS 10 7 AT ." SPEED 1-9 ?" BEGIN INKEY
+DUP 48 > OVER 58 < AND 0= WHILE DROP REPEAT 48 - 10
+SWAP - DL ! BEGIN INKEY 0= UNTIL ;
+: INIT SPEED GLY SEA 15403 @ SEED ! 0 SC ! 3 LV ! 12 SY !
+0 TX ! 0 BY ! 6 SX ! 0 N ! STAT 15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK HIT @ IF CRASH THEN LV @ 0= UNTIL
+SC @ HI @ MAX HI ! STAT 11 11 AT ." GAME OVER" 22 0 AT SLOW ;

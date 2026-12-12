@@ -1,0 +1,110 @@
+\ SPRING - in-house jumping game for the Jupiter Ace.
+\ Original work (MIT).  A ball rolls along the ground; posts
+\ come in from the right.  Any key jumps.  Three balls.
+\ Lines are <= 30 chars (the Ace input line).  Lines that
+\ start with a backslash are host comments, never sent.
+0 VARIABLE SEED
+0 VARIABLE SC
+0 VARIABLE HI
+0 VARIABLE LV
+0 VARIABLE BY
+0 VARIABLE PH
+0 VARIABLE T
+0 VARIABLE GAP
+0 VARIABLE DL
+0 VARIABLE K
+0 VARIABLE PX
+0 VARIABLE PN
+17 CONSTANT GR
+5 CONSTANT BX
+CREATE OX 4 ALLOT
+CREATE OH 4 ALLOT
+CREATE JT
+0 C, 1 C, 2 C, 3 C, 3 C, 4 C,
+4 C, 4 C, 3 C, 3 C, 2 C, 1 C,
+\ glyphs 1 ball, 2 post, 3 ground, 4 post cap
+CREATE GL
+0 C, 60 C, 126 C, 126 C,
+126 C, 126 C, 60 C, 0 C,
+60 C, 60 C, 60 C, 60 C,
+60 C, 60 C, 60 C, 60 C,
+255 C, 0 C, 170 C, 0 C,
+68 C, 0 C, 0 C, 0 C,
+0 C, 126 C, 126 C, 60 C,
+60 C, 60 C, 60 C, 60 C,
+: GLY 32 0 DO
+GL I + C@ 11272 I + C!
+LOOP ;
+: AD 32 * + 9216 + ;
+: PUT AD C! ;
+: RND SEED @ 31421 * 6927 +
+DUP SEED ! ;
+: RAN RND 32767 AND 128 /
+* 256 / ;
+: SYNC BEGIN 15403 C@ T @ -
+255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN
+DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: GND 32 0 DO 3 I GR PUT
+LOOP ;
+: BALL BX GR 1- BY @ -
+PUT ;
+: PST PN ! PX ! PN @ 0 DO
+2 PX @ GR 1- I - PUT LOOP
+4 PX @ GR PN @ - PUT ;
+: UNP PN ! PX ! PN @ 0 DO
+32 PX @ GR 1- I - PUT LOOP ;
+: OB K @ OX + ;
+: OHT K @ OH + C@ ;
+: STAT 1 0 AT ." SCORE "
+SC @ .
+1 12 AT ." HI " HI @ .
+1 21 AT ." BALLS " LV @ . ;
+: LEVEL DL @ 1- 1 MAX DL !
+20 0 DO 100 I - 4 BEEP LOOP ;
+: SCORE SC @ 1+ SC ! STAT
+SC @ 10 MOD 0= IF LEVEL THEN ;
+: STEP OB C@ IF
+OB C@ OHT UNP OB C@ 1- OB C!
+OB C@ IF OB C@ OHT PST THEN
+OB C@ BX 1- = IF SCORE THEN
+THEN ;
+: STEPS 4 0 DO I K ! STEP
+LOOP ;
+: HIT? 0 4 0 DO I K !
+OB C@ BX = IF
+OHT BY @ > OR THEN LOOP ;
+: SPAWN GAP @ 1- DUP GAP !
+0= IF 13 10 RAN + GAP !
+4 0 DO I K ! OB C@ 0= IF
+31 OB C! 3 RAN 1+
+K @ OH + C! LEAVE THEN
+LOOP THEN ;
+: JUMP PH @ IF PH @ 1+
+DUP 12 = IF DROP 0 THEN PH !
+ELSE INKEY IF 1 PH !
+40 10 BEEP THEN THEN
+PH @ JT + C@ BY ! ;
+: CLR 4 0 DO I K ! OB C@ IF
+OB C@ OHT UNP 0 OB C! THEN
+LOOP ;
+: CRASH 2 BALL 10 0 DO
+150 I 10 * + 20 BEEP LOOP
+32 BALL CLR 0 PH ! 0 BY !
+LV @ 1- LV ! 20 GAP ! STAT
+50 PAUSE 15403 C@ T ! ;
+: TICK 32 BALL JUMP STEPS
+SPAWN 1 BALL SYNC ;
+: PLAY BEGIN TICK HIT? IF
+CRASH THEN LV @ 0= UNTIL ;
+: INIT CLS GLY 15403 @ SEED !
+0 SC ! 3 LV ! 4 DL ! 0 PH !
+0 BY ! 20 GAP ! 4 0 DO I K !
+0 OB C! LOOP GND STAT
+15403 C@ T ! ;
+: END SC @ HI @ MAX HI ! STAT
+10 11 AT ." GAME OVER"
+22 0 AT ;
+: RUN FAST INIT PLAY END SLOW ;

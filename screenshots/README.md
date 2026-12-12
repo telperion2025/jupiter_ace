@@ -60,8 +60,8 @@ python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
 ## Stage 6 — RAM packs
 
 Expansion RAM (16/32/48K) is covered by `probes/stage6_packs.py`; the
-evidence for "a larger program runs" is the Gorillas start screen already
-captured on a 16K pack (`gorillas-01-start.svg`, 2.9 KB dictionary).
+evidence for "a larger program runs" is the CHIMPS screens below, captured
+on a 16K pack (3.7 KB dictionary).
 
 ## Stage 3 — character RAM + PLOT
 
@@ -78,24 +78,23 @@ Regenerate with:
 python3 probes/stage3_chars.py <rom.bin> --svg screenshots/stage3-char-ram-plot.svg
 ```
 
-## Gorillas
+## CHIMPS
 
-The from-scratch Ace Forth game (`probes/gorillas/gorillas.fth`), captured
-by `play_game.py` on a 16K machine after a cold `LOAD` of
-`build/gorillas.tap` through the emulated EAR line:
+The in-house banana duel (`games/chimps.fth`), captured by
+`games/play_games.py` on the stock ROM with a 16K pack after a cold
+`LOAD` of `build/games/chimps.tap` through the emulated EAR line:
 
 | File | Moment |
 | --- | --- |
-| `gorillas-01-start.svg` | Round 1: skyline, sun, both gorillas, `P1 0  P2 0  W1  A?` |
-| `gorillas-02-flight.svg` | A shot in flight, trail arcing over the skyline |
-| `gorillas-03-hit.svg` | `HIT!` — the crater punched in the target gorilla |
-| `gorillas-04-gameover.svg` | `GAME OVER / PLAYER 1 WINS` |
+| `chimps-card.svg` | The instruction card (`LOAD CARD`, `CARD`) |
+| `chimps-start.svg` | One player: the first banana in flight, angle 45, power 60 |
+| `chimps-play.svg` | The computer's reply and the cratered skyline |
 
 Regenerate with:
 
 ```
-python3 probes/gorillas/build_game.py <rom.bin> 16
-python3 probes/gorillas/play_game.py <rom.bin>
+python3 games/build_games.py <rom.bin> chimps
+python3 games/play_games.py <rom.bin> --only CHIMPS --svg-dir screenshots
 ```
 
 ## SYNTON (synthetic ROM)

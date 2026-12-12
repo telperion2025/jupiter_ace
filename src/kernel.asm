@@ -250,19 +250,20 @@ P_OVER:
         CALL pushbc
         JP NEXT
 
-P_ROT:
-        RST $18
-        CALL popbc
-        PUSH BC
+P_ROT:                         ; ( a b c -- b c a )
+        RST $18                ; DE = c
+        CALL popbc             ; BC = b
         PUSH DE
-        CALL pophl
+        PUSH BC
+        CALL pophl             ; HL = a
+        EX (SP),HL             ; HL = b, a saved
+        CALL pushhl            ; b
+        POP HL                 ; a
+        POP DE                 ; c
         PUSH HL
-        POP BC
-        CALL pushbc
-        POP DE
-        RST $10
+        RST $10                ; c (RST $10 uses HL)
         POP HL
-        CALL pushhl
+        CALL pushhl            ; a
         JP NEXT
 
 P_QDUP:
@@ -651,10 +652,10 @@ sp_loop:
 sp_done:
         JP NEXT
 
-P_DOT:
+P_DOT:                         ; stock . ends with a space
         RST $18
         CALL print_num
-        JP NEXT
+        JP P_SPACE
 
 ; print DE as signed decimal
 print_num:
@@ -999,6 +1000,16 @@ sstr_done:
 ; ---------------------------------------------------------------------------
 ; body-address / constant words
 ; ---------------------------------------------------------------------------
+; A stock DOES> child's code field points at the CALL $0FF0 stub in its
+; DEFINER body; the loader retargets that CALL here.  The CALL pushed the
+; address of the action thread that follows the stub: nest into it (as
+; DOCOLON does) with the child's body address on the data stack.
+P_DODOES:
+        POP HL
+        PUSH IX
+        PUSH HL
+        POP IX
+        ; fall through: push the body address
 P_DOBODY:
         RST $10
         JP NEXT
@@ -2931,7 +2942,8 @@ P_FAST:
 P_SLOW:
         JP NEXT
 
-; PICK ( ... n -- ... nth )  0 PICK = DUP, 1 PICK = OVER.
+; PICK ( ... n -- ... nth )  stock counts from 1: 1 PICK = DUP,
+; 2 PICK = OVER.
 P_PICK:
         RST $18
         LD H,D
@@ -2941,21 +2953,24 @@ P_PICK:
         LD C,L
         LD HL,(SPARE)
         OR A
-        SBC HL,BC
-        DEC HL
-        DEC HL
+        SBC HL,BC              ; nth cell, counting the top as 1
         LD E,(HL)
         INC HL
         LD D,(HL)
         RST $10
         JP NEXT
 
-; ROLL ( ... n -- ... ) move the nth item to the top.
+; ROLL ( ... n -- ... ) move the nth item to the top, counting the
+; top as 1 like stock: 2 ROLL = SWAP, 3 ROLL = ROT, 0 and 1 do nothing.
 P_ROLL:
         RST $18
         LD A,D
-        OR E
-        JP Z, NEXT             ; 0 ROLL is a no-op
+        OR A
+        JR NZ, ROLL_GO
+        LD A,E
+        CP 2
+        JP C, NEXT             ; 0 and 1 ROLL are no-ops
+ROLL_GO:
         LD H,D
         LD L,E
         ADD HL,HL
@@ -2964,8 +2979,6 @@ P_ROLL:
         LD HL,(SPARE)
         OR A
         SBC HL,BC
-        DEC HL
-        DEC HL
         LD (T0),HL             ; destination
         LD E,(HL)
         INC HL
@@ -3404,10 +3417,8 @@ FIXD_SCAN:
         INC HL
         LD D,(HL)
         LD A,D
-        CP $3C
+        CP $3C                 ; links run from $3C51 up into any RAM pack
         JR C, FIXD_SCAN_MISS
-        CP $40
-        JR NC, FIXD_SCAN_MISS
         JR NZ, FIXD_SCAN_OK
         LD A,E
         CP $51
@@ -3448,10 +3459,8 @@ FIXW_LOOP:
         JP NC, FIXD_END
 FIXW_RANGE:
         LD A,H
-        CP $3C
-        JP C, FIXD_END
-        CP $40
-        JP NC, FIXD_END
+        CP $3C                 ; below STKBOT (checked above), so a
+        JP C, FIXD_END          ; 16K+ pack dictionary is walked too
         JR NZ, FIXW_ADDR_OK
         LD A,L
         CP $51
@@ -3506,10 +3515,8 @@ FIXW_THREAD:
         ; CODE words: patch the stock CALL $0FF0 stub in the RAM body
         LD HL,(FIXW)
         LD A,H
-        CP $3C
+        CP $3C                 ; a RAM code value (cfa+2 is checked below)
         JR C, FIXW_COLON
-        CP $40
-        JR NC, FIXW_COLON
         ; A CODE word's body starts at cfa+2; DOES> stubs live earlier,
         ; inside their defining word's body, which is walked below.
         LD DE,(FIXC)
@@ -3560,7 +3567,7 @@ FX_TGO:
         LD D,(HL)
         LD (FIXW),DE
         ; DOES> stub: CALL $0FF0 is three machine bytes in an otherwise
-        ; cell-aligned thread; retarget it to our DOBODY and step over it.
+        ; cell-aligned thread; retarget it to our DODOES and step over it.
         LD A,D
         CP $F0
         JR NZ, FX_CALL2
@@ -3695,7 +3702,7 @@ FX_STRADV:
 FX_DOES:
         LD HL,(FIXI)
         INC HL
-        LD DE,P_DOBODY
+        LD DE,P_DODOES
         LD (HL),E
         INC HL
         LD (HL),D

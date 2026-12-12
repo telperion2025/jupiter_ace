@@ -1,0 +1,66 @@
+\ TAILGATE - in-house overtaking race for the Jupiter Ace.
+\ Original work (MIT).  Weave through the slow traffic on
+\ the motorway and pass as many cars as you can before the
+\ clock runs out.  Every 20 cars passed earns more time.
+\ Z/X = left/right, K = faster, M = slower.
+\ CMVD is LDDR on MS MD MN: one call scrolls the motorway.
+0 VARIABLE SEED 0 VARIABLE T 0 VARIABLE DL
+0 VARIABLE SC 0 VARIABLE HI 0 VARIABLE TM 0 VARIABLE PX
+0 VARIABLE SP 0 VARIABLE MC 0 VARIABLE ACC 0 VARIABLE DEAD
+0 VARIABLE ROW 0 VARIABLE NEXT 0 VARIABLE RR
+0 VARIABLE MS 0 VARIABLE MD 0 VARIABLE MN
+DEFINER CODE DOES> CALL ;
+CODE CMVD 42 C, MS , 237 C, 91 C, MD , 237 C, 75 C, MN ,
+237 C, 184 C, 253 C, 233 C,
+: MOVED MN ! MD ! MS ! CMVD ;
+\ glyphs 1 kerb, 2 lane mark, 3 your car, 4 traffic, 5 verge
+CREATE GL
+255 C, 255 C, 0 C, 0 C, 255 C, 255 C, 0 C, 0 C,
+0 C, 24 C, 24 C, 24 C, 24 C, 24 C, 24 C, 0 C,
+60 C, 126 C, 90 C, 255 C, 126 C, 126 C, 255 C, 102 C,
+102 C, 255 C, 126 C, 126 C, 255 C, 90 C, 126 C, 60 C,
+0 C, 4 C, 0 C, 64 C, 0 C, 16 C, 0 C, 1 C,
+: GLY 40 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: SYNC BEGIN 15403 C@ T @ - 255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: STAT 0 0 AT ." CARS " SC @ . 0 10 AT ." TIME " TM @ . 32
+EMIT 0 20 AT ." SPEED " SP @ . ;
+: PA PX @ 19 AD ;
+\ one new row at the top of the road
+: ROAD ( r -- ) RR ! 32 0 DO 5 I RR @ AD C! LOOP 16 0 DO 32 I 8 +
+RR @ AD C! LOOP 1 7 RR @ AD C! 1 24 RR @ AD C! ROW @ 1 AND IF 2
+12 RR @ AD C! 2 16 RR @ AD C! 2 20 RR @ AD C! THEN ;
+: TRAFFIC NEXT @ 1- DUP NEXT ! 1 < IF 4 RAN 4 * 9 + 2 RAN + 1
+AD 4 SWAP C! 8 RAN 3 + NEXT ! THEN ;
+: PASSED 24 8 DO I 21 AD C@ 4 = IF SC @ 1+ DUP SC ! 20 MOD 0= IF
+TM @ 30 + TM ! 60 10 BEEP THEN THEN LOOP ;
+: HIT? PA C@ DUP 4 = SWAP 1 = OR IF 1 DEAD ! THEN ;
+\ the car rides down with the scroll: blank that copy, then redraw
+: SCROLL PASSED 31 20 AD 31 21 AD 640 MOVED 32 PX @ 20 AD C! HIT?
+3 PA C! ROW @ 1+ ROW ! 1 ROAD TRAFFIC ;
+: MOVEP ( d -- ) 32 PA C! PX @ + 7 MAX 24 MIN PX ! HIT? 3 PA
+C! ;
+: KEYS INKEY 223 AND DUP 90 = IF -1 MOVEP THEN DUP 88 = IF 1
+MOVEP THEN DUP 75 = IF SP @ 1+ 4 MIN SP ! STAT THEN 77 = IF SP
+@ 1- 1 MAX SP ! STAT THEN ;
+: DRIVE ACC @ SP @ + DUP 4 < IF ACC ! ELSE 4 - ACC !
+SCROLL THEN ;
+: CLOCK MC @ 1+ DUP MC ! 15 AND 0= IF TM @ 1- TM ! STAT THEN ;
+: TICK KEYS DRIVE CLOCK SYNC ;
+: CRASH 0 DEAD ! 1 SP ! 6 0 DO 131 PA C! 150 15 BEEP 3 PA C!
+100 15 BEEP LOOP 32 PA C! PX @ 15 MIN 9 MAX PX ! 19 3 DO I ROAD
+LOOP 3 PA C! STAT 15403 C@ T ! ;
+: SPEED CLS 10 7 AT ." SPEED 1-9 ?" BEGIN INKEY DUP 48 >
+OVER 58 < AND 0= WHILE DROP REPEAT 48 - 10 SWAP - 3 / 1+ DL
+! BEGIN INKEY 0= UNTIL ;
+: INIT SPEED CLS GLY 15403 @ SEED ! 0 SC ! 90 TM ! 2 SP !
+0 DEAD ! 0 MC ! 0 ACC ! 5 NEXT ! 22 1 DO I ROAD LOOP 15 PX !
+3 PA C! STAT 15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK DEAD @ IF CRASH THEN TM @ 1 < UNTIL
+SC @ HI @ MAX HI ! STAT 11 11 AT ." TIME UP" 13 11 AT ." BEST "
+HI @ . 22 0 AT SLOW ;
