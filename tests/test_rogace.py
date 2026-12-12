@@ -1058,14 +1058,17 @@ class Game:
             self.key(ch)
 
     def inv_press(self):
-        """Open the inventory screen: hold 'i' until DINV has rendered."""
+        """Open the inventory screen: press and release 'i'; DINV then
+        waits for the dismissing key."""
         self.m.bus.key_down("I")
         self.run_until_waitkey()
         self.m.bus.key_up("I")
+        self.run_until_getk()
 
     def inv_release(self):
-        """Dismiss the inventory: MAIN's next FRAME redraws the game."""
-        self.run_until_getk()
+        """Dismiss the inventory with a key: MAIN's next FRAME redraws
+        the game."""
+        self.key("v")
 
     def select_press(self, cmd, letter):
         """Drive GETITEM: press cmd (enters selection), then a letter."""
@@ -1918,6 +1921,53 @@ class RogAce(unittest.TestCase):
         tw.apply("t")
         self.compare_frame(g, tw)
         self.assertEqual(g.screen()[0].rstrip(), "you have nothing to throw")
+
+    def test_fuzz_play(self):
+        """Random play with every command, frame-compared each key."""
+        import copy
+        import random
+        kinds = {"w": 1, "o": 2, "f": 3, "r": 4, "z": 5, "p": 6, "e": 7}
+        for seed in (1, 2, 3, 4, 5, 6):
+            rnd = random.Random(seed)
+            g, tw = Game(seed=seed), Twin(seed=seed)
+            for t in (1, 4, 9, 12, 13, 14, 16, 18):    # a varied pack
+                slot = next(k for k in range(8) if tw.pack[k] is None)
+                self.give(g, tw, slot, t, 5 if t == 14 else None)
+            for step in range(160):
+                if tw.dead:
+                    break
+                if tw.inv:
+                    g.inv_release()
+                    tw.apply("v")
+                elif tw.quitq:
+                    g.key("x")
+                    tw.apply("x")
+                elif tw.tslot is not None:
+                    k = rnd.choice("hjklyubnx")
+                    g.key(k)
+                    tw.apply(k)
+                else:
+                    k = rnd.choice("hjklyubnhjklyubn sstwofrzpegaiqv")
+                    probe = copy.deepcopy(tw)
+                    probe.apply(k)
+                    if k == "i":
+                        g.inv_press()
+                        tw.apply("i")
+                    elif probe.pending is not None:
+                        ok = [chr(97 + i) for i in range(8)
+                              if tw.pack[i] is not None and
+                              (k == "t" or ITAB[tw.pack[i]][0] == kinds[k])]
+                        letter = rnd.choice(ok + [None])
+                        g.select_press(k, letter)
+                        tw.apply(k)
+                        tw.apply(letter or "x")
+                    else:
+                        g.key(k)
+                        tw.apply(k)
+                gs, ts = g.screen(), tw.screen()
+                self.assertEqual(gs, ts, "seed %d step %d key %r\n%s\n%s"
+                                 % (seed, step, k, "\n".join(gs),
+                                    "\n".join(ts)))
 
     def wrong_kind_then_cancel(self, g, cmd, letter):
         """Press cmd, then a letter of the wrong kind (GETITEM must keep

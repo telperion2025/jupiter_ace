@@ -8,11 +8,25 @@
 ; the 8080 ROG80 port realises the same constants - this file re-realises
 ; them for the Ace's 32x22 playfield per the dossier).
 ;
-; Machine code, not Forth: the game runs bare from the 16 KB RAM pack
-; ($4000, SP $7F00), ROM-free - keyboard via the matrix ports, display
-; via direct screen-RAM writes ($2000 CPU-priority store). DI at entry:
-; no interrupt service (turn-based play polls the matrix). The Forth
-; dictionary/tape packaging lands with a later phase (dossier 4).
+; Machine code, not Forth, for a 3K Ace with the 16 KB RAM pack. The tape
+; (tools/build_rogace_tape.py -> build/rogace.tap) is an ordinary
+; dictionary file: LOAD ROGACE, then ROGACE, which is : ROGACE <START>
+; CALL ; - this code is the body of the second word, ROGCODE, at $3C74.
+; At runtime the game is ROM-free: keyboard via the matrix ports, display
+; via direct screen-RAM writes ($2000 CPU-priority store, rows 0-23 only),
+; DI while it runs (turn-based play polls the matrix), own stack at
+; $7F00. START saves the caller's registers, SP, interrupt state and
+; screen; EXIT ('q' on the end screen) restores them and returns with
+; JP (IY), the CALL convention of both the stock ROM and SYNTON. RAM cells
+; past TAPEEND are not on the tape: the game sets each before use.
+;
+; A game: title page (a random dungeon number from the key-press timing,
+; R and FRAMES, or one typed in), play, then the end row: n = new game,
+; q = back to Forth. FSEED (pre-settable, tests) skips the title.
+; Display: FRAME builds the playfield in DBUF (remembered terrain, then
+; traps, gold, items, visible monsters, the player) and copies it out.
+; Fog of war: the room holding the player (walls included) and the 8
+; cells around the player are in view; SEEN remembers what was in view.
 ;
 ; Geometry (dossier 2): 32x24 screen, row 0 message, row 23 status,
 ; rows 1-21 playfield 30x21 (cols 1-30; slot grid 3x3 of 10x7, offset
@@ -24,8 +38,9 @@
 ; interior cell; gold 4+RAND(5) piles of 2+RAND(23); player at the
 ; centre of room 0. PRNG core-spec 6 (NORMATIVE, identical to ROG80):
 ; seed = seed*25173+13849 mod 65536, RAND(n) = seed mod n, COIN = bit 0.
-; Seed: the SEED cell, pre-settable (0 -> 1 default); a title-screen
-; key entry is a later phase (dossier TBD #6).
+; Seed: the dungeon number (GSEED), 0 -> 1. Item appearance names for
+; potions/scrolls/wands/rings come from GSEED without a PRNG draw, so the
+; core-spec stream (and every map) is unchanged by identification.
 ; ===========================================================================
 
         ORG $3C74               ; the body of the ROGCODE word (tape
@@ -2071,9 +2086,9 @@ WAITEND:                        ; harness boundary: [WAITKEY, WAITEND)
 ; ===========================================================================
 ; CLS: fill the screen store with spaces ($20).
 ; ===========================================================================
-CLS:
-        LD HL,$2000
-        LD BC,$400
+CLS:                            ; 24 rows only: $2300-$23FF ($2700 in
+        LD HL,$2000             ; the video store) is ROM workspace (PAD,
+        LD BC,$300              ; number buffer) and is left alone
 CLS1:   LD (HL),$20
         INC HL
         DEC BC
@@ -3284,8 +3299,8 @@ DQNP:   LD DE,M_NOPOTION
         CALL SETMSG
         RET
 
-; DINV: 'i' - show the pack on screen rows; any key dismisses (no
-; turn). The whole screen is blanked first; MAIN's next FRAME redraws.
+; DINV: 'i' - show the pack on screen rows; the next key dismisses
+; it (no turn). The whole screen is blanked first; MAIN's next FRAME redraws.
 DINV:
         CALL CLS
         LD HL,$2000
@@ -3346,9 +3361,10 @@ IV2:    LD A,(SCR3)
         INC A
         LD (SCR3),A
         JP IV1
-IV9:    CALL GETK
-        OR A
-        JR Z,IV9
+IV9:    CALL WAITKEY            ; let the 'i' go: the pack stays up
+IV10:   CALL GETK               ; until the next key, which only
+        OR A                    ; dismisses it
+        JR Z,IV10
         RET
 
 ; DREAD: 'r' - read a scroll (letter selection; no turn if none).
