@@ -426,7 +426,7 @@ SYNTON against the committed stock references (the period tapes in
 `resources/` and the in-house demos and games, four parallel jobs), the
 demo tape on SYNTON (`demos/play_demos.py`), the thirty game tapes on
 SYNTON (`games/play_games.py`, six parallel jobs) and the M6 relocation
-audit, with SVG screens uploaded as artifacts, on every push and pull
+audit (`m6_audit.py --shard K/4`, four parallel jobs), with SVG screens uploaded as artifacts, on every push and pull
 request.
 
 The stock ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
