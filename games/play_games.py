@@ -131,6 +131,23 @@ def region(ace, rows):
                  for c in range(31))
 
 
+def moves(ace, rows, frames, step=5):
+    """True if `rows` change at any 5-frame sample over `frames` frames.
+
+    Games seed their RNG from FRAMES, so what is on screen at one fixed
+    frame follows the emulated frame length (64896 T on the real Ace).
+    Sampling the whole window catches motion that comes in bursts (shells,
+    a banana after the Ace's turn) instead of comparing two snapshots that
+    can both land in a quiet spell.
+    """
+    before = region(ace, rows)
+    for _ in range(frames // step):
+        ace.m.run(step)
+        if region(ace, rows) != before:
+            return True
+    return False
+
+
 def inject_line(ace, line, settle=40):
     """Type a line and press ENTER.  The stock editor keeps its line
     after a leading zero and three pointer sysvars; SYNTON keeps one."""
@@ -197,17 +214,15 @@ def run_game(rom, cfg, svg_dir=""):
         for key in cfg["throw"]:
             press(ace, key, frames=4, up=8)
         ace.m.run(10)
-        before = region(ace, cfg["motion"])
-        ace.m.run(20)
+        moved = moves(ace, cfg["motion"], 150)
     elif cfg["motion"]:
         # Motion with no key pressed, early (before the first crash).
         ace.m.run(cfg.get("settle", 0) + 60)
-        before = region(ace, cfg["motion"])
-        ace.m.run(60)
+        moved = moves(ace, cfg["motion"], 60)
     else:
         ace.m.run(cfg.get("settle", 0) + 120)
     still = bytes(ace.screen())
-    if cfg["motion"] and region(ace, cfg["motion"]) == before:
+    if cfg["motion"] and not moved:
         return "FAIL", f"rows {cfg['motion']} did not move"
     if svg_dir:
         ace.svg(os.path.join(svg_dir, name.lower() + "-start.svg"))
