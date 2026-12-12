@@ -70,7 +70,7 @@ I/O are ours.
 | Preserved tapes (9 `.tap`) | `resources/` | per-block XOR checksums | yes (see licensing note) | M0 corpus, M7 |
 | fig-Forth 8080 seed + FIG manual | `docs/synthetic-rom/resources/fig-forth/` | provenance file | yes | M1/M3 design seed |
 | Ace hardware laws | `docs/jupiter-ace/design-spec.md`, `ace/*.py` | [C] entries, empirical probes | yes | M2–M5 |
-| Gorillas acceptance harness | `probes/gorillas/ace_drive.py` | its own probes | yes | line injection, SVG capture |
+| Headless acceptance harness | `probes/gorillas/ace_drive.py` | its own probes | yes | line injection, SVG capture |
 
 The ROM and listing live wherever the operator keeps them (this repo uses a
 sibling `roms/` directory, outside the working tree). The extractor defaults
@@ -639,8 +639,8 @@ M3/M5/M6 checks are 34 OK, and the full suite is 236 tests OK (1 skipped).
 2. **Sysvar layout.** T2 keeps the stock block verbatim (addresses, not code).
    Confirm no tape writes outside it.
 3. **Stock 1 KB.** T1 must fit ~900 bytes of dictionary; if it does not, the
-   ROM still boots but the built-in dictionary is trimmed. (The Gorillas game
-   needed 2.9 KB and runs on a 16 K pack.)
+   ROM still boots but the built-in dictionary is trimmed. (The in-house games
+   need up to 3.7 KB and run on a 16 K pack.)
 4. **Timing.** The emulator is frame-granular (the INT pulse is issued once per
    frame); a real machine raises it at a phase within the frame. Only matters
    if a tape measures interrupt phase.

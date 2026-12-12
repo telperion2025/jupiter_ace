@@ -126,20 +126,20 @@ class TestStockWords(unittest.TestCase):
 
     def test_roll(self):
         m = run("CLS 1 2 3 2 ROLL . . .")
-        self.assertIn("132", row(m, 0))
+        self.assertIn("1 3 2 ", row(m, 0))
 
     def test_unsigned_less_than(self):
         m = run("CLS 5 3 U< . 3 5 U< .")
-        self.assertIn("01", row(m, 0))
+        self.assertIn("0 1 ", row(m, 0))
 
     def test_unsigned_multiply(self):
         m = run("CLS 1000 1000 U* . .")
         # 1,000,000 = $0F4240: high 15, low 16960.
-        self.assertIn("1516960", row(m, 0))
+        self.assertIn("15 16960 ", row(m, 0))
 
     def test_double_add(self):
         m = run("CLS 0 0 5 0 D+ . .")
-        self.assertIn("05", row(m, 0))
+        self.assertIn("0 5 ", row(m, 0))
 
     def test_pictured_numeric(self):
         m = run("5 0 <# -5 SIGN #S #> TYPE")
@@ -207,6 +207,39 @@ class TestLoadRelocation(unittest.TestCase):
                          [31] + list(range(31)))
         fast_line(m, "3 4 + .")
         self.assertIn("7", text(m).split("3 4 + .")[-1][:4])
+
+
+CHIMPS = os.path.join(ROOT, "build", "games", "chimps.tap")
+
+
+@unittest.skipUnless(os.path.exists(CHIMPS), "build/games/chimps.tap missing")
+class TestLoadedStackWords(unittest.TestCase):
+    """Words that a typed line cannot reach on SYNTON (ROT, OVER, J, ...)
+    exist only as relocation targets for stock-compiled threads.  CHIMPS
+    was compiled by the stock ROM; its words exercise them."""
+
+    @classmethod
+    def setUpClass(cls):
+        m = AceMachine(ROM, ram_pack_kb=16)
+        m.run(150)
+        fast_line(m, "LOAD CHIMPS", settle=2)
+        m.bus.set_tape_input(tape.tap_to_pulses(open(CHIMPS, "rb").read()))
+        m.run(4000)
+        cls.m = m
+
+    def cells(self, col, row):
+        s = [self.m.bus.read(0x2400 + i) for i in range(768)]
+        return [s[row * 32 + col], s[row * 32 + col + 1],
+                s[row * 32 + 32 + col], s[row * 32 + 33 + col]]
+
+    def test_rot(self):
+        # CH1 is ( g -- ) C1 @ R1 @ ROT CH: ROT must give ( a b c -- b c a ).
+        fast_line(self.m, "CLS 4 C1 ! 9 R1 ! 5 CH1")
+        self.assertEqual(self.cells(4, 9), [5, 6, 7, 8])
+
+    def test_dot_prints_a_trailing_space(self):
+        fast_line(self.m, "CLS 12 . 34 .")
+        self.assertIn("12 34 ", text(self.m))
 
 
 if __name__ == "__main__":

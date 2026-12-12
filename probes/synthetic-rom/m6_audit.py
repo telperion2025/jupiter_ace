@@ -2,7 +2,7 @@
 """M6 audit - does every stock-built dictionary dispatch inside SYNTON?
 
 Runs the synthetic ROM, LOADs each dictionary on the stock-built tapes (the
-in-house games in build/games/, Gorillas and DIAG, plus any period tapes a
+in-house games in build/games/ and DIAG, plus any period tapes a
 user has placed under resources/) through
 our own loader (which relocates the stock contract), then walks the loaded
 dictionary:
@@ -131,7 +131,7 @@ def parse_thread(mem, body, limit, known, operand, string_cf, exit_cf,
 def audit_tap(rom, path, name, only):
     raw = open(path, "rb").read()
     pulses = tape.tap_to_pulses(raw)
-    # 16K pack: the in-house games and Gorillas/DIAG need it, and the
+    # 16K pack: the in-house games and DIAG need it, and the
     # period 3K dictionaries load the same way with it fitted.
     ace = Ace(rom, ram_pack_kb=16, boot_frames=120)
     fast_line(ace, "LOAD " + name, settle=2)
@@ -255,8 +255,7 @@ def main(argv):
     # In-house tapes (committed) plus any period tapes a user has put in
     # resources/ (the repository no longer carries those).
     paths = sorted(glob.glob(os.path.join(ROOT, "build", "games", "*.tap"))
-                   + [os.path.join(ROOT, "build", "gorillas.tap"),
-                      os.path.join(ROOT, "build", "diagnostics.tap")]
+                   + [os.path.join(ROOT, "build", "diagnostics.tap")]
                    + glob.glob(os.path.join(ROOT, "resources", "**", "*.tap"),
                                recursive=True)
                    + glob.glob(os.path.join(ROOT, "resources", "*.TAP")))

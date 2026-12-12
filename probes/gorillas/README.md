@@ -1,22 +1,16 @@
-# Gorillas — probes, game source and acceptance
+# Headless harness and Phase 1 probes
 
-Artillery duel for the Jupiter Ace, written from scratch in Ace Forth
-(the game in the QBasic `GORILLAS.BAS` sense: two gorillas, a skyline,
-wind, thrown bananas). Design and results: `docs/gorillas/design-spec.md`
-(§11 is the implementation record).
+This directory began as the home of GORILLAS, an artillery duel written
+from scratch in Ace Forth (design and implementation record:
+`docs/gorillas/design-spec.md`).  The game itself has been replaced by
+**CHIMPS** (`games/chimps.fth`, built with the other in-house games; see
+`games/README.md`), which has its own chimp sprites, a computer opponent,
+`FAST` and frame-counter timing.  What stays here is the shared headless
+harness (`ace_drive.py`) and the Phase 1 probes that pinned down the ROM
+laws every in-house game relies on.
 
 Everything here runs headless against a **user-supplied** ROM (md5
 `db6efdfd82cebdfbb493d85b1a5efc3c`); no ROM is committed.
-
-## Quick start
-
-```
-# Game needs the 16K RAM pack (stock 1K cannot hold the dictionary).
-python3 build_game.py  /path/to/ace.rom 16   # compile, SAVE, write build/gorillas.tap
-python3 play_game.py   /path/to/ace.rom      # cold LOAD + scripted game + screenshots
-python3 run_game.py    /path/to/ace.rom      # live compile, P, ASCII/SVG dump
-python3 run_game.py    /path/to/ace.rom --keys "4,5,ENTER,9,5,ENTER"
-```
 
 ## Probes (Phase 1 of the design spec)
 
@@ -48,12 +42,3 @@ Useful discovered laws (details in the design spec §11):
   `y=46,47` are stored in the PAD and never displayed.
 - **`GETK`/`REL`** in the game use `BEGIN INKEY ?DUP UNTIL` (a plain
   `DUP` leaks a cell per poll and overflows the stack).
-
-## The game
-
-- 64×46 chunky playfield; score line on text row 0.
-- Skyline of 32 buildings, two gorillas on a forced plateau, a sun.
-- Prompt `A?` (angle 0–90), `P?` (power 1–99), wind shown as `W-1..W1`.
-- First to 3 wins; the hit message, crater and win screen are captured
-  in `screenshots/gorillas-0*.svg`.
-- `P` starts the game after `LOAD GORILLAS`.

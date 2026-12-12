@@ -1,5 +1,16 @@
 # Gorillas — Design Specification
 
+> **Superseded (2026-12).**  GORILLAS has been retired and replaced by
+> **CHIMPS** (`games/chimps.fth`, tape `build/games/chimps.tap`, card and
+> acceptance in `games/`).  CHIMPS keeps the genre (two rooftop throwers,
+> wind, angle and power, bananas, destructible buildings) but is its own
+> game: chimp sprites drawn as redefined glyphs, a moon, a computer
+> opponent that bisects its power, `FAST`, and frame-counter pacing.  The
+> files named below (`gorillas.fth`, `build_game.py`, `play_game.py`,
+> `run_game.py`, `build/gorillas.tap`, the `gorillas-0*.svg` screenshots)
+> were removed; `probes/gorillas/ace_drive.py` and the Phase 1 probes
+> remain.  This document is kept as the design and measurement record.
+
 **Project:** *Gorillas* for the Jupiter Ace (artillery-duel game in Ace Forth)
 **Parent project:** Jupiter Ace emulator (docs/jupiter-ace/design-spec.md); the emulator is the development and acceptance harness.
 **Status:** Implemented 2026-11 (needs a 16 KB RAM pack; see §11). Source: `probes/gorillas/gorillas.fth`; build: `probes/gorillas/build_game.py`; acceptance: `probes/gorillas/play_game.py`. The Phase 1 probes are in `probes/gorillas/1_*.py`.

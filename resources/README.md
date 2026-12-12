@@ -5,10 +5,9 @@ reference sources.  The repository no longer carries any period tapes.
 
 The acceptance fixtures are our own software, built from this tree:
 
-- `build/games/*.tap` - seven in-house games with instruction cards
+- `build/games/*.tap` - eight in-house games with instruction cards
   (`games/`, see `games/README.md`), compiled through the stock ROM;
-- `build/gorillas.tap` and `build/diagnostics.tap`/`.tzx` - Gorillas and
-  the DIAG suite.
+- `build/diagnostics.tap`/`.tzx` - the DIAG suite.
 
 All of them load on the stock ROM and on SYNTON, and none needs anything
 from outside the repository except a user-supplied stock ROM to rebuild.

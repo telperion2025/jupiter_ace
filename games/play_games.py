@@ -3,8 +3,8 @@
 
 For each tape in build/games/: cold boot a 16K Ace, LOAD CARD from the
 tape through the emulated EAR line, run CARD and check its text, FORGET
-CARD, LOAD the game, RUN it, answer the speed prompt and play a short key
-script.  The checks are ROM-independent (fixed frame budgets, no stock
+CARD, LOAD the game, RUN it, answer the speed prompt (CHIMPS: the
+players prompt, then one throw) and play a short key script.  The checks are ROM-independent (fixed frame budgets, no stock
 idle-loop address), so the same run gates the stock ROM and SYNTON:
 
   - CARD prints the title and the TO PLAY lines,
@@ -41,20 +41,26 @@ TAPES = os.path.join(ROOT, "build", "games")
 # their DEFINER CODE machine-code words (column 31, where new objects
 # spawn, is ignored).
 GAMES = [
-    dict(name="SPRING", status="SCORE", glyphs={1, 3}, speed=False,
+    dict(name="SPRING", status="SCORE", glyphs={1, 3}, speed=None,
          keys=("K", "", "K", "", "K"), motion=(12, 16)),
-    dict(name="COILS", status="BEST", glyphs={1, 2, 3}, speed=True,
+    dict(name="COILS", status="BEST", glyphs={1, 2, 3}, speed="SPEED",
          keys=("K", "Z", "M", "X"), motion=(3, 20)),
-    dict(name="TRAILS", status="ACE", glyphs={1, 2, 3}, speed=True,
+    dict(name="TRAILS", status="ACE", glyphs={1, 2, 3}, speed="SPEED",
          keys=("K", "X", "M", "Z"), motion=(3, 20)),
-    dict(name="SWERVE", status="MILES", glyphs={1, 2, 3}, speed=True,
+    dict(name="SWERVE", status="MILES", glyphs={1, 2, 3}, speed="SPEED",
          keys=("Z", "X", "X", "Z"), motion=(3, 17)),
-    dict(name="DEPTHS", status="SUBS", glyphs={1, 7, 8}, speed=True,
+    dict(name="DEPTHS", status="SUBS", glyphs={1, 7, 8}, speed="SPEED",
          keys=("P", "Q", "P", "A"), motion=(4, 20)),
     dict(name="CROSSING", status="DUCKS", glyphs={1, 2, 3, 4, 7},
-         speed=True, keys=("Z", "X", "K", "M"), motion=(3, 13)),
-    dict(name="FLATTEN", status="CITY", glyphs={1, 2, 3, 6}, speed=True,
+         speed="SPEED", keys=("Z", "X", "K", "M"), motion=(3, 13)),
+    dict(name="FLATTEN", status="CITY", glyphs={1, 2, 3, 6}, speed="SPEED",
          keys=("K", "", "K", ""), motion=(2, 20)),
+    # CHIMPS waits for typed numbers: one player against the Ace, then a
+    # throw at angle 45, power 60.  The banana's flight is the motion.
+    dict(name="CHIMPS", status="CHIMP 2", glyphs={1, 2, 3, 4, 9, 10},
+         speed="PLAYERS", answer="1",
+         throw=("4", "5", "ENTER", "6", "0", "ENTER"),
+         keys=("", "", ""), motion=(2, 21)),
 ]
 
 
@@ -132,25 +138,38 @@ def run_game(rom, cfg, svg_dir=""):
         return "FAIL", f"LOAD {name}: error {ace.err}"
     inject_line(ace, "RUN", settle=30)
     if cfg["speed"]:
-        if "SPEED" not in text(ace):
-            return "FAIL", "no speed prompt"
-        press(ace, "5", frames=8, up=10)
-    # Motion with no key pressed, early (before the first crash).
-    ace.m.run(60)
-    before = region(ace, cfg["motion"])
-    ace.m.run(60)
+        if cfg["speed"] not in text(ace):
+            return "FAIL", f"no {cfg['speed']} prompt"
+        press(ace, cfg.get("answer", "5"), frames=8, up=10)
+    if cfg.get("throw"):
+        ace.m.run(40)
+        for key in cfg["throw"]:
+            press(ace, key, frames=4, up=8)
+        ace.m.run(10)
+        before = region(ace, cfg["motion"])
+        ace.m.run(20)
+    else:
+        # Motion with no key pressed, early (before the first crash).
+        ace.m.run(60)
+        before = region(ace, cfg["motion"])
+        ace.m.run(60)
     if region(ace, cfg["motion"]) == before:
         return "FAIL", f"rows {cfg['motion']} did not move"
     if svg_dir:
         ace.svg(os.path.join(svg_dir, name.lower() + "-start.svg"))
-    if cfg["status"] not in text(ace):
-        return "FAIL", f"status line {cfg['status']!r} missing"
+    # The status line is checked over the whole key script: on the stock
+    # ROM a game can still be drawing its first screen at this point.
+    shown = text(ace)
     seen = codes(ace)
     for key in cfg["keys"]:
         press(ace, key)
         seen |= codes(ace)
+        shown += text(ace)
     ace.m.run(100)
     seen |= codes(ace)
+    shown += text(ace)
+    if cfg["status"] not in shown:
+        return "FAIL", f"status line {cfg['status']!r} missing"
     if svg_dir:
         ace.svg(os.path.join(svg_dir, name.lower() + "-play.svg"))
     missing = cfg["glyphs"] - seen

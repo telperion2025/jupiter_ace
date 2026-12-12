@@ -65,6 +65,14 @@ CARDS = {
         "Bomb the towers flat so you",
         "can land on the runway.",
         "", "KEYS: any key drops a bomb"]),
+    "chimps": ("CHIMPS", [
+        "Two chimps on the rooftops",
+        "throw bananas at each other.",
+        "Type an angle (0-90) and a",
+        "power (1-99), each with ENTER.",
+        "Mind the wind.  1 player: the",
+        "Ace is chimp 2.  First to 3.",
+        "", "KEYS: 0-9 and ENTER"]),
 }
 
 

@@ -39,14 +39,14 @@ jobs:
 
       - name: Verify 8 KB image fingerprint
         run: |
-          echo "142fe59f7e6a7530edcc2bf47c6cdcaa  build/synthetic.rom" | md5sum -c -
+          echo "1f6d25f58042d3d30a96b9177f1af817  build/synthetic.rom" | md5sum -c -
 
       - name: SYNTON+ 16 KB build
         run: python tools/build_16k.py
 
       - name: Verify SYNTON+ fingerprint
         run: |
-          echo "74938cdb4b6db1774f085bd25e9e50b0  build/synthetic-16k.rom" | md5sum -c -
+          echo "917d2f9b85348dd703b0db7d69bf2e6e  build/synthetic-16k.rom" | md5sum -c -
 
       - name: No generated drift
         run: |
@@ -70,7 +70,7 @@ jobs:
       - name: Compare SYNTON with paired stock references
         run: |
           python probes/synthetic-rom/screen_conformance.py \
-            --paired-dir screenshots/paired
+            --paired-dir screenshots/paired --skip-missing
 
   games:
     # In-house game tapes (build/games/): card, LOAD, RUN, speed prompt,

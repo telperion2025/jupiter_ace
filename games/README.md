@@ -1,10 +1,10 @@
 # In-house games
 
-Seven original games for the Jupiter Ace, written from scratch in Ace Forth
+Eight original games for the Jupiter Ace, written from scratch in Ace Forth
 for this project (MIT, see `../LICENSE`).  Each one covers the same kind of
 game as one of the period tapes the development tree used to carry as
-acceptance fixtures, so the emulator and SYNTON can be tested on our own
-software instead.  They share genres and control schemes with those tapes,
+acceptance fixtures (CHIMPS replaces this tree's own earlier GORILLAS), so
+the emulator and SYNTON can be tested on our own software instead.  They share genres and control schemes with those tapes,
 but not names, characters, artwork, levels or code.
 
 | Game | Kind of game | Keys | Speed prompt |
@@ -16,8 +16,9 @@ but not names, characters, artwork, levels or code.
 | DEPTHS | submarine in a drifting minefield | Q/A up/down, P fire | yes |
 | CROSSING | road-and-river crossing into nests | Z/X left/right, K forward, M back | yes |
 | FLATTEN | city bomber that has to land | any key drops a bomb | yes |
+| CHIMPS | rooftop banana duel, against a friend or the Ace | 0-9 and ENTER (angle, power) | players 1-2 |
 
-All of them need the **16K RAM pack** (the compiled games are 1.4 to 2.7
+All of them need the **16K RAM pack** (the compiled games are 1.4 to 3.7
 KB; a stock 3K Ace has about 1 KB free).  They run on the **stock ROM** and
 on **SYNTON** (the 8 KB clean-room ROM), from the same tape.
 
@@ -35,6 +36,9 @@ RUN
 ```
 
 Games with a speed prompt wait for a digit key, 1 (slow) to 9 (fast).
+CHIMPS asks for 1 or 2 players instead; with one player the Ace throws
+for chimp 2.  It aims at a random angle, then halves its power step each
+time a throw goes past the other chimp, so it closes in over a few turns.
 `RUN` sets `FAST` while it plays and `SLOW` when it ends.
 
 ## What the tapes exercise
@@ -48,10 +52,14 @@ define Z80 code words with the manual's `DEFINER CODE DOES> CALL ;` idiom
 (row scrolls and rotates), which covers stock `DEFINER`/`DOES>` children and
 `CALL`.  All dictionaries extend past `$4000` into the RAM pack.
 
-Building them found two SYNTON loader bugs, both fixed in `src/kernel.asm`:
+Building them found four SYNTON bugs, all fixed in `src/kernel.asm`:
 the relocation walk stopped at `$4000`, so 16K-pack dictionaries were left
-with stock code values; and a stock `DOES>` child skipped its action thread
-(and leaked a return-stack cell), so the code words never ran.
+with stock code values; a stock `DOES>` child skipped its action thread
+(and leaked a return-stack cell), so the code words never ran; `ROT` gave
+`( a c b )` instead of `( b c a )`; and `.` did not print the stock
+trailing space.  `ROT`, like `OVER`, `J` and `SPACES`, has no name in the
+8 KB dictionary and is reached only through relocated stock threads,
+which is why nothing caught it before CHIMPS.
 
 ## Files
 

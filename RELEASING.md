@@ -7,9 +7,8 @@ milestones; do not publish them as releases.
 ## What is in this tree and why
 
 - The emulator, tools, SYNTON/SYNTON+ ROM sources, docs and tests.
-- `build/games/*.tap`/`.tzx` (seven games with instruction cards, see
-  `games/README.md`), `build/gorillas.tap` and
-  `build/diagnostics.tap`/`.tzx`: **in-house** programs compiled from this
+- `build/games/*.tap`/`.tzx` (eight games with instruction cards, see
+  `games/README.md`) and `build/diagnostics.tap`/`.tzx`: **in-house** programs compiled from this
   tree's own Forth sources.  These are our code, are the acceptance
   fixtures, and stay in the public release.
 - `resources/`: only the curated source list.  The period tape images that
@@ -48,8 +47,8 @@ contains the same code, ROM sources, docs and tests, but:
    the `conformance` CI job reads) only if their provenance is cleared;
    otherwise drop them and that job.
 3. Rebuild both images and verify the fingerprints:
-   - 8 KB: `142fe59f7e6a7530edcc2bf47c6cdcaa`
-   - 16 KB: `74938cdb4b6db1774f085bd25e9e50b0`
+   - 8 KB: `1f6d25f58042d3d30a96b9177f1af817`
+   - 16 KB: `917d2f9b85348dd703b0db7d69bf2e6e`
 4. Run `python3 -m unittest discover -s tests` (the unit suite does not
    need the stock ROM or the tape fixtures; the DIAG run test skips when
    no ROM is available, or set `ACE_ROM` to run it).  The SYNTON dev image

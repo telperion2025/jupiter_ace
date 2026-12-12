@@ -27,7 +27,7 @@ from ace import tape                         # noqa: E402
 import devrun                                # noqa: E402
 
 GAMES = ["spring", "coils", "trails", "swerve", "depths", "crossing",
-         "flatten"]
+         "flatten", "chimps"]
 OUT_DIR = os.path.join(ROOT, "build", "games")
 RAM_KB = 16
 

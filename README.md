@@ -6,7 +6,7 @@
 > a published release; the separate **public release repository** is
 > exported from it.  It no longer carries period tape images: the acceptance
 > fixtures are in-house games and programs (`games/`, `build/games/`,
-> Gorillas, DIAG).  The `v1.x` git tags here
+> DIAG).  The `v1.x` git tags here
 > are development milestones, not release tags; no release is tagged in this
 > repository.  See `RELEASING.md`.
 
@@ -21,11 +21,11 @@ House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 targets, user-supplied md5-verified ROMs (never shipped in this repo).
 
 **Current state (2026-12-12):** stock-compatible 8 KB release image
-`142fe59f7e6a7530edcc2bf47c6cdcaa`; optional banked 16 KB SYNTON+ image
-`74938cdb4b6db1774f085bd25e9e50b0` (monitor, floating point,
+`1f6d25f58042d3d30a96b9177f1af817`; optional banked 16 KB SYNTON+ image
+`917d2f9b85348dd703b0db7d69bf2e6e` (monitor, floating point,
 `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX; not a release);
-seven in-house games on tape, passing on the stock ROM and on SYNTON;
-**288 tests OK** (2 skipped);
+eight in-house games on tape, passing on the stock ROM and on SYNTON;
+**290 tests OK** (2 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
 
@@ -60,7 +60,7 @@ Status:
 - **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is
   open bus above the mounted size, the ROM's RAMTOP/SP probe follows the
   pack, Forth can read/write expansion RAM, `ALLOT` grows the dictionary
-  past the stock 1 KB, and the 2.9 KB Gorillas dictionary loads and starts
+  past the stock 1 KB, and the 3.7 KB CHIMPS dictionary loads and starts
   on a 16K pack. `probes/stage6_packs.py` (14/14); the mirror-priority
   stall penalty is modelled (`AceMachine(video_stall=N)`, off by
   default) and awaits hardware calibration (TBD #2).
@@ -93,16 +93,11 @@ Status:
   P, SPEED? prompts answered where asked; SPACE is BREAK, Error 3).
   Screenshots in screenshots/ show instruction cards, gameplay, and
   game-over screens for all six games; capture_tape.py regenerates them.
-- **Gorillas (complete, 16K pack):** a from-scratch Ace Forth artillery
-  duel (`probes/gorillas/gorillas.fth`): generated 32-column skyline,
-  4×6 gorilla sprites, a sun, wind, integer ballistics off a 19-entry
-  sine table, destructible craters, angle/power input, first to 3.
-  `build_game.py` compiles it through the ROM's own interpreter, SAVEs it
-  and writes `build/gorillas.tap`; `play_game.py` cold-boots, LOADs the
-  tape through the emulated EAR line and plays a scripted 3–2 game to the
-  win screen. Phase 1 probes (word lifecycle, PLOT, speed, INKEY, RNG) all
-  pass. Stock 1 KB cannot hold the 2.9 KB dictionary — the game runs on
-  the 16 K pack, the spec's documented fallback (docs/gorillas §11).
+- **GORILLAS → CHIMPS:** the from-scratch artillery duel that used to live
+  in `probes/gorillas/` was retired and replaced by CHIMPS, one of the
+  in-house games below.  Its design record stays in
+  `docs/gorillas/design-spec.md`; its Phase 1 probes (word lifecycle,
+  PLOT, speed, INKEY, RNG) and the shared harness `ace_drive.py` remain.
 - **ROGACE (complete, 16K pack):** a from-scratch Rogue clone in clean-room
   Z80 machine code (`rog/rogace.asm`, not Forth): a bare image at `$4000`
   that never touches the ROM at runtime — direct keyboard-matrix polling
@@ -120,18 +115,20 @@ Status:
   SPACE/s rest, g/a descend/ascend, i/w/o/f/r/z/p/e commands, a..h pack
   letters, x cancel, q quit. Build: `python3 tools/asm.py
   rog/rogace.asm -o build/rogace.bin --org '$4000'`.
-- **In-house games (complete, 16K pack):** seven original Ace Forth games
+- **In-house games (complete, 16K pack):** eight original Ace Forth games
   replace the period tapes as acceptance fixtures (`games/`, see
   `games/README.md`): SPRING (jumper), COILS (snake), TRAILS (light-trail
   duel), SWERVE (twisting road), DEPTHS (submarine), CROSSING (road and
-  river) and FLATTEN (city bomber), each with an instruction card on the
+  river), FLATTEN (city bomber) and CHIMPS (rooftop banana duel against a
+  friend or the Ace), each with an instruction card on the
   same tape (`LOAD CARD`, `CARD`, `FORGET CARD`, `LOAD <game>`, `RUN`).
   `games/build_games.py` compiles them through the stock ROM; SWERVE, DEPTHS
   and CROSSING add Z80 code words with `DEFINER CODE DOES> CALL ;`.
-  `games/play_games.py` passes all seven on the stock ROM and on SYNTON.
-  They found two SYNTON loader bugs, now fixed: relocation stopped at
-  `$4000` (16K-pack dictionaries hung), and a stock `DOES>` child skipped
-  its action thread (new `P_DODOES`).  The period tapes were removed from
+  `games/play_games.py` passes all eight on the stock ROM and on SYNTON.
+  They found four SYNTON bugs, now fixed: relocation stopped at `$4000`
+  (16K-pack dictionaries hung), a stock `DOES>` child skipped its action
+  thread (new `P_DODOES`), `ROT` returned `( a c b )` instead of
+  `( b c a )`, and `.` left out the stock trailing space.  The period tapes were removed from
   `resources/`; the 12-program batch passed on the fixed ROM before they
   went.
 - **Diagnostics/demo tape (in-house, 16K pack):** a menu-driven Forth
@@ -293,8 +290,8 @@ screenshots/paired/   paired stock/SYNTON best frames + JSON for conformance
 make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
 run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
-probes/gorillas/      Gorillas: Ace Forth game, Phase 1 probes, build and
-                      acceptance drivers, shared headless harness
+probes/gorillas/      shared headless harness (ace_drive.py) and the
+                      Phase 1 ROM-law probes (the game became CHIMPS)
 rog/                  ROGACE: the Rogue clone in clean-room Z80 (rogace.asm)
 tests/test_rogace.py  ROGACE battery: byte-exact twin, 51 tests, real image
 probes/diagnostics/   DIAG: menu-driven Forth diagnostics/demo, build script
@@ -337,7 +334,6 @@ build/synthetic-16k-dev.rom / .sym  dev variant (monitor E/G, 2LITERAL, editor; 
 docs/synthetic-rom/   clean-room replacement ROM: spec, milestones,
                       build-process (production book), contract, hardware,
                       release, screen-conformance, corpus and SYNTON+ notes
-build/gorillas.tap    generated Gorillas dictionary (our own code)
 build/diagnostics.tap / .tzx   DIAG diagnostics/demo dictionary (our own code)
 ```
 
@@ -365,11 +361,6 @@ python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 python -m ace.tkfrontend <rom.bin> --scale 2    # GUI (tkinter, stdlib-only)
 python -m ace.tkfrontend --self-test            # headless GUI-logic battery
 
-# Gorillas (needs the 16K pack; ROM is user-supplied)
-python3 probes/gorillas/build_game.py <rom.bin> 16   # compile + SAVE + smoke
-python3 probes/gorillas/play_game.py  <rom.bin>      # LOAD tape, scripted game
-python3 probes/gorillas/run_game.py   <rom.bin>      # live compile + art dump
-
 # ROGACE (needs the 16K pack; runs ROM-free)
 python3 tools/asm.py rog/rogace.asm -o build/rogace.bin --org '$4000'
 python3 tests/test_rogace.py           # 51-test twin battery (~4 min)
@@ -386,7 +377,9 @@ ACE_ROM=<rom.bin> python3 -m unittest tests.test_diagnostics_tap
 
 CI (`.github/workflows/ci.yml`) runs the unit suite, a deterministic
 `--check` rebuild, a font-independent screen-conformance comparison against
-the committed paired references, and the in-house game tapes on SYNTON
+the committed paired references (it needs the period tapes, so in CI it
+skips them and compares nothing; run it locally with your own copies in
+`resources/`), and the in-house game tapes on SYNTON
 (`games/play_games.py` plus the M6 relocation audit, with SVG screens
 uploaded as artifacts) on every push and pull request.
 

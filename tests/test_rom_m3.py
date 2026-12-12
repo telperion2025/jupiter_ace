@@ -66,7 +66,7 @@ class TestInterpreter(unittest.TestCase):
 
     def test_number_base(self):
         m = run("10 3 /MOD . .")
-        self.assertIn("31", row(m))
+        self.assertIn("3 1 ", row(m))
 
     def test_comparison(self):
         m = run("3 4 < .", "4 3 < .")
@@ -104,7 +104,7 @@ class TestCompiler(unittest.TestCase):
 
     def test_do_loop_print(self):
         m = run(": N 10 0 DO I . LOOP ;", "N")
-        self.assertIn("0123456789", row(m))
+        self.assertIn("0 1 2 3 4 5 6 7 8 9 ", row(m))
 
     def test_recursion(self):
         m = run(": FACT DUP 2 < IF", "DROP 1 ELSE DUP 1- FACT *",

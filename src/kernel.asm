@@ -250,19 +250,20 @@ P_OVER:
         CALL pushbc
         JP NEXT
 
-P_ROT:
-        RST $18
-        CALL popbc
-        PUSH BC
+P_ROT:                         ; ( a b c -- b c a )
+        RST $18                ; DE = c
+        CALL popbc             ; BC = b
         PUSH DE
-        CALL pophl
+        PUSH BC
+        CALL pophl             ; HL = a
+        EX (SP),HL             ; HL = b, a saved
+        CALL pushhl            ; b
+        POP HL                 ; a
+        POP DE                 ; c
         PUSH HL
-        POP BC
-        CALL pushbc
-        POP DE
-        RST $10
+        RST $10                ; c (RST $10 uses HL)
         POP HL
-        CALL pushhl
+        CALL pushhl            ; a
         JP NEXT
 
 P_QDUP:
@@ -651,10 +652,10 @@ sp_loop:
 sp_done:
         JP NEXT
 
-P_DOT:
+P_DOT:                         ; stock . ends with a space
         RST $18
         CALL print_num
-        JP NEXT
+        JP P_SPACE
 
 ; print DE as signed decimal
 print_num:
