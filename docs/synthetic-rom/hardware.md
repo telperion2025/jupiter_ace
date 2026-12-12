@@ -22,7 +22,7 @@ order; the 16 KB file is bank 0 followed by bank 1.
 Release fingerprint:
 
 ```
-md5 9dc0b0fb6ed6fd19fc93b4f5bf36154f  build/synthetic.rom
+md5 142fe59f7e6a7530edcc2bf47c6cdcaa  build/synthetic.rom
 ```
 
 ## Building from source
@@ -90,7 +90,7 @@ at boot), freeing `$1C00-$1FFF` in bank 0 for extra words.  The design is in
 `synton-plus.md`.
 
 ```
-md5 0110acd27a127780b0561e46fd3ead82  build/synthetic-16k.rom
+md5 74938cdb4b6db1774f085bd25e9e50b0  build/synthetic-16k.rom
 ```
 
 `build/synthetic-16k.rom` boots bank 0, copies the bank-1 font to RAM, and

@@ -999,6 +999,16 @@ sstr_done:
 ; ---------------------------------------------------------------------------
 ; body-address / constant words
 ; ---------------------------------------------------------------------------
+; A stock DOES> child's code field points at the CALL $0FF0 stub in its
+; DEFINER body; the loader retargets that CALL here.  The CALL pushed the
+; address of the action thread that follows the stub: nest into it (as
+; DOCOLON does) with the child's body address on the data stack.
+P_DODOES:
+        POP HL
+        PUSH IX
+        PUSH HL
+        POP IX
+        ; fall through: push the body address
 P_DOBODY:
         RST $10
         JP NEXT
@@ -3404,10 +3414,8 @@ FIXD_SCAN:
         INC HL
         LD D,(HL)
         LD A,D
-        CP $3C
+        CP $3C                 ; links run from $3C51 up into any RAM pack
         JR C, FIXD_SCAN_MISS
-        CP $40
-        JR NC, FIXD_SCAN_MISS
         JR NZ, FIXD_SCAN_OK
         LD A,E
         CP $51
@@ -3448,10 +3456,8 @@ FIXW_LOOP:
         JP NC, FIXD_END
 FIXW_RANGE:
         LD A,H
-        CP $3C
-        JP C, FIXD_END
-        CP $40
-        JP NC, FIXD_END
+        CP $3C                 ; below STKBOT (checked above), so a
+        JP C, FIXD_END          ; 16K+ pack dictionary is walked too
         JR NZ, FIXW_ADDR_OK
         LD A,L
         CP $51
@@ -3506,10 +3512,8 @@ FIXW_THREAD:
         ; CODE words: patch the stock CALL $0FF0 stub in the RAM body
         LD HL,(FIXW)
         LD A,H
-        CP $3C
+        CP $3C                 ; a RAM code value (cfa+2 is checked below)
         JR C, FIXW_COLON
-        CP $40
-        JR NC, FIXW_COLON
         ; A CODE word's body starts at cfa+2; DOES> stubs live earlier,
         ; inside their defining word's body, which is walked below.
         LD DE,(FIXC)
@@ -3560,7 +3564,7 @@ FX_TGO:
         LD D,(HL)
         LD (FIXW),DE
         ; DOES> stub: CALL $0FF0 is three machine bytes in an otherwise
-        ; cell-aligned thread; retarget it to our DOBODY and step over it.
+        ; cell-aligned thread; retarget it to our DODOES and step over it.
         LD A,D
         CP $F0
         JR NZ, FX_CALL2
@@ -3695,7 +3699,7 @@ FX_STRADV:
 FX_DOES:
         LD HL,(FIXI)
         INC HL
-        LD DE,P_DOBODY
+        LD DE,P_DODOES
         LD (HL),E
         INC HL
         LD (HL),D

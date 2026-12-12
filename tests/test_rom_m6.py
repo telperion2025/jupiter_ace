@@ -150,23 +150,63 @@ class TestStockWords(unittest.TestCase):
         self.assertEqual(row(m, 0)[5], "A")
 
 
-CLAU = os.path.join(ROOT, "resources", "ClaustroPhobia-087",
-                    "ClaustroPhobia-087.tap")
+CROSSING = os.path.join(ROOT, "build", "games", "crossing.tap")
 
 
-@unittest.skipUnless(os.path.exists(CLAU), "preserved tape not present")
+@unittest.skipUnless(os.path.exists(CROSSING), "build/games/crossing.tap missing")
 class TestLoadRelocation(unittest.TestCase):
+    """LOAD an in-house, stock-built 16K dictionary through our loader.
+
+    CROSSING was compiled and saved by the stock ROM, runs from $3C51 to
+    past $4000, and defines ROTL/ROTR with DEFINER CODE DOES> CALL ;.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        m = AceMachine(ROM, ram_pack_kb=16)
+        m.run(150)
+        fast_line(m, "LOAD CROSSING", settle=2)
+        m.bus.set_tape_input(tape.tap_to_pulses(open(CROSSING, "rb").read()))
+        m.run(3200)
+        cls.m = m
+
+    def word(self, name):
+        """(length-field address, code value) of a loaded word."""
+        m = self.m
+        L = m.bus.read(0x3C4C) | (m.bus.read(0x3C4D) << 8)
+        while L >= 0x3C51:
+            n = m.bus.read(L) & 0x3F
+            raw = bytes(m.bus.read(i) & 0x7F for i in range(L - 4 - n, L - 4))
+            if raw.decode("ascii") == name:
+                return L, m.bus.read(L + 1) | (m.bus.read(L + 2) << 8)
+            L = m.bus.read(L - 2) | (m.bus.read(L - 1) << 8)
+        self.fail(f"{name} not in the loaded dictionary")
+
     def test_stock_dictionary_is_relocated(self):
-        m = boot()
-        fast_line(m, "LOAD CLAUSTRO", settle=2)
-        m.bus.set_tape_input(tape.tap_to_pulses(open(CLAU, "rb").read()))
-        m.run(2600)
-        self.assertIn("OK", text(m))
-        stk = m.bus.read(STKBOT) | (m.bus.read(STKBOT + 1) << 8)
-        self.assertGreater(stk, 0x3C51)
-        head = m.bus.read(0x3C4C) | (m.bus.read(0x3C4D) << 8)
-        code = m.bus.read(head + 1) | (m.bus.read(head + 2) << 8)
+        self.assertIn("OK", text(self.m))
+        stk = self.m.bus.read(STKBOT) | (self.m.bus.read(STKBOT + 1) << 8)
+        self.assertGreater(stk, 0x4000)
+        L, code = self.word("RUN")
+        self.assertGreater(L, 0x4000)          # header in the RAM pack
         self.assertEqual(code, SYM["DOCOLON"])
+        self.assertEqual(self.word("SEED")[1], SYM["P_DOBODY"])
+
+    def test_does_child_runs_its_action(self):
+        # ROTL/ROTR rotate the 32 bytes at the address in RA.  Point RA at
+        # spare pack RAM; the DOES> action (CALL) must run the machine code
+        # and return through the thread with the return stack intact.
+        m = self.m
+        base = 0x6000
+        for i in range(32):
+            m.bus.write(base + i, i)
+        fast_line(m, f"{base} RA ! ROTL")
+        self.assertEqual([m.bus.read(base + i) for i in range(32)],
+                         list(range(1, 32)) + [0])
+        fast_line(m, "ROTR ROTR")
+        self.assertEqual([m.bus.read(base + i) for i in range(32)],
+                         [31] + list(range(31)))
+        fast_line(m, "3 4 + .")
+        self.assertIn("7", text(m).split("3 4 + .")[-1][:4])
 
 
 if __name__ == "__main__":

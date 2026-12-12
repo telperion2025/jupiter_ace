@@ -1,0 +1,96 @@
+\ COILS - in-house snake game for the Jupiter Ace.
+\ Original work (MIT).  Steer the snake round a walled
+\ room, eat the numbers (each one adds its value to the
+\ score and the tail) and every meal drops a new block
+\ into the room.  Z/X = left/right, K/M = up/down.
+0 VARIABLE SEED
+0 VARIABLE T
+0 VARIABLE DL
+0 VARIABLE SC
+0 VARIABLE HI
+0 VARIABLE HD
+0 VARIABLE TL
+0 VARIABLE GW
+0 VARIABLE DIR
+0 VARIABLE HEAD
+0 VARIABLE NH
+0 VARIABLE CC
+CREATE Q 1024 ALLOT
+\ glyphs 1 wall, 2 body, 3 head
+CREATE GL
+170 C, 85 C, 170 C, 85 C,
+170 C, 85 C, 170 C, 85 C,
+0 C, 60 C, 126 C, 102 C,
+102 C, 126 C, 60 C, 0 C,
+60 C, 126 C, 219 C, 255 C,
+255 C, 189 C, 66 C, 60 C,
+: GLY 24 0 DO
+GL I + C@ 11272 I + C!
+LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 +
+DUP SEED ! ;
+: RAN RND 32767 AND 128 /
+* 256 / ;
+: SYNC BEGIN 15403 C@ T @ -
+255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: BOX 32 0 DO 1 I 2 AD C!
+1 I 21 AD C! LOOP
+22 2 DO 1 0 I AD C!
+1 31 I AD C! LOOP ;
+: FREE BEGIN 30 RAN 1+
+18 RAN 3 + AD DUP C@ 32 = 0=
+WHILE DROP REPEAT ;
+: FOOD 9 RAN 49 + FREE C! ;
+: STAT 0 0 AT ." SCORE "
+SC @ .
+0 16 AT ." BEST " HI @ . ;
+: PUSH HD @ 1+ 511 AND HD !
+HEAD @ HD @ 2 * Q + ! ;
+: POP TL @ 2 * Q + @ 32 SWAP
+C! TL @ 1+ 511 AND TL ! ;
+: KD INKEY 223 AND 0
+OVER 90 = IF DROP -1 THEN
+OVER 88 = IF DROP 1 THEN
+OVER 75 = IF DROP -32 THEN
+OVER 77 = IF DROP 32 THEN
+SWAP DROP ;
+: STEER KD ?DUP IF
+DUP DIR @ + IF DIR !
+ELSE DROP THEN THEN ;
+: EAT CC @ 48 - DUP GW @ +
+GW ! SC @ + SC ! STAT FOOD
+1 FREE C! 60 10 BEEP ;
+: DIG? CC @ 48 > CC @ 58 <
+AND ;
+: GO 2 HEAD @ C! NH @ HEAD !
+3 HEAD @ C! PUSH GW @ IF
+GW @ 1- GW ! ELSE POP THEN ;
+: TICK STEER HEAD @ DIR @ +
+NH ! NH @ C@ CC ! DIG? IF
+EAT 32 CC ! THEN SYNC
+CC @ 32 = IF GO 0 ELSE 1
+THEN ;
+: START 511 HD ! 0 TL !
+3 0 DO 10 I + 11 AD HEAD !
+PUSH 2 HEAD @ C! LOOP
+3 HEAD @ C! 1 DIR ! 0 GW ! ;
+: SPEED CLS 10 7 AT
+." SPEED 1-9 ?" BEGIN INKEY
+DUP 48 > OVER 58 < AND 0=
+WHILE DROP REPEAT 48 - 10
+SWAP - DL ! BEGIN INKEY 0=
+UNTIL ;
+: DIE 10 0 DO 3 HEAD @ C!
+100 I 20 * + 15 BEEP
+131 HEAD @ C! 100 15 BEEP
+LOOP ;
+: INIT SPEED CLS GLY
+15403 @ SEED ! 0 SC ! BOX
+STAT START FOOD FOOD
+15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK UNTIL
+DIE SC @ HI @ MAX HI ! STAT
+11 11 AT ." GAME OVER"
+22 0 AT SLOW ;

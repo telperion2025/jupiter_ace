@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""M6 audit - does every preserved dictionary dispatch inside SYNTON?
+"""M6 audit - does every stock-built dictionary dispatch inside SYNTON?
 
-Runs the synthetic ROM, LOADs each dictionary on the preserved tapes through
+Runs the synthetic ROM, LOADs each dictionary on the stock-built tapes (the
+in-house games in build/games/, Gorillas and DIAG, plus any period tapes a
+user has placed under resources/) through
 our own loader (which relocates the stock contract), then walks the loaded
 dictionary:
 
@@ -129,7 +131,9 @@ def parse_thread(mem, body, limit, known, operand, string_cf, exit_cf,
 def audit_tap(rom, path, name, only):
     raw = open(path, "rb").read()
     pulses = tape.tap_to_pulses(raw)
-    ace = Ace(rom, boot_frames=120)
+    # 16K pack: the in-house games and Gorillas/DIAG need it, and the
+    # period 3K dictionaries load the same way with it fitted.
+    ace = Ace(rom, ram_pack_kb=16, boot_frames=120)
     fast_line(ace, "LOAD " + name, settle=2)
     ace.m.bus.set_tape_input(pulses)
     ace.m.run(4000)
@@ -245,9 +249,15 @@ def main(argv):
     print(f"pins: {len(pins)} checked, {len(pin_bad)} bad")
 
     failures = 0
-    paths = sorted(glob.glob(os.path.join(ROOT, "resources", "**", "*.tap"),
-                             recursive=True)
+    # In-house tapes (committed) plus any period tapes a user has put in
+    # resources/ (the repository no longer carries those).
+    paths = sorted(glob.glob(os.path.join(ROOT, "build", "games", "*.tap"))
+                   + [os.path.join(ROOT, "build", "gorillas.tap"),
+                      os.path.join(ROOT, "build", "diagnostics.tap")]
+                   + glob.glob(os.path.join(ROOT, "resources", "**", "*.tap"),
+                               recursive=True)
                    + glob.glob(os.path.join(ROOT, "resources", "*.TAP")))
+    paths = [p for p in paths if os.path.exists(p)]
     print("\nloaded dictionaries:")
     for path in paths:
         for marker, payload in tape.tap_blocks(open(path, "rb").read()):

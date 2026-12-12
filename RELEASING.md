@@ -46,8 +46,8 @@ contains the same code, ROM sources, docs and tests, but:
    provenance is cleared; otherwise drop the game directories as well.
 3. Remove or guard the `games` job in `.github/workflows/ci.yml`.
 4. Rebuild both images and verify the fingerprints:
-   - 8 KB: `9dc0b0fb6ed6fd19fc93b4f5bf36154f`
-   - 16 KB: `0110acd27a127780b0561e46fd3ead82`
+   - 8 KB: `142fe59f7e6a7530edcc2bf47c6cdcaa`
+   - 16 KB: `74938cdb4b6db1774f085bd25e9e50b0`
 5. Run `python3 -m unittest discover -s tests` (the unit suite does not
    need the stock ROM or the tape fixtures; the DIAG run test skips when
    no ROM is available, or set `ACE_ROM` to run it).  The SYNTON dev image
