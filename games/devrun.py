@@ -93,7 +93,12 @@ def read_source(path):
 def compile_into(ace, path):
     for n, line in read_source(path):
         ace.inject(line)
-        if ace.err != 0xFF:
+        # A line the stock ROM rejects (ERROR n, or an unknown word inside
+        # a definition, which reports nothing) stays in the input row with
+        # the "?" cursor; ERR_NO alone misses both.
+        shown = bytes(b & 0x7F for b in ace.screen())
+        left = bytes(ace.screen()[738:768]).strip(b" ")
+        if ace.err != 0xFF or b"ERROR" in shown or left:
             print(ace.text())
             raise SystemExit(f"{path}:{n}: ROM error {ace.err}: {line!r}")
 

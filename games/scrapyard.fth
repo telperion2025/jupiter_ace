@@ -1,0 +1,67 @@
+\ SCRAPYARD - in-house robot-dodging puzzle for the Ace.
+\ Original work (MIT).  Every time you move, each robot takes
+\ one step towards you.  Make them crash into each other or
+\ into the scrap heaps they leave.  T jumps you to a random
+\ spot, which may not be safe.
+\ Q W E / A S D / Z X C = move (S waits), T = teleport.
+0 VARIABLE SEED 0 VARIABLE SC 0 VARIABLE HI 0 VARIABLE LVL
+0 VARIABLE PX 0 VARIABLE PY 0 VARIABLE RI 0 VARIABLE NR
+0 VARIABLE LEFT 0 VARIABLE DEAD 0 VARIABLE KV
+CREATE RX 30 ALLOT CREATE RY 30 ALLOT CREATE RA 30 ALLOT
+\ key table: Q W E A S D Z X C as dx+1 dy+1
+CREATE KT 81 C, 0 C, 0 C, 87 C, 1 C, 0 C, 69 C, 2 C, 0 C,
+65 C, 0 C, 1 C, 83 C, 1 C, 1 C, 68 C, 2 C, 1 C,
+90 C, 0 C, 2 C, 88 C, 1 C, 2 C, 67 C, 2 C, 2 C,
+\ glyphs 1 fence, 2 scrap, 3 robot, 4 you
+CREATE GL
+255 C, 34 C, 34 C, 255 C, 34 C, 34 C, 255 C, 34 C,
+0 C, 0 C, 16 C, 72 C, 60 C, 126 C, 255 C, 255 C,
+60 C, 90 C, 126 C, 36 C, 255 C, 189 C, 36 C, 102 C,
+24 C, 60 C, 24 C, 126 C, 24 C, 24 C, 36 C, 66 C,
+: GLY 32 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: STAT 0 0 AT ." SCORE " SC @ . 0 12 AT ." ROBOTS " LEFT @ . 32
+EMIT 0 24 AT ." LEVEL " LVL @ . ;
+: SGN ( n -- s ) DUP 0< IF DROP -1 ELSE 0= 0= THEN ;
+: R@ ( arr -- a ) RI @ + ;
+: RCELL RX R@ C@ RY R@ C@ AD ;
+: PA PX @ PY @ AD ;
+: SPOT ( -- x y ) BEGIN 30 RAN 1+ 19 RAN 2+ OVER OVER AD C@ 32
+= 0= WHILE DROP DROP REPEAT ;
+: YARD CLS 32 0 DO 1 I 1 AD C! 1 I 21 AD C! LOOP 21 1 DO 1 0 I
+AD C! 1 31 I AD C! LOOP ;
+: WRECK ( i -- ) DUP RA + C@ IF 0 SWAP RA + C! LEFT @ 1- LEFT !
+SC @ 10 + SC ! ELSE DROP THEN ;
+: FINDR ( a -- ) NR @ 0 DO RA I + C@ IF DUP RX I + C@ RY I + C@
+AD = IF I WRECK THEN THEN LOOP DROP ;
+: RSTEP RCELL DUP C@ 3 = IF 32 SWAP C! ELSE DROP THEN PX @ RX R@
+C@ - SGN RX R@ C@ + RX R@ C! PY @ RY R@ C@ - SGN RY R@ C@ + RY
+R@ C! RCELL C@ DUP 4 = IF 1 DEAD ! THEN DUP 2 = IF RI @ WRECK
+THEN 3 = IF RCELL FINDR RI @ WRECK 2 RCELL C! 40 4 BEEP ELSE
+RA R@ C@ IF 3 RCELL C! THEN THEN ;
+: ROBOTS NR @ 0 DO RA I + C@ IF I RI ! RSTEP THEN LOOP ;
+: WAIT-KEY BEGIN INKEY ?DUP UNTIL 223 AND BEGIN INKEY 0= UNTIL
+;
+: LOOK ( k -- dx dy 1 | 0 ) KV ! 0 9 0 DO KV @ KT I 3 * + C@ = IF
+DROP KT I 3 * + DUP 1+ C@ 1- SWAP 2+ C@ 1- 1 LEAVE THEN LOOP ;
+: GO ( dx dy -- ) PY @ + SWAP PX @ + SWAP OVER OVER AD C@ DUP 1
+= SWAP 2 = OR IF DROP DROP ELSE 32 PA C! PY ! PX ! PA C@ 3 = IF
+1 DEAD ! THEN 4 PA C! ROBOTS THEN ;
+: JUMP 32 PA C! 30 RAN 1+ PX ! 19 RAN 2+ PY ! PA C@ DUP 3 = SWAP
+2 = OR IF 1 DEAD ! THEN 4 PA C! 50 0 DO 20 I + 1 BEEP LOOP
+ROBOTS ;
+: TURN WAIT-KEY DUP 84 = IF DROP JUMP ELSE LOOK IF GO THEN THEN
+STAT ;
+: LEVEL YARD LVL @ 4 * 8 + 30 MIN DUP NR ! LEFT ! 15 PX ! 11 PY
+! 4 PA C! NR @ 0 DO 1 RA I + C! BEGIN SPOT OVER PX @ - ABS 3 <
+OVER PY @ - ABS 3 < AND WHILE DROP DROP REPEAT RY I + C! RX I +
+C! I RI ! 3 RCELL C! LOOP STAT ;
+: CAUGHT 8 0 DO 132 PA C! 150 15 BEEP 4 PA C! 100 15 BEEP LOOP
+;
+: INIT GLY 15403 @ SEED ! 0 SC ! 1 LVL ! 0 DEAD ! LEVEL ;
+: RUN FAST INIT BEGIN TURN LEFT @ 0= IF SC @ LVL @ 50 * + SC ! LVL @
+1+ LVL ! 50 0 DO 30 I + 2 BEEP LOOP LEVEL THEN DEAD @ UNTIL
+CAUGHT SC @ HI @ MAX HI ! 11 11 AT ." CAUGHT!" 13 11 AT
+." SCORE " SC @ . 15 11 AT ." BEST " HI @ . 22 0 AT SLOW ;

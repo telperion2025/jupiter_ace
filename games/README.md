@@ -18,7 +18,48 @@ but not names, characters, artwork, levels or code.
 | FLATTEN | city bomber that has to land | any key drops a bomb | yes |
 | CHIMPS | rooftop banana duel, against a friend or the Ace | 0-9 and ENTER (angle, power) | players 1-2 |
 
-All of them need the **16K RAM pack** (the compiled games are 1.4 to 3.7
+## Genre games
+
+Twenty-two more, one for each kind of game in the jupiter-ace.co.uk
+catalogue that the eight above don't already cover.  Like those, they are
+written from scratch: they share a genre with period software, never a
+name, character, layout, level or line of code.  Each runs on a stock Ace
+with the 16K pack and on SYNTON, from the same tape, and passes
+`play_games.py` on both.
+
+| Game | Kind of game | Keys | Speed prompt |
+| --- | --- | --- | --- |
+| SKYRAID | fixed shooter: marching raiders | Z/X left/right, P fire | yes |
+| TUMBLE | rock field with a turning, thrusting ship | Z/X turn, K thrust, P fire | yes |
+| MASONRY | bat and ball against a brick wall | Z/X bat left/right | yes |
+| LARDER | maze chase: mouse, crumbs and cats | Z/X left/right, K/M up/down | yes |
+| CREEPER | segmented creeper in a pebble field | Z/X left/right, K/M up/down, P fire | yes |
+| GORGE | scrolling cave flight with fuel | K/M up/down, P fire, L bomb | yes |
+| SCAFFOLD | ladders and girders, rolling drums | Z/X left/right, K/M ladders, P jump | yes |
+| RUBBLE | dodge falling boulders, grab gems | Z/X left/right | yes |
+| ROVER | side-on buggy over craters | K jump, P fire | yes |
+| TAILGATE | top-down overtaking race against the clock | Z/X left/right, K faster, M slower | yes |
+| ORCHARD | catch falling apples | Z/X left/right | yes |
+| SIDESHOW | fairground shooting gallery | Z/X left/right, P fire | yes |
+| BARRAGE | two-tank duel against the Ace | K/M up/down, Z/X left/right, P fire | yes |
+| SCRAPYARD | turn-based robot chase | QWE/ASD/ZXC move (S waits), T teleport | no |
+| TOUCHDOWN | lunar lander | K main engine, Z/X side jets | yes |
+| LIGHTHOUSE | text adventure, eight rooms | N S E W U D move, T take, A apply | no |
+| FLIPSIDE | Reversi-style board game against the Ace | letter A-H then 1-8 | no |
+| PONTOON | card game against the dealer | 1-9 bet, H hit, S stick, Q quit | no |
+| LOCKPICK | code breaker | digits 1-6 | no |
+| SAPPER | minefield logic puzzle | Z/X/K/M move, P uncover, F flag | no |
+| STACKUP | falling-block puzzle | Z/X left/right, K turn, M drop | yes |
+| CATACOMB | first-person 3D maze | K forward, M back, Z/X turn, P map | no |
+
+The turn-based games (SCRAPYARD, LIGHTHOUSE, FLIPSIDE, PONTOON, LOCKPICK,
+SAPPER, CATACOMB) have no speed prompt; `play_games.py` checks them by
+pressing keys and looking for a changed screen instead of steady motion.
+None of the games uses `PICK`, `ROLL`, `R@` (the Ace has none), `+!`,
+`2DUP`, `2DROP`, `*/` or `0>`; scratch variables do the same job and keep
+the sources portable across ROM revisions.
+
+All of them need the **16K RAM pack** (the compiled games are 1.4 to 4.2
 KB; a stock 3K Ace has about 1 KB free).  They run on the **stock ROM** and
 on **SYNTON** (the 8 KB clean-room ROM), from the same tape.
 
