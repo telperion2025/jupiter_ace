@@ -101,23 +101,31 @@ Status:
   in-house games below.  Its design record stays in
   `docs/gorillas/design-spec.md`; its Phase 1 probes (word lifecycle,
   PLOT, speed, INKEY, RNG) and the shared harness `ace_drive.py` remain.
-- **ROGACE (complete, 16K pack):** a from-scratch Rogue clone in clean-room
-  Z80 machine code (`rog/rogace.asm`, not Forth): a bare image at `$4000`
-  that never touches the ROM at runtime — direct keyboard-matrix polling
-  and screen-RAM writes only. 9 KB of code covering the full core-spec:
-  deterministic seeded dungeons (3×3 room slots, 30×21 playfield, 32-col
+- **ROGACE (complete, 3K Ace + 16K pack, on tape):** a from-scratch Rogue
+  clone in clean-room Z80 machine code (`rog/rogace.asm`, not Forth). On a
+  3K Ace with the 16K RAM pack, `LOAD ROGACE` then `ROGACE` (about a minute
+  of tape, `build/rogace.tap` / `.tzx`; stock ROM and both SYNTON builds).
+  The title page gives a random dungeon each game (key-press timing, R and
+  FRAMES), or type a dungeon number and ENTER to replay one; at the end,
+  `n` starts a new game and `q` returns to Forth with the screen restored.
+  While it runs it never touches the ROM: direct keyboard-matrix polling
+  and screen-RAM writes, about 50 ms of drawing per move. It covers the
+  full core-spec: seeded dungeons (3×3 room slots, 30×21 playfield, 32-col
   message/status law), 26-monster ladder with depth-scaled spawns, greedy
   chase AI, steal/drain/randwalk specials, melee both ways with exp/levels,
   weapons/armour/potions/scrolls/wands/rings/food, 8-slot pack with a
   letter-selection inventory screen, hunger with faint/starve, hidden
   traps (darts, trap doors), hp regeneration, stairs, the depth-26 amulet
-  of Yendor and the win screen. Verified against a byte-exact Python twin
-  of the PRNG and game logic: `tests/test_rogace.py` (51 tests) boots the
-  real image on the emulator harness and compares every screen frame.
-  Documented Ace key deviations from CP/M Rogue: hjkl/yubn moves,
-  SPACE/s rest, g/a descend/ascend, i/w/o/f/r/z/p/e commands, a..h pack
-  letters, x cancel, q quit. Build: `python3 tools/asm.py
-  rog/rogace.asm -o build/rogace.bin --org '$4000'`.
+  of Yendor and the win screen; plus fog of war (lit rooms, remembered
+  map, monsters only in view), searching for traps, unidentified
+  potions/scrolls/wands/rings with per-game names, and throwing. Verified
+  against a byte-exact Python twin of the PRNG and game logic:
+  `tests/test_rogace.py` (65 tests) boots the real image on the emulator
+  harness and compares every screen frame; `tests/test_rogace_tape.py`
+  checks the tape layout and LOADs and plays it from tape on SYNTON (and
+  the stock ROM with `ACE_ROM`). Ace keys: hjkl/yubn move, SPACE rest,
+  s search, t throw, g/a descend/ascend, i/w/o/f/r/z/p/e commands, a..h
+  pack letters, x cancel, q quit. No save game: a game is one sitting.
 - **In-house games (complete, 16K pack):** eight original Ace Forth games
   replace the period tapes as acceptance fixtures (`games/`, see
   `games/README.md`): SPRING (jumper), COILS (snake), TRAILS (light-trail
@@ -297,7 +305,9 @@ capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
 probes/gorillas/      shared headless harness (ace_drive.py) and the
                       Phase 1 ROM-law probes (the game became CHIMPS)
 rog/                  ROGACE: the Rogue clone in clean-room Z80 (rogace.asm)
-tests/test_rogace.py  ROGACE battery: byte-exact twin, 51 tests, real image
+tests/test_rogace.py  ROGACE battery: byte-exact twin, 65 tests, real image
+tests/test_rogace_tape.py  ROGACE tape: layout, drift, LOAD and play
+tools/build_rogace_tape.py builds build/rogace.tap/.tzx (no ROM needed)
 probes/diagnostics/   DIAG: menu-driven Forth diagnostics/demo, build script
 probes/synthetic-rom/ SYNTON M0-M8: contract, boot, Forth, I/O, tape,
                       contract-audit, screen-conformance and corpus audits
@@ -365,9 +375,10 @@ python -m ace.frontend <rom.bin> --scale 2     # window (needs pygame)
 python -m ace.tkfrontend <rom.bin> --scale 2    # GUI (tkinter, stdlib-only)
 python -m ace.tkfrontend --self-test            # headless GUI-logic battery
 
-# ROGACE (needs the 16K pack; runs ROM-free)
-python3 tools/asm.py rog/rogace.asm -o build/rogace.bin --org '$4000'
-python3 tests/test_rogace.py           # 51-test twin battery (~4 min)
+# ROGACE (3K Ace + 16K pack; LOAD ROGACE, then ROGACE)
+python3 tools/build_rogace_tape.py     # build/rogace.tap + .tzx
+python3 tests/test_rogace.py           # 65-test twin battery (~1.5 min)
+python3 -m unittest tests.test_rogace_tape   # tape LOAD + play (~3 min)
 
 # In-house games (16K pack; the stock ROM is needed only to rebuild)
 python3 games/build_games.py <rom.bin>         # compile + SAVE -> build/games/
