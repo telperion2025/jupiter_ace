@@ -1,0 +1,9 @@
+{
+ "program": "BASES",
+ "tape": "build/demos/demos.tap",
+ "ram_pack_kb": 0,
+ "stock_frame": 149,
+ "synton_frame": 95,
+ "code_equality": 0.9938,
+ "status": "PASS"
+}

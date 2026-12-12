@@ -1,0 +1,9 @@
+{
+ "program": "CROSSING",
+ "tape": "build/games/crossing.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 172,
+ "code_equality": 0.9712,
+ "status": "PASS"
+}

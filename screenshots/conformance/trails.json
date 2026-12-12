@@ -1,0 +1,9 @@
+{
+ "program": "TRAILS",
+ "tape": "build/games/trails.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 157,
+ "code_equality": 0.8947,
+ "status": "PHASE"
+}

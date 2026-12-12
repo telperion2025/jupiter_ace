@@ -1,0 +1,9 @@
+{
+ "program": "QUILT",
+ "tape": "build/demos/demos.tap",
+ "ram_pack_kb": 0,
+ "stock_frame": 149,
+ "synton_frame": 54,
+ "code_equality": 0.9986,
+ "status": "PASS"
+}

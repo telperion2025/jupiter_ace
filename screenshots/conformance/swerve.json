@@ -1,0 +1,9 @@
+{
+ "program": "SWERVE",
+ "tape": "build/games/swerve.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 200,
+ "code_equality": 0.9977,
+ "status": "PASS"
+}

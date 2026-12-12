@@ -4,9 +4,12 @@
 
 > **Development repository — not a release.**  This is the working tree, not
 > a published release; the separate **public release repository** is
-> exported from it.  It no longer carries period tape images: the acceptance
-> fixtures are in-house games and programs (`games/`, `build/games/`,
-> DIAG).  The `v1.x` git tags here
+> exported from it.  The acceptance fixtures are in-house games, demos
+> and programs (`games/`, `demos/`, `build/games/`, `build/demos/`, DIAG).
+> Period tapes and the stock ROM are kept under `resources/` **for
+> historical accuracy only**: the emulator does not need them (it runs on
+> SYNTON), and rights holders can ask for removal (`resources/NOTICE.md`).
+> The `v1.x` git tags here
 > are development milestones, not release tags; no release is tagged in this
 > repository.  See `RELEASING.md`.
 
@@ -18,13 +21,15 @@ display with a RAM-resident (fully redefinable) 128-glyph character set,
 
 House conventions: spec before code, `[C]/[S]/[TBD]` confidence marks in
 `docs/jupiter-ace/design-spec.md`, Python (stdlib-only core), macOS/Linux
-targets, user-supplied md5-verified ROMs (never shipped in this repo).
+targets, md5-verified ROMs (the stock ROM is kept in `resources/ROM/` for
+historical accuracy only; SYNTON, built from `src/`, needs no stock ROM).
 
 **Current state (2026-12-12):** stock-compatible 8 KB release image
 `42f909310c53378c503a54590c2e2dd8`; optional banked 16 KB SYNTON+ image
 `dcb8c041f4496f1fd99abb33dc545aa5` (monitor, floating point,
 `SQRT`/`SIN`/`COS`/`TAN`, `BSAVE`/`BLOAD`, TZX; not a release);
-eight in-house games on tape, passing on the stock ROM and on SYNTON;
+thirty in-house games and five in-house demos on tape, passing on the
+stock ROM and on SYNTON;
 **290 tests OK** (2 skipped);
 corpus 128/169 loads, 1 unknown header, 126 unknown cells.  The
 chronological status log follows.
@@ -140,6 +145,15 @@ Status:
   `LOAD DIAG` then `DIAG`. The compiled dictionary is ~2 KB, so the stock
   3K machine reports Error 10; use the 16K pack. The tape is our own code
   and stays in the public release.
+- **In-house demos (stock 3K Ace):** five original Ace Forth demos on one
+  tape, our own replacements for the five programs on the period
+  demonstration tape (`demos/`, see `demos/README.md`): BASES (number
+  bases with `<# # #>`), SPIRO (rolling-circle figures with `PLOT`), QUILT
+  (a patchwork animated purely by rewriting character RAM), RAIN
+  (raindrops, splashes and a tally) and CHIMES (eight chimes in inverse
+  video with `BEEP`).  Each is under 800 bytes and runs on an unexpanded
+  Ace; `demos/play_demos.py` passes all five on the stock ROM and on
+  SYNTON, from `build/demos/demos.tap`.
 - **Project SYNTON, M5 complete:** the clean-room replacement ROM is a
   working Forth with tape I/O, so T1 is complete. `probes/synthetic-rom/
   m0_contract.py` LOADs all 20 dictionary files from the preserved tapes and
@@ -230,7 +244,11 @@ Status:
   Pixel-exact text screens are bounded by the clean-room font.  Paired
   stock/SYNTON references are committed under `screenshots/paired/`, and
   `--paired-dir` compares without the stock ROM; see
-  `docs/synthetic-rom/conformance.md`.
+  `docs/synthetic-rom/conformance.md`.  `inhouse_conformance.py` does the
+  same for our own software (the five demos and seven original games,
+  references in `screenshots/conformance/`): 9 PASS and 3 PHASE (RAIN
+  0.926, TRAILS 0.895, FLATTEN 0.944: the same screen at a different
+  moment of the animation).  CI runs both on every push.
 - **External corpus (post-release):** the jupiter-ace.co.uk software archive
   was fetched into an external, uncommitted corpus (280 tape files).  Auditing
   every `.tap` dictionary found a real loader bug: dictionaries whose newest
@@ -284,10 +302,14 @@ tests/                unittest suite (no stock ROM required; includes
 acceptance_stage5.py   real-ROM acceptance: BEEP + SAVE->LOAD round trip
                       (ROM supplied by you, md5-verified)
 docs/jupiter-ace/     design spec with TBD ledger
-resources/            curated source list (no tapes; see resources/README.md)
+resources/            source list, plus the stock ROM and period tapes kept
+                      for historical accuracy (see resources/NOTICE.md)
 screenshots/          pixel-exact SVG captures (Bouncing Bill acceptance set
                       + all six preserved games: cards, gameplay, game-overs)
 screenshots/paired/   paired stock/SYNTON best frames + JSON for conformance
+screenshots/conformance/ stock code-grid references for the in-house demos
+                      and games, with SYNTON's matching frames
+demos/                five in-house demos (3K Ace), build and play scripts
 make_screenshots.py   Bouncing Bill screenshot generator (user ROM + tape)
 run_game_shots.py     screenshot helpers (type_line / press / svg_shot)
 capture_tape.py       authentic-sequence game capture driver (user ROM + .tap)
@@ -374,27 +396,39 @@ python3 games/play_games.py <rom.bin>          # ... and on the stock ROM
 # DIAG (needs the 16K pack; ROM is user-supplied)
 python3 probes/diagnostics/build_diag.py <rom.bin>   # compile + SAVE + smoke
 ACE_ROM=<rom.bin> python3 -m unittest tests.test_diagnostics_tap
+
+# In-house demos (stock 3K Ace; the stock ROM is needed only to rebuild)
+python3 demos/build_demos.py resources/ROM/ace.rom   # compile + SAVE
+python3 demos/play_demos.py                    # five demos on SYNTON
+python3 demos/play_demos.py resources/ROM/ace.rom    # ... and on stock
+
+# In-house screen conformance against the committed stock references
+python3 probes/synthetic-rom/inhouse_conformance.py \
+        --paired-dir screenshots/conformance
+python3 probes/synthetic-rom/inhouse_conformance.py \
+        --stock-rom resources/ROM/ace.rom --write-refs screenshots/conformance
 ```
 
 CI (`.github/workflows/ci.yml`) runs the unit suite, a deterministic
-`--check` rebuild, a font-independent screen-conformance comparison against
-the committed paired references (it needs the period tapes, so in CI it
-skips them and compares nothing; run it locally with your own copies in
-`resources/`), and the in-house game tapes on SYNTON
-(`games/play_games.py` plus the M6 relocation audit, with SVG screens
-uploaded as artifacts) on every push and pull request.
+`--check` rebuild, font-independent screen-conformance comparisons of
+SYNTON against the committed stock references (the period tapes in
+`resources/` and the in-house demos and games, four parallel jobs), the
+demo tape on SYNTON (`demos/play_demos.py`), the thirty game tapes on
+SYNTON (`games/play_games.py`, six parallel jobs) and the M6 relocation
+audit, with SVG screens uploaded as artifacts, on every push and pull
+request.
 
 The stock ROM image must be exactly 8192 bytes (the 2×4 KB EPROM pair
 concatenated) and match md5 `db6efdfd82cebdfbb493d85b1a5efc3c` (the
-standard ROM set).  Period software must come from your own legally
-obtained tape collection; this tree does not carry any (`RELEASING.md`).
+standard ROM set); `resources/ROM/ace.rom` is that image.
 
 ## Licence
 
 MIT — see `LICENSE`.  The emulator, tools and the SYNTON replacement ROM
-are original work.  Stock ROM images are not included; supply your own.
-Neither this tree nor the public release carries period tape images (see
-`RELEASING.md`).  The replacement ROM is a
+are original work.  The stock ROM image and the period tapes and
+screenshots are not covered by this licence: they are kept for historical
+accuracy only, the emulator does not need them, and rights holders can ask
+for their removal (`resources/NOTICE.md`).  The replacement ROM is a
 functional reimplementation at the addresses the preserved software
 expects, not a copy of the original code.  There is no affiliation with,
 or endorsement by, the Jupiter Ace brand owner.

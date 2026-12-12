@@ -1,0 +1,126 @@
+Jupiter ACE Demo Tape
+
+
+1)Stack demonstration
+---------------------
+
+This uses a dictionary type file, stack demo and a bytes file boxes . To load them, type in (all in one line)
+
+LOAD stackdemo GET boxes
+
+and start the tape when you have pressed ENTER.
+
+The program is run by the word DEM. It accepts FORTH words and numbers just as in the normal command mode, except that the stack is displayed at the end of each line.
+
+e.g.  DEM
+  2 displays 2
+  3 displays 2 and 3
+  + displays 5 
+    stack empty 
+
+This lasts until an error of any sort occurs, or you use ABORT or QUIT.
+
+
+
+
+2) Jupiter
+----------
+This uses a dictionary file 'Jupiter' and is loaded by
+                 LOAD jupiter
+
+The program contains a number of words that enable you to play and record tunes on the computer. 
+There is also a sample tune, played by the FORTH word JUPITER. If you wish to record your own tunes, do
+                 FORGET PT1
+to make space.
+
+ORGAN allows you to play tunes by pressing keys, as on a piano. This diagram shows which keys to press.
+
+You can see from this that some notes can be obtained in two different ways. Also, the SHIFT key always takes a note up an octave. To get out of ORGAN, use BREAK.
+
+In ORGAN, a note is not played continuously if you hold the key down continuously; it is broken up into notes of a certain length.
+
+You can control this using the word SPEED, which is preceded by a number specifying this unit length in milliseconds. If this number is small, then the notes are repeated quickly, giving a. warbling effect (try 90 SPEED ORGAN), while if it is big the notes are repeated slowly.
+
+To record a tune, you first need to reserve some space for it in the computer, by saying how many notes it contains. (allow at least one extra). You also say what the tune is called. e.g.
+50 NOTES MICE
+
+reserves enough space for 50 notes making a tune called 'MICE' (an abbreviation for Three Blind Mice). Once JUPITER has been forgotten, there is space for a tune of about 170 notes.
+
+To record the tune itself, say RECORD MICE
+
+and play the tune in. If you fill up the 50 notes allowed, the. recording will stop automatically; otherwise, press ENTER when you have finished. To play the tune back, just type in.
+
+MICE
+
+Notice how single notes are played continuously on playback, unless you happened to lift your finger off the key while you were recording. Then the note is broken into two. Rests are not recorded.
+
+If you make a mistake while recording, press the 0 key and the previous note will be deleted. You may well prefer to split the tune up into sections (like PART 1, PART 2 and PART 3 in chapter 1 1 of the manual) and record them separately, using NOTES and RECORD for each part. You can then define a FORTH word to play the parts in the correct order.
+
+If you want to make the recording quite precisely, record it slowly (do 400 SPEED first) and play it back faster (e.g. 100 SPEED).
+
+
+3. Banner (a game)
+------------------
+
+Uses dictionary file 'banner, bytes file 'writing'. Load by
+
+LOAD banner GET writing
+
+When this has loaded, it will automatically start printing 'Jupiter' and 'ACE'
+ randomly on the screen, and beeping. You will need to BREAK into this.
+
+GO will start it again.
+
+GAME runs a game based on this.
+
+Each time ACE is printed you score a point, while for each Jupiter you
+ lose a life (nine lives altogether). You can stop the Jupiter's by pressing 
+ the magic number, one of the keys 0 to 9. The magic number is printed on the 
+ screen every so often, but it won't stay the same for long so keep a sharp watch for new ones.
+
+4. Worms (another game)
+-----------------------
+Uses dictionary file 'worms', bytes file 'graphics'. Load by
+LOAD worms GET graphics
+
+GAME runs the game.
+
+You must imagine yourself to be some kind of voracious worm, living on nothing but chicken legs. Fortunately, in the universe you inhabit, chicken legs appear spontaneously now and again, and you just have to grab them before they disappear.
+
+You never stop moving. If you find yourself going in the wrong direction, press one of keys 5, 6, 7 and 8 to change to the direction of the arrow.
+
+Your nutrition score is displayed on the bottom left hand comer of the screen. Fresh chicken legs are more nourishing then stale ones.
+
+GO is similar to GAME, but without the chicken legs; stop it with BREAK.
+Downloads
+
+5. Lunar Lander
+---------------
+
+Uses dictionary file 'lunar'. Load by
+LOAD lunar
+
+LUNAR runs the game.
+
+You are trying to land a space craft on the moon and must judge how to fire your braking rockets. You specify how fast they are to burn by pressing one of the digit keys 0 to 9.
+
+The dashboard tells you
+1. The jet, i.e. which of the digit keys you pressed last
+2. The velocity, how fast you are falling (should be zero or one when you land)
+3. The height, how far you have yet to go (you have landed when this reaches 0)
+4. Fuel, how much fuel you have left.
+
+
+
+Jupiter ACE Archive zip acedemo-tzx-001.zip
+
+acedemo-info.txt  - this file.
+AceDemoTape-001.tzx	- emulation Tape file
+
+stack_1.png       	- screenshot
+lunar_1.png       	- screenshot
+worms_1.png       	- screenshot
+banner_1.png      	- screenshot
+jupiter_1.png     	- screenshot
+
+more information see www.jupiter-ace.co.uk
