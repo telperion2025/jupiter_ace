@@ -53,17 +53,20 @@ Status:
   `probes/stage3_chars.py` (10/10: `C!` glyph redefinition, `$2800`/`$2C00`
   mirror alias, normal and inverse rendering, PLOT set/unset/quadrants/
   corners). Screenshot: `screenshots/stage3-char-ram-plot.svg`.
-- **Timing model (TBD #2, off by default):** `AceMachine(video_stall=N)`
-  charges N T-states per access through the video-priority RAM mirrors;
-  the default is 0 until hardware measurements settle the real penalty.
-  Accounting is pinned by `tests/test_machine_stall.py`.
+- **Video timing (TBD #2, resolved from the schematic):** a CPU access
+  through the video-priority mirrors (`$2400`, `$2C00`) waits until the
+  beam leaves the display part of the line: 0 T in the border, up to
+  128 T at the left edge of a display line. Opt-in with
+  `AceMachine(video_wait=True)` until SYNTON's tape variables move out of
+  the `$27xx` pad (they would make its SAVE/LOAD jitter on real hardware). Lines are 208 T and
+  frames 312 lines = 64896 T. Pinned by `tests/test_machine_stall.py`;
+  derivation and sources in the design spec, ledger #2 and #9.
 - **Stage 6 (logic complete):** RAM packs (0/16/32/48K). The decoder is
   open bus above the mounted size, the ROM's RAMTOP/SP probe follows the
   pack, Forth can read/write expansion RAM, `ALLOT` grows the dictionary
   past the stock 1 KB, and the 3.7 KB CHIMPS dictionary loads and starts
   on a 16K pack. `probes/stage6_packs.py` (14/14); the mirror-priority
-  stall penalty is modelled (`AceMachine(video_stall=N)`, off by
-  default) and awaits hardware calibration (TBD #2).
+  wait is modelled from the schematic (TBD #2, resolved).
 - **Stage 4 (logic complete):** cassette codec (`ace/tape.py`) with the
   tape law measured from the real ROM's write routine at $1820: pilot
   2011T (8192 header / 1024 data pulses), sync 601/791T, bits 801/1591T

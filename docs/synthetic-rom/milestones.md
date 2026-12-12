@@ -299,9 +299,10 @@ font and a scroll phase.  Paired stock/SYNTON frames and code grids are in
 `screenshots/paired/`; `--paired-dir` runs without the stock ROM.  Details
 in `conformance.md`.
 
-The emulator's TBD #2 stall model is implemented as an off-by-default option
-(`AceMachine(video_stall=N)`, tested in `tests/test_machine_stall.py`); the
-numeric penalty still awaits hardware measurement.  `tools/rom_space.py`
+The emulator's TBD #2 video-priority wait is settled from the schematic
+(beam-position-dependent, 0-128 T, opt-in via `AceMachine(video_wait=True)`;
+tested in `tests/test_machine_stall.py`).  With it on, SYNTON's SAVE/LOAD
+breaks because `TAPE_LVL`/`TAPE_BYTE` live at `$2710`/`$2711`.  `tools/rom_space.py`
 reports zero free bytes before the font and confirms `$1BB1` is occupied, so
 the physical contract pin stays inactive (`rom-space.md`).
 

@@ -142,7 +142,7 @@ for golden behaviour and format interop, nothing else.
 | TBD ledger item | Primary sources to close it |
 | --- | --- |
 | #1 echo/alias law | §4 memory map (echoes 0x3800/0x3400/0x3000 confirmed); Bodo Wenzel for decoder detail; write-only char RAM caveat |
-| #2 stall/video-priority model | Bodo Wenzel timing analysis; period software timing tests |
+| #2 stall/video-priority model | **Resolved 2026-12** from the Wenzel/nocash schematic (/WAIT gate Z19C/Z26A, counter chain) plus the ETI 1984 colour-board article; EightyOne does not model it |
 | #3 keyboard matrix/ports | Grant Searle hardware page; ROM listing keyboard routine |
 | #4 buzzer + tape tone ports | §5 tape page (OUT 0x8FE/0xFE confirmed); Searle page; ROM BEEP routine |
 | #5 cassette block sequence | §5 tape format page (header layout confirmed); ROM listing; compare Spectrum standard save |
@@ -161,6 +161,6 @@ distinction ever affects timing tests.
 - **"Modifying a 50 Hz Jupiter Ace to 60Hz" (Edwin Blink, July 2005)** — [C] video frame facts: 50 Hz TV frame = 312 lines, display drawn on the first 192, vertical sync after line 248; 60 Hz frame would be 262 lines, VSYNC at 223. Basis for ace/machine.py FRAME_LINES / DISPLAY_LINES / VSYNC_LINE / LINE_T.
 - **Schematics** — ACE User Issue 3 drawing (CN version, PDF on the page) and the Bodo Wenzel / Martin Korth (nocash) redraw: the authoritative gate-level source for the still-open mirror-priority/stall question (ledger #2) and exact port decode; the priority logic and video counter chain are on the drawing. Read before Stage 6/7.
 - **"Ports Pin-out Details" (Edwin Blink)** — edge-connector pin-out images; relevant when expansion-bus peripherals (ledger Stage 6) are modelled.
-- **"Overclocking the Jupiter Ace" (Edwin Blink)** — CPU clock is tapped from the video counter chain (Z9/Z10 A/B counters); confirms CPU and video timing derive from one crystal (312 x 208.3 T = 65000 T exactly).
+- **"Overclocking the Jupiter Ace" (Edwin Blink)** — CPU clock is tapped from the video counter chain (Z9/Z10 A/B counters); confirms CPU and video timing derive from one crystal. The schematic's counter reset (416 dots) makes it 312 x 208 T = 64896 T per frame (corrected 2026-12; the earlier 65000 T figure assumed exactly 50 Hz).
 - **RAM packs** — Jupiter Cantab 16K/48K, Pace 16K + daughter board = 32K, Boldfield CTG 48K (modified ZX81 pack), plus home builds: confirms our ram_pack_kb 0/16/32/48 model; no pack schematics published (MIA), so no finer decode laws available.
 - **ACE ROMs page** — both ROMs are TI TMS 2532 EPROMs (not 2732-compatible); nothing emulator-relevant beyond the md5 fingerprint.
