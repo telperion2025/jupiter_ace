@@ -261,6 +261,10 @@ def main(argv=None):
     ap.add_argument("--paired-dir", default="",
                     help="use committed paired stock frames/codes from this "
                          "directory instead of the historical oracle")
+    ap.add_argument("--skip-missing", action="store_true",
+                    help="skip programs whose period tape is not under "
+                         "resources/ (the repository no longer carries "
+                         "them) instead of failing")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
 
@@ -283,10 +287,14 @@ def main(argv=None):
 
     rows = []
     failures = 0
+    skipped = []
     for cfg in m7.PROGRAMS:
         if not cfg.get("oracle") or (only and cfg["name"].upper() not in only):
             continue
         tap_path = os.path.join(ROOT, "resources", cfg["tape"])
+        if args.skip_missing and not os.path.exists(tap_path):
+            skipped.append(cfg["name"])
+            continue
         pulses = tape_mod.tap_to_pulses(open(tap_path, "rb").read())
         oracle_path = cfg["oracle"]
         if args.paired_dir:
@@ -397,7 +405,13 @@ def main(argv=None):
     for name, flow, sb, pi, cb, exact, sink, oink, frame, status in rows:
         print(f"{name:10s} {flow:7s} {sb:>6s} {pi:6.3f} {cb:>6s} "
               f"{exact:5d} {sink:5d}/{oink:<6d} {frame:5d}  {status}")
+    if skipped:
+        print(f"skipped (period tape not in resources/): "
+              f"{', '.join(skipped)}")
     if not rows:
+        if skipped:
+            print("no period tapes present; nothing to compare")
+            return 0
         print("no programs selected")
         return 1
     print(f"\nScreen conformance: "

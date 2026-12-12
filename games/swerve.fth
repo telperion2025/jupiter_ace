@@ -1,0 +1,103 @@
+\ SWERVE - in-house night-road driving game for the Ace.
+\ Original work (MIT).  Keep the car on a twisting road
+\ that narrows as you go, and miss the rocks.
+\ Z = left, X = right.  Three cars.
+\ SCR is a 13-byte Z80 routine (LDDR the play area down one
+\ row) made with the manual's DEFINER CODE idiom.
+0 VARIABLE SEED
+0 VARIABLE T
+0 VARIABLE DL
+0 VARIABLE L
+0 VARIABLE W
+0 VARIABLE CX
+0 VARIABLE MI
+0 VARIABLE HI
+0 VARIABLE LV
+0 VARIABLE HIT
+18 CONSTANT CY
+DEFINER CODE DOES> CALL ;
+CODE SCR
+33 C, 159 C, 38 C, 17 C,
+191 C, 38 C, 1 C, 128 C,
+2 C, 237 C, 184 C, 253 C,
+233 C,
+\ ROWC draws the new top row from L and W: verge, kerb,
+\ W spaces of road, kerb.
+CODE ROWC
+33 C, 32 C, 36 C, 54 C,
+2 C, 17 C, 33 C, 36 C,
+1 C, 31 C, 0 C, 237 C,
+176 C, 58 C, L , 198 C,
+31 C, 111 C, 38 C, 36 C,
+54 C, 1 C, 35 C, 58 C,
+W , 71 C, 54 C, 32 C,
+35 C, 16 C, 251 C, 54 C,
+1 C, 253 C, 233 C,
+\ glyphs 1 kerb, 2 verge, 3 car, 4 rock
+CREATE GL
+102 C, 102 C, 153 C, 153 C,
+102 C, 102 C, 153 C, 153 C,
+0 C, 16 C, 0 C, 130 C,
+0 C, 8 C, 64 C, 0 C,
+60 C, 90 C, 126 C, 60 C,
+60 C, 126 C, 90 C, 60 C,
+0 C, 24 C, 60 C, 126 C,
+126 C, 254 C, 0 C, 0 C,
+: GLY 32 0 DO
+GL I + C@ 11272 I + C!
+LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 +
+DUP SEED ! ;
+: RAN RND 32767 AND 128 /
+* 256 / ;
+: SYNC BEGIN 15403 C@ T @ -
+255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN
+DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: ROCK 12 RAN 0= IF 4 L @
+W @ RAN + 1 AD C! THEN ;
+: DRIFT 3 RAN 1- L @ + 2 MAX
+30 W @ - MIN L ! ;
+: CAR CX @ CY AD ;
+: STEER INKEY 223 AND DUP
+90 = IF CX @ 1- CX ! THEN
+88 = IF CX @ 1+ CX ! THEN ;
+: STAT 0 0 AT ." MILES "
+MI @ .
+0 12 AT ." BEST " HI @ .
+0 23 AT ." CARS " LV @ . ;
+: NARROW W @ 1- 5 MAX W !
+30 0 DO 60 I + 3 BEEP LOOP ;
+: TICK 32 CAR C! SCR DRIFT ROWC
+ROCK STEER CAR C@ 32 = 0=
+HIT ! 3 CAR C! MI @ 1+ MI !
+MI @ 50 MOD 0= IF NARROW
+THEN MI @ 10 MOD 0= IF STAT
+THEN SYNC ;
+: FIND 0 BEGIN DUP CY AD C@
+32 = 0= WHILE 1+ REPEAT ;
+: CRASH 10 0 DO 131 CAR C!
+120 20 BEEP 3 CAR C! 90 20
+BEEP LOOP 32 CAR C! LV @ 1-
+LV ! FIND 1+ CX ! STAT
+3 CAR C! 50 PAUSE
+15403 C@ T ! ;
+: SPEED CLS 10 7 AT
+." SPEED 1-9 ?" BEGIN INKEY
+DUP 48 > OVER 58 < AND 0=
+WHILE DROP REPEAT 48 - 10
+SWAP - DL ! BEGIN INKEY 0=
+UNTIL ;
+: INIT SPEED CLS GLY
+15403 @ SEED ! 0 MI ! 3 LV !
+10 L ! 12 W ! 21 0 DO SCR
+ROWC LOOP 15 CX ! 3 CAR C!
+STAT 15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK HIT @ IF
+CRASH THEN LV @ 0= UNTIL
+MI @ HI @ MAX HI ! STAT
+11 11 AT ." GAME OVER"
+22 0 AT SLOW ;

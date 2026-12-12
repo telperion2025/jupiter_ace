@@ -3,7 +3,7 @@
 
 Checks the pack decode law at the bus level, the ROM's RAMTOP/SP probe at
 each size, Forth access to expansion memory, `ALLOT` growing the dictionary
-past the stock 1 KB, and a real >1 KB program (the Gorillas dictionary)
+past the stock 1 KB, and a real >1 KB program (the CHIMPS game dictionary)
 loading and starting on a 16K pack.
 
 Usage: python3 probes/stage6_packs.py /path/to/ace.rom
@@ -107,21 +107,21 @@ def allot_growth(rom):
 
 
 def larger_program(rom):
-    tap = os.path.join(ROOT, "build", "gorillas.tap")
+    # The tape carries the instruction card first; LOAD CHIMPS skips it.
+    tap = os.path.join(ROOT, "build", "games", "chimps.tap")
     if not os.path.exists(tap):
-        check("Gorillas 2.9 KB on 16K", False, f"missing {tap}")
+        check("CHIMPS 3.7 KB on 16K", False, f"missing {tap}")
         return
     a = Ace(rom, ram_pack_kb=16)
-    a.inject("LOAD GORILLAS")
+    a.inject("LOAD CHIMPS")
     a.m.bus.set_tape_input(tape.tap_to_pulses(open(tap, "rb").read()))
-    a.m.run(1600)
-    loaded = "Dict: GORILLAS" in a.text()
-    check("Gorillas 2.9 KB loads on 16K", loaded, last(a))
+    a.m.run(4000)
+    loaded = "Dict: CHIMPS" in a.text()
+    check("CHIMPS 3.7 KB loads on 16K", loaded, last(a))
     if loaded:
-        a.feed("P", settle=2)
-        a.m.run(200)
-        check("Gorillas starts on 16K", "P1" in a.text() and "P2" in a.text(),
-              last(a))
+        a.feed("RUN", settle=2)
+        a.m.run(100)
+        check("CHIMPS starts on 16K", "PLAYERS 1-2" in a.text(), last(a))
 
 
 def main():

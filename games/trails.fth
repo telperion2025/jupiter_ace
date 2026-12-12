@@ -1,0 +1,105 @@
+\ TRAILS - in-house light-trail duel for the Jupiter Ace.
+\ Original work (MIT).  You and the computer each leave a
+\ solid trail; the first to run into a wall or a trail
+\ loses the round.  First to five rounds.
+\ Z/X = left/right, K/M = up/down.
+0 VARIABLE SEED
+0 VARIABLE T
+0 VARIABLE DL
+0 VARIABLE PP
+0 VARIABLE PD
+0 VARIABLE CP
+0 VARIABLE CD
+0 VARIABLE PS
+0 VARIABLE CS
+0 VARIABLE PX
+0 VARIABLE CX
+\ glyphs 1 wall, 2 your trail, 3 its trail, 4 your head,
+\ 5 its head
+CREATE GL
+255 C, 129 C, 189 C, 165 C,
+165 C, 189 C, 129 C, 255 C,
+0 C, 0 C, 60 C, 60 C,
+60 C, 60 C, 0 C, 0 C,
+0 C, 0 C, 36 C, 24 C,
+24 C, 36 C, 0 C, 0 C,
+60 C, 126 C, 255 C, 255 C,
+255 C, 255 C, 126 C, 60 C,
+60 C, 66 C, 153 C, 165 C,
+165 C, 153 C, 66 C, 60 C,
+: GLY 40 0 DO
+GL I + C@ 11272 I + C!
+LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 +
+DUP SEED ! ;
+: RAN RND 32767 AND 128 /
+* 256 / ;
+: SYNC BEGIN 15403 C@ T @ -
+255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN
+DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: ARENA CLS 32 0 DO 1 I 2 AD
+C! 1 I 21 AD C! LOOP
+22 2 DO 1 0 I AD C!
+1 31 I AD C! LOOP ;
+: STAT 0 0 AT ." YOU " PS @ .
+0 22 AT ." ACE " CS @ . ;
+: KD INKEY 223 AND 0
+OVER 90 = IF DROP -1 THEN
+OVER 88 = IF DROP 1 THEN
+OVER 75 = IF DROP -32 THEN
+OVER 77 = IF DROP 32 THEN
+SWAP DROP ;
+: STEER KD ?DUP IF
+DUP PD @ + IF PD !
+ELSE DROP THEN THEN ;
+: OK? C@ 32 = ;
+: PERP DUP 1 = SWAP -1 = OR
+IF 32 ELSE 1 THEN ;
+: TURN CD @ PERP 2 RAN IF
+NEGATE THEN DUP CP @ + OK?
+IF CD ! ELSE NEGATE DUP CP @
++ OK? IF CD ! ELSE DROP THEN
+THEN ;
+: AI CP @ CD @ + OK? 0=
+12 RAN 0= OR IF TURN THEN ;
+: MOVE 2 PP @ C! 3 CP @ C!
+PP @ PD @ + PP !
+CP @ CD @ + CP !
+PP @ OK? 0= PX !
+CP @ OK? 0= CX !
+PP @ CP @ = IF 1 PX ! 1 CX !
+THEN 4 PP @ C! 5 CP @ C! ;
+: ROUND ARENA STAT
+6 18 AD PP ! -32 PD !
+25 5 AD CP ! 32 CD !
+4 PP @ C! 5 CP @ C!
+0 PX ! 0 CX ! 50 PAUSE
+15403 C@ T ! BEGIN STEER AI
+MOVE
+SYNC PX @ CX @ OR UNTIL ;
+: BANG 20 0 DO 50 I 3 * + 8
+BEEP LOOP ;
+: SCORE BANG PX @ 0= IF
+PS @ 1+ PS ! 11 10 AT
+." YOU WIN" THEN CX @ 0= IF
+CS @ 1+ CS ! 11 10 AT
+." ACE WINS" THEN PX @ CX @
+AND IF 11 12 AT ." DRAW"
+THEN STAT 100 PAUSE ;
+: SPEED CLS 10 7 AT
+." SPEED 1-9 ?" BEGIN INKEY
+DUP 48 > OVER 58 < AND 0=
+WHILE DROP REPEAT 48 - 10
+SWAP - DL ! BEGIN INKEY 0=
+UNTIL ;
+: RUN FAST SPEED GLY 15403 @ SEED !
+0 PS ! 0 CS ! 15403 C@ T !
+BEGIN ROUND SCORE PS @ 5 =
+CS @ 5 = OR UNTIL 11 8 AT
+PS @ 5 = IF ." YOU TAKE IT"
+ELSE ." THE ACE TAKES IT"
+THEN 22 0 AT SLOW ;
