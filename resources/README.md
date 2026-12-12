@@ -1,21 +1,21 @@
-# Development tape fixtures
+# resources/
 
-The tape images in this directory are **period software used only as
-acceptance fixtures** by the development tree:
+This directory now holds only `jupiter-ace.md`, the curated list of
+reference sources.  The repository no longer carries any period tapes.
 
-- `AceDemo-001/` and the seven game directories feed the M7 preserved-program
-  batch (`probes/synthetic-rom/m7_games.py`);
-- `BouncingBill-086/` also feeds the paired screen-conformance captures;
-- `wrd.TAP` is a small miscellaneous type-in fixture.
+The acceptance fixtures are our own software, built from this tree:
 
-They are **not part of the public release**.  The public release repository is
-exported without the `.tap`/`.tzx`/`.TAP` binaries; see `../RELEASING.md`.
+- `build/games/*.tap` - seven in-house games with instruction cards
+  (`games/`, see `games/README.md`), compiled through the stock ROM;
+- `build/gorillas.tap` and `build/diagnostics.tap`/`.tzx` - Gorillas and
+  the DIAG suite.
 
-Rules for this directory:
+All of them load on the stock ROM and on SYNTON, and none needs anything
+from outside the repository except a user-supplied stock ROM to rebuild.
 
-- Do not add commercial tapes here without recorded permission.  Use the
-  external corpus at `../jupiter_ace-corpus/` for ad-hoc audits instead.
-- The unit test suite is tape-independent; only the optional probes
-  (`m7_games.py`, `screen_conformance.py`) need these files.
-- If a test starts depending on a file here, make it construct its own
-  synthetic tape so the public release can still run the suite.
+The older probes that replay specific period tapes (`m0_contract.py`,
+`m7_games.py`, `screen_conformance.py` with `--stock-rom`,
+`capture_tape.py`, `make_screenshots.py`) still need those tapes: put your
+own legally obtained copies here under the paths they name.  Do not commit
+them.  For ad-hoc audits use the
+external corpus at `../jupiter_ace-corpus/` (`tools/fetch_corpus.py`).

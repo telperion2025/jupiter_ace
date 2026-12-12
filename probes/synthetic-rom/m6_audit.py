@@ -136,7 +136,10 @@ def audit_tap(rom, path, name, only):
     ace = Ace(rom, ram_pack_kb=16, boot_frames=120)
     fast_line(ace, "LOAD " + name, settle=2)
     ace.m.bus.set_tape_input(pulses)
-    ace.m.run(4000)
+    for _ in range(40):                 # up to 4000 frames, done at OK
+        ace.m.run(100)
+        if "OK" in text(ace):
+            break
     ok = "OK" in text(ace)
     stk = ace.read16(0x3C37)
     if not ok or stk <= 0x3C51:

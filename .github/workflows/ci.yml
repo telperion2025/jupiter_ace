@@ -73,12 +73,11 @@ jobs:
             --paired-dir screenshots/paired
 
   games:
-    # Development-only: uses the acceptance tapes under resources/.
-    # The public release repository omits those fixtures and this job.
-    name: Preserved-program batch
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # In-house game tapes (build/games/): card, LOAD, RUN, speed prompt,
+    # glyphs and motion, on the SYNTON image built from this commit.
+    name: In-house game tapes on SYNTON
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -96,13 +95,16 @@ jobs:
             --lst build/synthetic.lst --sym build/synthetic.sym \
             --split --check
 
-      - name: Run the 12 preserved programs
-        run: python probes/synthetic-rom/m7_games.py --svg-dir build/m7-svg
+      - name: Run the seven games
+        run: python games/play_games.py build/synthetic.rom --svg-dir build/games-svg
+
+      - name: Relocation audit of every stock-built tape
+        run: python probes/synthetic-rom/m6_audit.py build/synthetic.rom
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: m7-screens
-          path: build/m7-svg
+          name: game-screens
+          path: build/games-svg
           if-no-files-found: warn

@@ -41,7 +41,7 @@ Games with a speed prompt wait for a digit key, 1 (slow) to 9 (fast).
 
 The tapes are compiled by the stock ROM, so on SYNTON they go through the
 loader's stock relocation like any period dictionary: colon words,
-`VARIABLE`, `CONSTANT`, `CREATE`/`C,`/`ALLOT` tables, `DO`/`LOOP`/`LEAVE`/`J`,
+`VARIABLE`, `CONSTANT`, `CREATE`/`C,`/`ALLOT` tables, `DO`/`LOOP`/`LEAVE`,
 `BEGIN`/`UNTIL`/`WHILE`/`REPEAT`, `."` strings, `AT`, `BEEP`, `INKEY`,
 `FAST`/`SLOW`, and character-RAM glyphs.  SWERVE, DEPTHS and CROSSING also
 define Z80 code words with the manual's `DEFINER CODE DOES> CALL ;` idiom
