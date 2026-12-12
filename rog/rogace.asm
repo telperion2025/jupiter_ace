@@ -28,20 +28,50 @@
 ; key entry is a later phase (dossier TBD #6).
 ; ===========================================================================
 
-        ORG $4000
+        ORG $3C74               ; the body of the ROGCODE word (tape
+                                ; layout: tools/build_rogace_tape.py)
 
 START:
+        LD A,I                  ; P/V = IFF2: were interrupts on?
         DI                      ; no interrupt service: we poll
-        LD SP,$7F00             ; stack at the top of the 16 KB pack
+        LD (SAVSP),SP           ; the caller's stack (Forth CALL)
+        LD SP,$7F00             ; ours: below the Forth return stack
+        PUSH IX                 ; SYNTON keeps its IP in IX,
+        PUSH IY                 ; the stock ROM its NEXT in IY
+        PUSH BC
+        PUSH DE
+        PUSH HL
+        EXX
+        PUSH BC
+        PUSH DE
+        PUSH HL
+        EXX
+        LD (REGSP),SP           ; EXIT pops these back
+        LD A,0
+        JP PO,ST0               ; IFF2 was clear
+        INC A
+ST0:    LD (IEF),A
+        LD HL,$2000             ; keep the caller's screen: the Forth
+        LD DE,SCRSV             ; input line lives on its bottom row
+        LD BC,768
+        LDIR
+        LD A,($3C2B)            ; FRAMES low byte: load-time entropy
+        LD (FRM0),A
+NEWG:   LD SP,(REGSP)           ; every new game starts clean
         CALL CLS
-        ; boot cells
-        LD HL,(SEED)            ; pre-settable seed; 0 -> default 1
+        LD HL,(FSEED)           ; fixed seed (test/dev hook): no title
         LD A,H
         OR L
+        JR NZ,SPD0
+        CALL TITLE              ; HL = the player's dungeon number
+SPD0:   LD A,H
+        OR L
         JR NZ,SPD1
-        LD HL,1
-        LD (SEED),HL
-SPD1:
+        LD HL,1                 ; seed 0 -> 1 (core-spec 6)
+SPD1:   LD (SEED),HL
+        LD (GSEED),HL
+        CALL CLS
+        CALL IDINIT             ; per-game potion/scroll/wand/ring names
         LD A,1
         LD (DEPTH),A
         LD (LVL),A
@@ -83,6 +113,8 @@ SPIN3:  LD (HL),A
         LD (TURN),A             ; phase 5: turn counter (regen)
         LD A,200
         LD (HUNG),A             ; phase 3b: hunger counter (0 = starving)
+        XOR A
+        LD (DFLG),A
         LD DE,M_WELCOME
         CALL SETMSG
         CALL GENMAP
@@ -129,8 +161,10 @@ DISPATCH:
         JP Z,DASCEND
         CP ' '                  ; SPACE: rest (a turn)
         JR Z,DREST
-        CP 's'                  ; S key: rest
-        JR Z,DREST
+        CP 's'                  ; search for traps (a turn)
+        JP Z,DSEARCH
+        CP 't'                  ; throw an item
+        JP Z,DTHROW
         PUSH AF
         LD HL,MVT               ; movement table: char, dx, dy
         LD B,8
@@ -153,18 +187,33 @@ DIS2:   INC HL
         CALL DMOVE
         RET
 
-DQUIT:
-        LD DE,M_BYE
+DQUIT:                          ; 'q': confirm first (y quits)
+        LD DE,M_REALLY
         CALL SETMSG
         CALL FRAME
-        JP $0000                ; back to the ROM (test stub parks at 0)
+        CALL WAITKEY            ; let the 'q' go
+DQU1:   CALL GETK
+        OR A
+        JR Z,DQU1
+        CP 'y'
+        JR Z,DQU2
+        LD DE,M_EMPTY           ; anything else: carry on, no turn
+        CALL SETMSG
+        RET
+DQU2:   LD DE,M_QUIT
+        CALL SETMSG
+        LD A,3                  ; DFLG 3: quit (the DDEATH end screen)
+        LD (DFLG),A
+        RET
 
 ; DREST: '.' equivalent keys - pass a turn (monsters move).
 DREST:
         CALL MTURN
         RET
 
-; DDEATH: append the score line (core-spec 5), render, one key, ROM.
+; DDEATH: append the score line (core-spec 5), render, then the end
+; row: 'n' starts a new game (a fresh random dungeon), 'q' returns to
+; Forth with the caller's screen restored. Other keys are ignored.
 DDEATH:
         LD DE,M_SCORE
         CALL APPSTR
@@ -180,11 +229,129 @@ DDT1:   LD A,(HL)
 DDT2:   CALL PR16B
         LD (HL),'$'
         CALL FRAME
-DD1:    CALL GETK
+        LD HL,$22C0             ; row 22: dungeon number + the choices
+        LD DE,M_DUNG
+        CALL STRCP0
+        LD BC,(GSEED)
+        CALL PR16B
+        LD DE,M_ENDK
+        CALL STRCP0
+        CALL WAITKEY            ; let the fatal key go first
+ENDK:   CALL GETK
+        CP 'n'
+        JR Z,ENDN
+        CP 'q'
+        JR NZ,ENDK
+        JP EXIT
+ENDN:   CALL WAITKEY
+        JP NEWG
+ENDKX:                          ; harness boundary: [ENDK, ENDKX)
+
+; EXIT: back to Forth. Screen, registers and the interrupt state are
+; restored; JP (IY) is the CALL convention on both ROMs (the stock
+; ROM's IY is its NEXT; SYNTON's CALL sets IY before entering us).
+EXIT:   CALL WAITKEY
+        LD HL,SCRSV
+        LD DE,$2000
+        LD BC,768
+        LDIR
+        LD SP,(REGSP)
+        EXX
+        POP HL
+        POP DE
+        POP BC
+        EXX
+        POP HL
+        POP DE
+        POP BC
+        POP IY
+        POP IX
+        LD SP,(SAVSP)
+        LD A,(IEF)
         OR A
-        JR Z,DD1
-        CALL WAITKEY
-        JP $0000               ; back to the ROM
+        JR Z,EXI1
+        EI
+EXI1:   JP (IY)
+
+; TITLE: title page and dungeon choice. Counts while it waits: the
+; key-press timing, R and the FRAMES byte seen at load make the seed.
+; Digits type a dungeon number (ENTER or any other key starts it).
+; Returns HL = seed (0 is mapped to 1 by the caller).
+TITLE:
+        LD HL,TTAB
+TT1:    LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC HL                  ; DE = screen address
+        LD A,D
+        OR E
+        JR Z,TT2
+        LD C,(HL)
+        INC HL
+        LD B,(HL)
+        INC HL                  ; BC = text
+        PUSH HL
+        EX DE,HL
+        LD D,B
+        LD E,C
+        CALL STRCP0
+        POP HL
+        JR TT1
+TT2:    LD HL,0
+        LD (TNUM),HL
+TT3:    CALL TTICK              ; release guard (ENTER of "ROGACE")
+        CALL GETK
+        OR A
+        JR NZ,TT3
+TT4:    CALL TTICK
+        CALL GETK
+        OR A
+        JR Z,TT4
+        CP '0'
+        JR C,TT6
+        CP '9'+1
+        JR NC,TT6
+        SUB '0'                 ; TNUM = TNUM*10 + digit (mod 65536)
+        LD C,A
+        LD B,0
+        LD HL,(TNUM)
+        LD D,H
+        LD E,L
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,DE
+        ADD HL,HL
+        ADD HL,BC
+        LD (TNUM),HL
+        LD HL,$22A0             ; row 21: echo "dungeon n"
+        LD DE,M_DUNG
+        CALL STRCP0
+        LD BC,(TNUM)
+        CALL PR16B
+        LD B,6
+TT5:    LD (HL),' '
+        INC HL
+        DEC B
+        JR NZ,TT5
+        JR TT3
+TT6:    CALL WAITKEY            ; the start key must not move the player
+        LD HL,(TNUM)
+        LD A,H
+        OR L
+        RET NZ                  ; a typed number wins
+        LD HL,(TCNT)
+        LD A,R
+        XOR L
+        LD L,A
+        LD A,(FRM0)
+        XOR H
+        LD H,A
+        RET
+
+TTICK:  LD HL,(TCNT)
+        INC HL
+        LD (TCNT),HL
+        RET
 
 ; DMOVE: step by (X1,Y1) = (dx,dy). Void/wall blocked, nothing
 ; happens. A monster on the target cell is bump-attacked (a turn).
@@ -225,8 +392,8 @@ DMATT:  CALL PATTACK
 ; GENMAP: deterministic level generation (core-spec 2, Ace geometry)
 ; ===========================================================================
 GENMAP:
-        LD HL,MAP               ; clear the map
-        LD BC,630
+        LD HL,MAP               ; clear the map and the fog memory
+        LD BC,1260              ; (SEEN follows MAP)
 GMCL:   LD (HL),0
         INC HL
         DEC BC
@@ -1342,36 +1509,152 @@ TG2:    INC HL
 ; row 23 status. Row 22 stays blank (boot CLS).
 ; ===========================================================================
 FRAME:
-        XOR A
-        LD (Y1),A
-FR1:    LD A,(Y1)
-        CP 21
-        JR NC,FR5
-        LD A,(Y1)
-        INC A                   ; screen row = Y1+1
+        CALL CURROOM            ; VRX..VRH = the lit room, if any
+        CALL SEEMARK            ; fog of war: remember what is in view
+; pass 1: remembered terrain into DBUF (unseen cells stay blank)
+        LD HL,SEEN
+        LD DE,DBUF
+        LD BC,MAP
+FRP1:   LD A,(HL)
+        OR A
+        JR Z,FRP2
+        PUSH HL
+        LD A,(BC)
         LD L,A
         LD H,0
-        ADD HL,HL
-        ADD HL,HL
-        ADD HL,HL
-        ADD HL,HL
-        ADD HL,HL               ; 32*row
-        LD DE,$2001
-        ADD HL,DE               ; $2000 + 32 + 1
-        XOR A
-        LD (X1),A
-FR2:    CALL GLYPH
-        LD (HL),A
+        PUSH DE
+        LD DE,GTAB
+        ADD HL,DE
+        POP DE
+        LD A,(HL)
+        POP HL
+        JR FRP3
+FRP2:   LD A,' '
+FRP3:   LD (DE),A
         INC HL
-        LD A,(X1)
-        INC A
+        INC DE
+        INC BC
+        LD A,L
+        CP SEEN+630 & 255
+        JR NZ,FRP1
+        LD A,H
+        CP SEEN+630 >> 8
+        JR NZ,FRP1
+; pass 2: overlays, lowest priority first and each table from its
+; last slot down, so the first slot wins a shared cell (as in the
+; old per-cell scan): traps, gold, items (remembered cells), then
+; monsters (only in view), then the player.
+        LD B,8                  ; discovered traps '^'
+FRT1:   LD A,B
+        DEC A
+        PUSH BC
+        CALL TRPTR
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,FRT2
         LD (X1),A
-        CP 30
-        JR C,FR2
-        LD A,(Y1)
-        INC A
+        INC HL
+        LD A,(HL)
         LD (Y1),A
-        JR FR1
+        INC HL
+        INC HL
+        LD A,(HL)               ; found
+        OR A
+        JR Z,FRT2
+        LD A,'^'
+        CALL OVLAY
+FRT2:   POP BC
+        DJNZ FRT1
+        LD B,10                 ; gold ','
+FRG1:   LD A,B
+        DEC A
+        LD E,A
+        ADD A,A
+        ADD A,E                 ; 3*pile
+        LD E,A
+        LD D,0
+        LD HL,GOLDT
+        ADD HL,DE
+        LD A,(HL)
+        CP 255
+        JR Z,FRG2
+        LD (X1),A
+        INC HL
+        LD A,(HL)
+        LD (Y1),A
+        LD A,','
+        PUSH BC
+        CALL OVLAY
+        POP BC
+FRG2:   DJNZ FRG1
+        LD B,6                  ; floor items by ITAB kind
+FRI1:   LD A,B
+        DEC A
+        PUSH BC
+        CALL ITPTR
+        LD C,(HL)               ; type
+        INC HL
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,FRI2
+        LD (X1),A
+        INC HL
+        LD A,(HL)
+        LD (Y1),A
+        LD A,C
+        CALL ITABIX
+        LD A,(HL)               ; kind 1..8
+        LD E,A
+        LD D,0
+        LD HL,GTABI-1
+        ADD HL,DE
+        LD A,(HL)
+        CALL OVLAY
+FRI2:   POP BC
+        DJNZ FRI1
+        LD A,(MNUM)             ; living monsters in view
+        OR A
+        JR Z,FRP
+        LD B,A
+FRM1:   LD A,B
+        DEC A
+        PUSH BC
+        CALL MPTR
+        LD C,(HL)               ; type
+        INC HL
+        LD A,(HL)               ; hp
+        OR A
+        JR Z,FRM2
+        INC HL
+        LD A,(HL)
+        LD (X1),A
+        INC HL
+        LD A,(HL)
+        LD (Y1),A
+        CALL VISXY
+        OR A
+        JR Z,FRM2
+        LD A,C
+        ADD A,'a'
+        CALL PUTDB
+FRM2:   POP BC
+        DJNZ FRM1
+FRP:    LD A,(PX)
+        LD (X1),A
+        LD A,(PY)
+        LD (Y1),A
+        LD A,'@'
+        CALL PUTDB
+; DBUF rows -> screen rows 1-21, cols 1-30
+        LD HL,DBUF
+        LD DE,$2021
+        LD A,21
+FRC1:   LD BC,30
+        LDIR
+        INC DE
+        INC DE                  ; skip cols 31 and 0
+        DEC A
+        JR NZ,FRC1
 FR5:    LD HL,$2000              ; row 0: the message, padded with spaces
         LD DE,MSG
 FRM:    LD A,L
@@ -1459,152 +1742,184 @@ FRS1:   LD (HL),A
         JR NZ,FRS1
 FRR:    RET
 
-; GLYPH: A = display glyph at (X1,Y1). Priority: player, gold, terrain.
-; Preserves HL (the caller's screen write pointer).
-GLYPH:
-        PUSH HL
+; CIDX: HL = Y1*30 + X1 (cell index into MAP/SEEN/DBUF).
+CIDX:
+        LD A,(Y1)
+        LD L,A
+        LD H,0
+        ADD HL,HL               ; 2y
+        LD D,H
+        LD E,L
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL
+        ADD HL,HL               ; 32y
+        OR A
+        SBC HL,DE               ; 30y
         LD A,(X1)
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        RET
+
+; OVLAY: A = glyph for (X1,Y1) if that cell has been seen.
+OVLAY:
+        PUSH AF
+        CALL CIDX
+        LD DE,SEEN
+        ADD HL,DE
+        LD A,(HL)
+        OR A
+        JR Z,OVL1
+        POP AF
+        JR PUTDB
+OVL1:   POP AF
+        RET
+
+; PUTDB: DBUF[(X1,Y1)] = A.
+PUTDB:
+        PUSH AF
+        CALL CIDX
+        LD DE,DBUF
+        ADD HL,DE
+        POP AF
+        LD (HL),A
+        RET
+
+; CURROOM: the room holding the player (walls and doors included) is
+; lit: VRX,VRY,VRW,VRH = its rectangle, VRW = 0 when in a corridor.
+CURROOM:
+        XOR A
+        LD (VRW),A
+        LD (SCR3),A
+CRM1:   LD A,(SCR3)
+        CP 9
+        RET NC
+        CALL ROOMIX
+        LD A,(HL)               ; rx
+        LD (VRX),A
+        INC HL
+        LD A,(HL)               ; ry
+        LD (VRY),A
+        INC HL
+        LD A,(HL)               ; rw
+        LD (VRW),A
+        INC HL
+        LD A,(HL)               ; rh
+        LD (VRH),A
+        INC HL
+        LD A,(HL)               ; present
+        OR A
+        JR Z,CRM2
+        LD A,(PX)
+        LD (X1),A
+        LD A,(PY)
+        LD (Y1),A
+        CALL INROOM
+        OR A
+        RET NZ
+CRM2:   XOR A
+        LD (VRW),A
+        LD A,(SCR3)
+        INC A
+        LD (SCR3),A
+        JR CRM1
+
+; INROOM: A = 1 if (X1,Y1) lies in the lit room rectangle, else 0.
+INROOM:
+        LD A,(VRW)
+        OR A
+        RET Z
+        LD A,(VRX)
+        LD B,A
+        LD A,(X1)
+        SUB B
+        JR C,INR0               ; x < rx
+        LD B,A
+        LD A,(VRW)
+        CP B
+        JR C,INR0
+        JR Z,INR0               ; x - rx >= rw
+        LD A,(VRY)
         LD B,A
         LD A,(Y1)
-        LD C,A
+        SUB B
+        JR C,INR0
+        LD B,A
+        LD A,(VRH)
+        CP B
+        JR C,INR0
+        JR Z,INR0
+        LD A,1
+        RET
+INR0:   XOR A
+        RET
+
+; VISXY: A = 1 if (X1,Y1) is in view: next to the player, or in the
+; lit room. Else 0.
+VISXY:
         LD A,(PX)
-        CP B
-        JR NZ,GL1
+        LD B,A
+        LD A,(X1)
+        SUB B
+        INC A                   ; dx+1 in 0..2 when adjacent
+        CP 3
+        JR NC,VIS2
         LD A,(PY)
-        CP C
-        JR NZ,GL1
-        LD A,'@'
-        JP GLX
-GL1:    XOR A                  ; monster layer: living monster letters
-        LD (MCNT),A             ; MPTR clobbers E: count in RAM
-GLM2:   LD A,(MNUM)             ; scan only live slots: stale rows
-        LD D,A                  ; from a previous level must stay hidden
-        LD A,(MCNT)             ; (CP/M GLM1: MCNT >= MNUM -> terrain)
-        CP D
-        JR NC,GL2
-        LD A,(MCNT)
-        CALL MPTR               ; HL = &MONST[4*MCNT]
-        INC HL
-        LD A,(HL)               ; hp
-        OR A
-        JR Z,GLM4
-        INC HL
-        LD A,(HL)               ; x (B/C hold the glyph cell: use D)
-        LD D,A
-        LD A,(X1)
-        CP D
-        JR NZ,GLM4
-        INC HL
-        LD A,(HL)               ; y
-        LD D,A
+        LD B,A
         LD A,(Y1)
-        CP D
-        JR NZ,GLM4
-        LD A,(MCNT)             ; matched: glyph = type + 'a'
-        CALL MPTR
-        LD A,(HL)
-        ADD A,'a'
-        JP GLX
-GLM4:   LD A,(MCNT)
+        SUB B
         INC A
-        LD (MCNT),A
-        JR GLM2
-GL2:                            ; item layer: glyph by ITAB kind
-        XOR A
-        LD (SCR4),A
-GLI1:   LD A,(SCR4)
-        CP 6
-        JR NC,GLGO              ; no item here: gold scan
-        LD A,(SCR4)
-        CALL ITPTR
+        CP 3
+        JR NC,VIS2
+        LD A,1
+        RET
+VIS2:   JP INROOM
+
+; SEEMARK: SEEN = 1 over the lit room and the player's 8 neighbours.
+SEEMARK:
+        LD A,(VRW)
+        OR A
+        JR Z,SMK3
+        LD A,(VRY)
+        LD (Y1),A
+        LD A,(VRH)
+        LD C,A
+SMK1:   LD A,(VRX)
+        LD (X1),A
+        PUSH BC
+        CALL CIDX
+        LD DE,SEEN
+        ADD HL,DE
+        LD A,(VRW)
+        LD B,A
+SMK2:   LD (HL),1
         INC HL
-        LD A,(HL)               ; x
-        CP 255
-        JR Z,GLI2
-        LD D,A                  ; B/C hold the glyph cell: use D
-        LD A,(X1)
-        CP D
-        JR NZ,GLI2
-        INC HL
-        LD A,(HL)               ; y
-        LD D,A
+        DJNZ SMK2
+        POP BC
         LD A,(Y1)
-        CP D
-        JR NZ,GLI2
-        LD A,(SCR4)
-        CALL ITPTR
-        LD A,(HL)               ; type
-        CALL ITABIX
-        LD A,(HL)               ; kind 1..8
+        INC A
+        LD (Y1),A
+        DEC C
+        JR NZ,SMK1
+SMK3:   LD A,(PY)               ; the 3x3 block (the player is never on
+        DEC A                   ; the map border: see GENMAP)
+        LD (Y1),A
+        LD A,(PX)
         DEC A
-        LD E,A
-        LD D,0
-        LD H,D
-        LD L,E
-        LD DE,GTABI
+        LD (X1),A
+        CALL CIDX
+        LD DE,SEEN
         ADD HL,DE
-        LD A,(HL)
-        JP GLX
-GLI2:   LD A,(SCR4)
-        INC A
-        LD (SCR4),A
-        JP GLI1
-GLGO:   LD HL,GOLDT
-        LD E,0
-GLG:    LD A,(HL)
-        CP 255
-        JR Z,GL3
-        CP B
-        JR NZ,GL3
+        LD DE,28
+        LD B,3
+SMK4:   LD (HL),1
         INC HL
-        LD A,(HL)
-        CP C
-        DEC HL
-        JR NZ,GL3
-        LD A,','
-        JP GLX
-GL3:    INC HL
+        LD (HL),1
         INC HL
-        INC HL
-        INC E
-        LD A,E
-        CP 10
-        JR C,GLG
-; phase 5: discovered traps render '^' (after gold, before terrain)
-GLT:    XOR A
-        LD (MCNT),A
-GLT1:   LD A,(MCNT)
-        CP 8
-        JR NC,GL4
-        LD A,(MCNT)
-        CALL TRPTR
-        LD A,(HL)               ; x
-        CP 255
-        JR Z,GLT2
-        CP B
-        JR NZ,GLT2
-        INC HL
-        LD A,(HL)               ; y
-        CP C
-        JR NZ,GLT2
-        INC HL
-        INC HL
-        LD A,(HL)               ; found
-        OR A
-        JR Z,GLT2               ; hidden: terrain shows
-        LD A,'^'
-        JP GLX
-GLT2:   LD A,(MCNT)
-        INC A
-        LD (MCNT),A
-        JP GLT1
-GL4:    CALL TERXY
-        LD E,A
-        LD D,0
-        LD HL,GTAB
+        LD (HL),1
         ADD HL,DE
-        LD A,(HL)
-GLX:    POP HL
+        DJNZ SMK4
         RET
 
 ; ===========================================================================
@@ -2463,6 +2778,86 @@ ITABIX:
 
 ; APPINAME: append the name of item type A to MSG
 APPINAME:
+        CALL ITNAME
+        LD DE,NBUF
+        JP APPSTR
+
+; ITNAME: NBUF = the name of item type A as the player knows it. Kinds
+; 3-6 (potions, scrolls, wands, rings) go by this game's appearance
+; names until used; NTYP keeps the type.
+ITNAME:
+        LD (NTYP),A
+        LD E,A
+        LD D,0
+        LD HL,KNOWN
+        ADD HL,DE
+        LD A,(HL)
+        OR A
+        JR NZ,ITNR              ; identified
+        LD A,(NTYP)
+        CALL ITABIX
+        LD A,(HL)               ; kind
+        SUB 3
+        CP 4
+        JR NC,ITNR              ; kinds 1,2,7,8: always known
+        LD C,A                  ; C = kind-3
+        LD E,A
+        LD D,0
+        LD HL,KFIRST
+        ADD HL,DE
+        LD A,(NTYP)
+        SUB (HL)
+        LD B,A                  ; B = index within the kind
+        LD HL,APPR
+        ADD HL,DE
+        LD A,(HL)
+        ADD A,B
+        CP 6
+        JR C,ITN1
+        SUB 6                   ; pool index = (offset + j) mod 6
+ITN1:   LD B,A
+        LD A,C
+        ADD A,A
+        ADD A,C
+        ADD A,A                 ; 6*(kind-3)
+        ADD A,B
+        ADD A,A
+        LD E,A
+        LD D,0
+        LD HL,APOOL
+        ADD HL,DE
+        LD E,(HL)
+        INC HL
+        LD D,(HL)               ; DE = the appearance word
+        LD HL,NBUF
+        LD A,C
+        CP 1
+        JR NZ,ITN2
+        PUSH DE                 ; scroll 'word'
+        LD DE,M_SCROLLQ
+        CALL STRCP0
+        POP DE
+        CALL STRCP0
+        LD (HL),39
+        INC HL
+        LD (HL),0
+        RET
+ITN2:   CALL STRCP0             ; word + " potion"/" wand"/" ring"
+        LD A,C
+        ADD A,A
+        LD E,A
+        LD D,0
+        PUSH HL
+        LD HL,KSUF
+        ADD HL,DE
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        POP HL
+        CALL STRCP0
+        LD (HL),0
+        RET
+ITNR:   LD A,(NTYP)
         LD E,A
         LD D,0
         LD H,D
@@ -2472,8 +2867,21 @@ APPINAME:
         ADD HL,DE
         LD E,(HL)
         INC HL
-        LD D,(HL)               ; DE = name ptr
-        JP APPSTR
+        LD D,(HL)
+        LD HL,NBUF
+        CALL STRCP0
+        LD (HL),0
+        RET
+
+; KNOWIT: the item type in BITEM is identified (used up or worn).
+KNOWIT:
+        LD A,(BITEM)
+        LD E,A
+        LD D,0
+        LD HL,KNOWN
+        ADD HL,DE
+        LD (HL),1
+        RET
 
 ; TAKEITM: pick up the floor item at (PX,PY), if any
 TAKEITM:
@@ -2801,6 +3209,8 @@ DQ3:    LD B,3                  ; letter selection (kind 3)
         ADD HL,DE
         LD A,(HL)               ; type
         LD (BITEM),A
+        CALL KNOWIT             ; quaffed: identified
+        LD A,(BITEM)
         CALL ITABIX
         INC HL
         LD A,(HL)               ; potion code
@@ -2897,16 +3307,7 @@ IV1:    LD A,(SCR3)
         LD A,(HL)
         CP 255
         JR Z,IV2
-        LD E,A
-        LD D,0
-        LD H,D
-        LD L,E
-        ADD HL,HL               ; HL = 2*type
-        LD DE,ITN
-        ADD HL,DE
-        LD C,(HL)
-        INC HL
-        LD B,(HL)               ; BC = name ptr
+        CALL ITNAME             ; NBUF = the name as the player knows it
 ; screen row = $2000 + 32*(SCR3+1)
         LD A,(SCR3)
         INC A
@@ -2928,9 +3329,19 @@ IV1:    LD A,(SCR3)
         INC HL
         LD (HL),' '
         INC HL
-        LD D,B
-        LD E,C
+        LD DE,NBUF
         CALL STRCP0
+        LD A,(NTYP)             ; the wielded weapon / worn armour
+        LD B,A
+        LD DE,M_INHAND
+        LD A,(WPN)
+        CP B
+        JR Z,IV3
+        LD DE,M_WORN
+        LD A,(ARMR)
+        CP B
+        JR NZ,IV2
+IV3:    CALL STRCP0
 IV2:    LD A,(SCR3)
         INC A
         LD (SCR3),A
@@ -2982,6 +3393,7 @@ DRE3:   LD B,4                  ; letter selection (kind 4)
         LD A,(HL)               ; type
         LD (BITEM),A
         LD (HL),255             ; remove from the pack
+        CALL KNOWIT             ; read: identified
         LD A,(BITEM)
         CALL ITABIX
         INC HL
@@ -3119,7 +3531,8 @@ DZ5:    LD A,(MIDX)
         LD DE,M_FIZZLE
         CALL SETMSG
         JP DZ9                  ; no target: turn still consumed
-DZ6:    ; spend one charge
+DZ6:    CALL KNOWIT             ; zapped at something: identified
+        ; spend one charge
         LD A,(SCR3)
         LD E,A
         LD D,0
@@ -3242,6 +3655,7 @@ DRG3:   LD B,6                  ; letter selection (kind 6)
         LD (HL),255             ; remove from the pack
         LD A,(BITEM)
         LD (RING),A
+        CALL KNOWIT             ; worn: identified
         LD DE,M_PUTON
         CALL SETMSG
         LD A,(BITEM)
@@ -3473,6 +3887,308 @@ TRPTR:
         ADD HL,DE
         RET
 
+; IDINIT: forget every identification and pick this game's appearance
+; names from the dungeon number (no PRNG draw: the core-spec stream
+; stays as it was): offset k = (GSEED / 6^k) mod 6 for potions,
+; scrolls, wands and rings.
+IDINIT:
+        LD HL,KNOWN
+        LD B,20
+IDI1:   LD (HL),0
+        INC HL
+        DJNZ IDI1
+        LD HL,(GSEED)
+        LD IX,APPR
+        LD A,4
+IDI2:   PUSH AF
+        LD BC,6
+        CALL MOD16              ; HL = HL/6, DE = remainder
+        LD (IX+0),E
+        INC IX
+        POP AF
+        DEC A
+        JR NZ,IDI2
+        RET
+
+; DSEARCH: 's' - search: each hidden trap next to the player (slot
+; order) is found when RAND(2) = 0. A turn passes.
+DSEARCH:
+        XOR A
+        LD (MCNT),A
+        LD (SRCHF),A
+DSR1:   LD A,(MCNT)
+        CP 8
+        JR NC,DSR9
+        CALL TRPTR
+        LD A,(HL)               ; x
+        CP 255
+        JR Z,DSR2
+        LD B,A
+        LD A,(PX)
+        SUB B
+        INC A
+        CP 3
+        JR NC,DSR2              ; not next to the player
+        INC HL
+        LD B,(HL)               ; y
+        LD A,(PY)
+        SUB B
+        INC A
+        CP 3
+        JR NC,DSR2
+        INC HL
+        INC HL
+        LD A,(HL)               ; found already?
+        OR A
+        JR NZ,DSR2
+        PUSH HL
+        LD BC,2
+        CALL RANDN
+        POP HL
+        OR A
+        JR NZ,DSR2
+        LD (HL),1
+        LD (SRCHF),A            ; A = 0 here: mark with the 1 below
+        LD A,1
+        LD (SRCHF),A
+DSR2:   LD A,(MCNT)
+        INC A
+        LD (MCNT),A
+        JR DSR1
+DSR9:   LD A,(SRCHF)
+        OR A
+        JR Z,DSR10
+        LD DE,M_FTRAP
+        CALL SETMSG
+DSR10:  CALL MTURN
+        RET
+
+; DTHROW: 't' - throw a pack item (letter, then a direction key; x
+; cancels either). It flies up to 10 cells until a wall or a monster:
+; the hit roll is 1+RAND(20)+LVL (+the weapon's hit bonus), damage
+; 1+RAND(STRC/2 + its damage bonus) for a weapon, 1+RAND(2) for
+; anything else. It lands where it stopped (first free floor slot; lost
+; if there is none). Throwing your last wielded weapon or worn armour
+; of that type takes it off. A turn passes.
+DTHROW:
+        LD HL,INVT
+        LD B,8
+DTH0:   LD A,(HL)
+        CP 255
+        JR NZ,DTH1
+        INC HL
+        DJNZ DTH0
+        LD DE,M_NOTHROW
+        CALL SETMSG
+        RET                     ; empty pack: no turn
+DTH1:   LD B,255                ; any kind
+        CALL GETITEM
+        CP 255
+        JP Z,DNEVER
+        LD (TSLOT),A
+        LD DE,M_WHICHDIR
+        CALL SETMSG
+        CALL FRAME
+        CALL WAITKEY            ; let the letter go
+DTH2:   CALL GETK
+        OR A
+        JR Z,DTH2
+        CP 'x'
+        JP Z,DNEVER
+        LD HL,MVT
+        LD B,8
+DTH3:   CP (HL)
+        JR Z,DTH4
+        INC HL
+        INC HL
+        INC HL
+        DJNZ DTH3
+        JR DTH2                 ; not a direction: keep waiting
+DTH4:   INC HL
+        LD A,(HL)
+        LD (TDX),A
+        INC HL
+        LD A,(HL)
+        LD (TDY),A
+; out of the pack (a wand loses its charges)
+        LD A,(TSLOT)
+        LD E,A
+        LD D,0
+        LD HL,INVT
+        ADD HL,DE
+        LD A,(HL)
+        LD (BITEM),A
+        LD (HL),255
+        LD HL,WAUX
+        ADD HL,DE
+        LD (HL),255
+        LD A,(BITEM)            ; unwield / take off the last of a type
+        CALL PACKHAS
+        OR A
+        JR NZ,DTH5
+        LD A,(BITEM)
+        LD B,A
+        LD A,(WPN)
+        CP B
+        JR NZ,DTH4A
+        LD A,255
+        LD (WPN),A
+DTH4A:  LD A,(ARMR)
+        CP B
+        JR NZ,DTH5
+        LD A,255
+        LD (ARMR),A
+DTH5:   LD DE,M_EMPTY
+        CALL SETMSG
+        LD A,(PX)
+        LD (TX),A
+        LD A,(PY)
+        LD (TY),A
+        LD A,10
+        LD (TRNG),A
+DTH6:   LD A,(TDX)              ; next cell
+        LD B,A
+        LD A,(TX)
+        ADD A,B
+        LD (X1),A
+        LD A,(TDY)
+        LD B,A
+        LD A,(TY)
+        ADD A,B
+        LD (Y1),A
+        CALL TERXY
+        OR A
+        JP Z,DTH9               ; void: lands short
+        CP 2
+        JP Z,DTH9               ; wall: lands short
+        LD A,(X1)
+        LD (TX),A
+        LD A,(Y1)
+        LD (TY),A
+        CALL MLOOK
+        CP 255
+        JR NZ,DTHHIT
+        LD A,(TRNG)
+        DEC A
+        LD (TRNG),A
+        JR NZ,DTH6
+        JP DTH9
+DTHHIT: LD (MIDX),A
+        LD A,(BITEM)
+        CALL ITABIX
+        LD A,(HL)
+        LD (TKND),A             ; kind
+        INC HL
+        LD A,(HL)
+        LD (TP1),A              ; hit bonus (weapons)
+        INC HL
+        LD A,(HL)
+        LD (TP2),A              ; damage bonus (weapons)
+        LD BC,20
+        CALL RANDN
+        INC A
+        LD B,A
+        LD A,(LVL)
+        ADD A,B
+        LD B,A
+        LD A,(TKND)
+        CP 1
+        JR NZ,DTH7
+        LD A,(TP1)
+        ADD A,B
+        LD B,A
+DTH7:   LD A,B
+        LD (T1),A               ; the roll
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL MTABIX
+        LD BC,3
+        ADD HL,BC
+        LD A,(HL)               ; arm
+        LD B,A
+        LD A,(T1)
+        CP B
+        JR C,DTHMISS
+        LD BC,2                 ; damage roll range
+        LD A,(TKND)
+        CP 1
+        JR NZ,DTH8
+        LD A,(STRC)
+        OR A
+        RRA
+        LD B,A
+        LD A,(TP2)
+        ADD A,B
+        LD C,A
+        LD B,0
+DTH8:   CALL RANDN
+        INC A
+        LD B,A                  ; damage
+        LD A,(MIDX)
+        CALL MPTR
+        INC HL
+        LD A,(HL)
+        SUB B
+        JR C,DTHKILL
+        JR Z,DTHKILL
+        LD (HL),A
+        LD DE,M_YHIT
+        JR DTHMSG
+DTHKILL:
+        LD DE,M_YKILL
+        CALL KILLC
+        JR DTH9
+DTHMISS:
+        LD DE,M_YMISS
+DTHMSG: CALL SETMSG
+        LD A,(MIDX)
+        CALL MPTR
+        LD A,(HL)
+        CALL APPNAME
+; land at (TX,TY): first free floor slot
+DTH9:   XOR A
+        LD (ISLT),A
+DTHL1:  LD A,(ISLT)
+        CP 6
+        JR NC,DTHX              ; no free slot: it is lost
+        CALL ITPTR
+        INC HL
+        LD A,(HL)
+        CP 255
+        JR Z,DTHL2
+        LD A,(ISLT)
+        INC A
+        LD (ISLT),A
+        JR DTHL1
+DTHL2:  LD A,(TX)
+        LD (HL),A
+        INC HL
+        LD A,(TY)
+        LD (HL),A
+        DEC HL
+        DEC HL
+        LD A,(BITEM)
+        LD (HL),A
+DTHX:   CALL MTURN
+        RET
+
+; PACKHAS: A = 1 if the pack still holds an item of type A.
+PACKHAS:
+        LD B,A
+        LD HL,INVT
+        LD C,8
+PKH1:   LD A,(HL)
+        CP B
+        JR Z,PKH2
+        INC HL
+        DEC C
+        JR NZ,PKH1
+        XOR A
+        RET
+PKH2:   LD A,1
+        RET
+
 ; ===========================================================================
 ; Tables
 ; ===========================================================================
@@ -3497,9 +4213,86 @@ KTAB:   DB 0,0,'z','x','c'
         DB '1','2','3','4','5'
         DB '0','9','8','7','6'
         DB 'p','o','i','u','y'
-        DB 0,'l','k','j','h'
+        DB 13,'l','k','j','h'  ; ENTER = 13 (title)
         DB ' ','m','n','b','v'
 
+TTAB:   DW $204A,T_1
+        DW $2086,T_2
+        DW $20E0,T_3
+        DW $2100,T_4
+        DW $2120,T_5
+        DW $2140,T_6
+        DW $2160,T_7
+        DW $2180,T_8
+        DW $21A0,T_9
+        DW $21E0,T_10
+        DW $2240,T_11
+        DW $2260,T_12
+        DW 0
+T_1:    DB "R O G A C E",0
+T_2:    DB "a rogue for the ace",0
+T_3:    DB "hjkl yubn  move and fight",0
+T_4:    DB "space rest      s search",0
+T_5:    DB "g go down       a go up",0
+T_6:    DB "i inventory     t throw",0
+T_7:    DB "w wield  o wear  p put on ring",0
+T_8:    DB "f quaff  r read  z zap  e eat",0
+T_9:    DB "x cancel        q quit",0
+T_10:   DB "find the amulet on level 26!",0
+T_11:   DB "press a key for a new dungeon,",0
+T_12:   DB "or type its number and enter",0
+M_DUNG: DB "dungeon ",0
+M_ENDK: DB "  n:new game q:quit",0
+M_REALLY:
+        DB "really quit? (y/n)",0
+M_QUIT: DB "you quit",0
+M_EMPTY:
+        DB 0
+M_INHAND:
+        DB " (in hand)",0
+M_WORN: DB " (worn)",0
+M_FTRAP:
+        DB "you found a trap",0
+M_NOTHROW:
+        DB "you have nothing to throw",0
+M_WHICHDIR:
+        DB "which direction?",0
+M_SCROLLQ:
+        DB "scroll ",39,0
+KFIRST: DB 9,12,14,16           ; first item type of kinds 3..6
+KSUF:   DW S_POT,S_SCR,S_WAN,S_RIN
+S_POT:  DB " potion",0
+S_SCR:  DB 0
+S_WAN:  DB " wand",0
+S_RIN:  DB " ring",0
+APOOL:  DW A_P0,A_P1,A_P2,A_P3,A_P4,A_P5
+        DW A_S0,A_S1,A_S2,A_S3,A_S4,A_S5
+        DW A_W0,A_W1,A_W2,A_W3,A_W4,A_W5
+        DW A_R0,A_R1,A_R2,A_R3,A_R4,A_R5
+A_P0:   DB "red",0
+A_P1:   DB "blue",0
+A_P2:   DB "green",0
+A_P3:   DB "pink",0
+A_P4:   DB "grey",0
+A_P5:   DB "amber",0
+A_S0:   DB "zok",0
+A_S1:   DB "abra",0
+A_S2:   DB "xyzzy",0
+A_S3:   DB "nitro",0
+A_S4:   DB "fubar",0
+A_S5:   DB "elbib",0
+A_W0:   DB "oak",0
+A_W1:   DB "bone",0
+A_W2:   DB "iron",0
+A_W3:   DB "brass",0
+A_W4:   DB "maple",0
+A_W5:   DB "ivory",0
+A_R0:   DB "ruby",0
+A_R1:   DB "jade",0
+A_R2:   DB "opal",0
+A_R3:   DB "onyx",0
+A_R4:   DB "pearl",0
+A_R5:   DB "topaz",0
 M_WELCOME:
         DB "welcome to the dungeons of doom!",0
 M_FOUNDA:
@@ -3613,7 +4406,6 @@ M_FOUND:
         DB "you found ",0
 M_GOLDSUF:
         DB " gold",0
-M_BYE:  DB "thanks for playing rogace",0
 M_STF:  DB "F:",0
 M_STH:  DB " H:",0
 M_STSLASH:
@@ -3711,7 +4503,19 @@ N_ZOM:  DB "zombie",0
 ; ===========================================================================
 ; RAM cells (tests resolve these via the assembler symbol table)
 ; ===========================================================================
-SEED:   DS 2                    ; PRNG state (pre-settable; 0 -> 1)
+FSEED:  DW 0                    ; fixed seed (tests/dev): skips the title
+TAPEEND:                        ; the tape image ends here: every cell
+                                ; below is set by the game before use
+                                ; (they lie past the saved dictionary)
+SEED:   DS 2                    ; PRNG state
+GSEED:  DS 2                    ; this game's dungeon number (start seed)
+TCNT:   DS 2                    ; title wait counter (entropy)
+TNUM:   DS 2                    ; typed dungeon number
+FRM0:   DS 1                    ; FRAMES low byte at entry
+IEF:    DS 1                    ; interrupts were enabled at entry
+SAVSP:  DS 2                    ; the caller's SP
+REGSP:  DS 2                    ; our SP after the register saves
+SCRSV:  DS 768                  ; the caller's screen (restored on exit)
 DEPTH:  DS 1                    ; dungeon level
 PX:     DS 1
 PY:     DS 1
@@ -3776,6 +4580,27 @@ HUNG:   DS 1                    ; hunger counter (0 = starving)
 SLP:    DS 1                    ; frozen-monster turns (scroll of sleep)
 WAUX:   DS 8                    ; wand charges per pack slot (255 = none)
 MAP:    DS 630                  ; 21 rows x 30 cols terrain
+SEEN:   DS 630                  ; fog of war: 1 = cell has been seen
+DBUF:   DS 630                  ; FRAME's off-screen playfield
+KNOWN:  DS 20                   ; identified item types (1 = known)
+APPR:   DS 4                    ; appearance offsets: potion, scroll,
+                                ; wand, ring (IDINIT)
+NBUF:   DS 28                   ; ITNAME's name buffer
+NTYP:   DS 1                    ; ITNAME's item type
+SRCHF:  DS 1                    ; DSEARCH found something
+TSLOT:  DS 1                    ; DTHROW: pack slot, direction,
+TDX:    DS 1                    ; flight cell, range left and the
+TDY:    DS 1                    ; item's ITAB kind/bonuses
+TX:     DS 1
+TY:     DS 1
+TRNG:   DS 1
+TKND:   DS 1
+TP1:    DS 1
+TP2:    DS 1
+VRX:    DS 1                    ; lit room (CURROOM): x, y, w, h;
+VRY:    DS 1                    ; VRW = 0 when the player is outside
+VRW:    DS 1                    ; every room (corridor)
+VRH:    DS 1
 MSG:    DS 52                   ; message buffer ('$'-terminated; 52
                                 ; holds the 37-char win msg + score)
 

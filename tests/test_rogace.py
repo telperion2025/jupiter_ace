@@ -73,6 +73,13 @@ INAMES = ["mace", "long sword", "two-handed sword", "leather armour",
           "potion of strength", "scroll of teleportation", "scroll of sleep",
           "wand of drain life", "wand of fire bolts", "ring of protection",
           "ring of strength", "food ration", "amulet of yendor"]
+# appearance names (rogace.asm APOOL): unidentified potions, scrolls,
+# wands and rings go by these; offset k = (dungeon number / 6^k) mod 6
+APOOL = [["red", "blue", "green", "pink", "grey", "amber"],
+         ["zok", "abra", "xyzzy", "nitro", "fubar", "elbib"],
+         ["oak", "bone", "iron", "brass", "maple", "ivory"],
+         ["ruby", "jade", "opal", "onyx", "pearl", "topaz"]]
+KFIRST = [9, 12, 14, 16]
 IGLYPH = {1: ")", 2: "[", 3: "!", 4: "?", 5: "/", 6: "=", 7: "%", 8: '"'}
 
 
@@ -87,6 +94,7 @@ class Twin:
         if seed == 0:
             seed = 1
         self.seed = seed & 0xFFFF
+        self.gseed = self.seed              # the dungeon number
         self.depth = 1
         self.hp = 12
         self.maxhp = 12
@@ -110,10 +118,19 @@ class Twin:
         self.slp = 0                        # frozen-monster turns
         self.inv = False                    # inventory screen showing
         self.pending = None                 # 'w'/'o'/'f' awaiting a letter
+        self.quitq = False                  # 'q' asked "really quit?"
+        self.known = set()                  # identified item types
+        v = self.gseed
+        self.appr = []
+        for _ in range(4):
+            self.appr.append(v % 6)
+            v //= 6
+        self.tslot = None                   # 't': waiting for a direction
         self.dead = False
         self.turn = 0                     # phase 5: regen counter
         self.scored = False
         self.genmap()
+        self.see()
 
     def rand(self, n):
         self.seed = (self.seed * 25173 + 13849) & 0xFFFF
@@ -132,6 +149,7 @@ class Twin:
         # level-scoped state: the map, rooms, gold, monsters, items and
         # sleep all reset; stats/gold/pack/equipment/hunger persist
         self.map = [[0] * self.MAPW for _ in range(self.MAPH)]
+        self.seen = [[False] * self.MAPW for _ in range(self.MAPH)]
         self.slot_rooms = {}
         self.goldt = []
         self.mon = []
@@ -289,6 +307,79 @@ class Twin:
                     break
             self.traps[slot] = [x, y, t, 0]
 
+    # ---- item names (rogace.asm ITNAME) ----
+    def iname(self, t):
+        kind = ITAB[t][0]
+        if t in self.known or not 3 <= kind <= 6:
+            return INAMES[t]
+        c = kind - 3
+        word = APOOL[c][(self.appr[c] + t - KFIRST[c]) % 6]
+        if c == 1:
+            return "scroll '%s'" % word
+        return word + [" potion", "", " wand", " ring"][c]
+
+    def kill(self, m, prefix):
+        """rogace.asm KILLC: dead, exp, level up at EXPL >= LVL*10."""
+        m[1] = 0
+        self.msg = prefix + MNAMES[m[0]]
+        self.expl += MTAB[m[0]][6]
+        if self.expl >= self.lvl * 10:
+            self.lvl += 1
+            self.maxhp += 2
+            self.hp = self.maxhp
+            self.msg = "you feel stronger now"
+
+    def throw(self, i, dx, dy):
+        """rogace.asm DTHROW, after the letter and the direction."""
+        t = self.pack[i]
+        self.pack[i] = None
+        self.waux[i] = 255
+        if t not in self.pack:
+            if self.wpn == t:
+                self.wpn = -1
+            if self.armr == t:
+                self.armr = -1
+        self.msg = ""
+        tx, ty = self.px, self.py
+        for _ in range(10):
+            nx, ny = tx + dx, ty + dy
+            if self.map[ny][nx] in (0, 2):
+                break
+            tx, ty = nx, ny
+            m = self.monster_at(tx, ty)
+            if m is not None:
+                kind, p1, p2 = ITAB[t][:3]
+                roll = 1 + self.rand(20) + self.lvl + (p1 if kind == 1
+                                                       else 0)
+                if roll < MTAB[m[0]][3]:
+                    self.msg = "you miss the " + MNAMES[m[0]]
+                    break
+                span = self.strc // 2 + p2 if kind == 1 else 2
+                dmg = 1 + self.rand(span)
+                if m[1] - dmg <= 0:
+                    self.kill(m, "you killed the ")
+                else:
+                    m[1] -= dmg
+                    self.msg = "you hit the " + MNAMES[m[0]]
+                break
+        slot = next((k for k in range(6) if self.items[k] is None), None)
+        if slot is not None:
+            self.items[slot] = [t, tx, ty]
+        self.mturn()
+
+    def search(self):
+        """rogace.asm DSEARCH: adjacent hidden traps, RAND(2) = 0."""
+        found = False
+        for tr in self.traps:
+            if (tr is not None and abs(tr[0] - self.px) <= 1
+                    and abs(tr[1] - self.py) <= 1 and not tr[3]):
+                if self.rand(2) == 0:
+                    tr[3] = 1
+                    found = True
+        if found:
+            self.msg = "you found a trap"
+        self.mturn()
+
     # ---- monster helpers ----
     def monster_at(self, x, y):
         for m in self.mon:
@@ -413,12 +504,43 @@ class Twin:
                 self.msg = "you hit the %s" % name
         self.mturn()
 
+    # ---- fog of war (rogace.asm CURROOM / SEEMARK / VISXY) ----
+    def lit_room(self):
+        """The room holding the player, walls and doors included."""
+        for slot in range(9):
+            if slot in self.slot_rooms:
+                rx, ry, rw, rh = self.slot_rooms[slot]
+                if rx <= self.px < rx + rw and ry <= self.py < ry + rh:
+                    return (rx, ry, rw, rh)
+        return None
+
+    def visible(self, x, y):
+        if abs(x - self.px) <= 1 and abs(y - self.py) <= 1:
+            return True
+        r = self.lit_room()
+        return (r is not None and r[0] <= x < r[0] + r[2]
+                and r[1] <= y < r[1] + r[3])
+
+    def see(self):
+        """FRAME's SEEMARK: remember everything now in view."""
+        for y in range(self.MAPH):
+            for x in range(self.MAPW):
+                if self.visible(x, y):
+                    self.seen[y][x] = True
+
+    def reveal(self):
+        """Test hook: the whole level remembered (no fog)."""
+        self.seen = [[True] * self.MAPW for _ in range(self.MAPH)]
+
     def glyph(self, x, y):
         if (x, y) == (self.px, self.py):
             return '@'
-        for m in self.mon:
-            if m[1] > 0 and m[2] == x and m[3] == y:
-                return chr(ord('a') + m[0])
+        if self.visible(x, y):
+            for m in self.mon:
+                if m[1] > 0 and m[2] == x and m[3] == y:
+                    return chr(ord('a') + m[0])
+        if not self.seen[y][x]:
+            return ' '
         for it in self.items:
             if it is not None and it[1] == x and it[2] == y:
                 return IGLYPH[ITAB[it[0]][0]]
@@ -437,8 +559,13 @@ class Twin:
                 if self.pack[i] is None:
                     rows.append(" " * 32)
                 else:
-                    rows.append((" %c) %s" % (ord("a") + i,
-                                              INAMES[self.pack[i]])).ljust(32))
+                    t = self.pack[i]
+                    line = " %c) %s" % (ord("a") + i, self.iname(t))
+                    if t == self.wpn:
+                        line += " (in hand)"
+                    elif t == self.armr:
+                        line += " (worn)"
+                    rows.append(line.ljust(32)[:32])
             rows.extend([" " * 32] * (24 - 9))
             return rows
         rows = []
@@ -446,7 +573,11 @@ class Twin:
         for y in range(21):
             rows.append(" " + "".join(self.glyph(x, y) for x in range(30))
                         + " ")
-        rows.append(" " * 32)
+        if self.scored:                    # DDEATH end row
+            rows.append(("dungeon %d  n:new game q:quit"
+                         % self.gseed).ljust(32)[:32])
+        else:
+            rows.append(" " * 32)
         status = ("F:%d H:%d/%d S:%d G:%d L:%d E:%d"
                   % (self.depth, self.hp, self.maxhp,
                      self.strc, self.gold, self.lvl, self.expl))
@@ -460,8 +591,10 @@ class Twin:
             "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 
     def apply(self, key):
-        """One keystroke (wrapper: appends the score line at death)."""
+        """One keystroke (wrapper: appends the score line at death,
+        then FRAME's fog-of-war update)."""
         r = self._apply(key)
+        self.see()
         if self.dead and not self.scored:
             self.msg = self.msg + " score: %d" % self.gold
             self.scored = True
@@ -480,6 +613,7 @@ class Twin:
         elif mode == "r":                  # read a scroll
             code = ITAB[t][1]
             self.pack[i] = None
+            self.known.add(t)
             if code == 2:                  # sleep: freeze 3+RAND(3) turns
                 self.slp = 3 + self.rand(3)
                 self.msg = "the monsters fall asleep"
@@ -504,6 +638,7 @@ class Twin:
                 self.msg = "your wand fizzles"
             else:
                 m = best[1]
+                self.known.add(t)          # zapped at something
                 self.waux[i] -= 1          # spend one charge
                 if ITAB[t][1] == 2:        # fire: 2+RAND(16)
                     dmg = 2 + self.rand(16)
@@ -527,7 +662,8 @@ class Twin:
         elif mode == "p":                  # put on a ring (old one lost)
             self.pack[i] = None
             self.ring = t
-            self.msg = "you put on the " + INAMES[t]
+            self.known.add(t)
+            self.msg = "you put on the " + self.iname(t)
         elif mode == "e":                  # eat: HUNG+150 clamp 255
             self.pack[i] = None
             self.hung = min(self.hung + 150, 255)
@@ -535,6 +671,7 @@ class Twin:
         else:                              # quaff: potion code from ITAB
             code = ITAB[t][1]
             self.pack[i] = None
+            self.known.add(t)
             if code == 2:                  # extra heal: MAXHP+1, 1+RAND(16)
                 self.maxhp += 1
                 self.hp = min(self.hp + 1 + self.rand(16), self.maxhp)
@@ -552,9 +689,27 @@ class Twin:
         """One keystroke. Returns True if the game consumed a turn."""
         if self.dead:
             return False
+        if self.quitq:                     # DQUIT: y quits, else carry on
+            self.quitq = False
+            if key == "y":
+                self.msg = "you quit"
+                self.dead = True
+            else:
+                self.msg = ""
+            return False
         if self.inv:                       # any key dismisses the pack view
             self.inv = False
             return False
+        if self.tslot is not None:         # DTHROW: the direction key
+            if key == "x":
+                self.tslot = None
+                self.msg = "never mind"
+                return False
+            if key in self.KEYS:
+                i, self.tslot = self.tslot, None
+                self.throw(i, *self.KEYS[key])
+                return True
+            return False                   # anything else: still waiting
         if self.pending is not None:       # GETITEM: letter selection
             mode = self.pending
             if key == "x":                 # cancel
@@ -563,6 +718,11 @@ class Twin:
                 return False
             if len(key) == 1 and "a" <= key <= "h":
                 i = ord(key) - ord("a")
+                if self.pack[i] is not None and mode == "t":
+                    self.pending = None
+                    self.tslot = i
+                    self.msg = "which direction?"
+                    return False
                 if self.pack[i] is not None:
                     kind = ITAB[self.pack[i]][0]
                     if kind == {"w": 1, "o": 2, "f": 3, "r": 4, "z": 5,
@@ -570,6 +730,10 @@ class Twin:
                         self.pending = None
                         return self._execute(mode, i)
             return False                   # ignored key: GETITEM keeps polling
+        if key == "q":                     # DQUIT asks first
+            self.quitq = True
+            self.msg = "really quit? (y/n)"
+            return False
         if key == "i":                     # inventory: no turn, no msg
             self.inv = True
             return False
@@ -639,9 +803,18 @@ class Twin:
             self.genmap()
             self.msg = "welcome to level %d" % self.depth
             return False
-        if key in (" ", "s"):               # rest: pass a turn
+        if key == " ":                     # rest: pass a turn
             self.mturn()
             return True
+        if key == "s":                     # search
+            self.search()
+            return True
+        if key == "t":                     # throw
+            if all(p is None for p in self.pack):
+                self.msg = "you have nothing to throw"
+                return False
+            self.pending = "t"
+            return False
         if key in self.KEYS:
             dx, dy = self.KEYS[key]
             nx, ny = self.px + dx, self.py + dy
@@ -674,7 +847,7 @@ class Twin:
                     self.items[s] = None
                     if ITAB[self.pack[free]][0] == 5:    # wand: charges
                         self.waux[free] = 4 + self.rand(5)
-                    self.msg = "you found a " + INAMES[self.pack[free]]
+                    self.msg = "you found a " + self.iname(self.pack[free])
             # phase 5 trap (rogace.asm TRIG): dart or trap door
             for tr in self.traps:
                 if (tr is not None and tr[0] == self.px
@@ -777,17 +950,38 @@ PARK_ROM[1] = 0xFE        # JR -2: the QUIT landing stub
 
 
 class Game:
-    def __init__(self, seed=1):
+    def __init__(self, seed=1, title=False):
         img, sym = build()
         self.sym = sym
         self.m = AceMachine(bytes(PARK_ROM), ram_pack_kb=16)
+        org = sym["start"]
+        cut = sym["tapeend"] - org
+        # the tape image as LOAD leaves it; the RAM cells past TAPEEND
+        # are not on the tape, so they start as junk here (the game must
+        # set every one before use)
         for i, b in enumerate(img):
-            self.m.bus.write(0x4000 + i, b)
-        if seed != 1:
-            self.poke16("SEED", seed)
-        self.m.cpu.pc = 0x4000
+            self.m.bus.write(org + i, b if i < cut else 0xA5)
+        if not title:
+            self.poke16("FSEED", seed)    # fixed seed: no title page
+        self.m.cpu.pc = org
         self.run_t(BOOT_T)
         self.run_until_getk()     # frame complete: game idle in GETK
+
+    def reveal(self):
+        """Test hook: mark the whole level seen (no fog), then redraw."""
+        a = self._addr("SEEN")
+        for i in range(630):
+            self.m.bus.write(a + i, 1)
+
+    def at_end(self):
+        """The DDEATH end row is polling for n (new game) / q (quit)."""
+        lo, hi = self._addr("ENDK"), self._addr("ENDKX")
+        t = 0
+        while t < 400000:
+            if lo <= self.m.cpu.pc < hi:
+                return True
+            t += self.m.step()
+        return False
 
     def run_until_getk(self):
         """Step until PC is inside GETK: the frame just before it is done."""
@@ -850,7 +1044,7 @@ class Game:
            "b": "B", "n": "N", "q": "Q", "s": "S", "x": "X", " ": "SPACE",
            "i": "I", "w": "W", "o": "O", "f": "F",
            "a": "A", "c": "C", "d": "D", "e": "E", "g": "G",
-           "r": "R", "z": "Z", "p": "P"}
+           "r": "R", "z": "Z", "p": "P", "t": "T", "v": "V", "m": "M"}
 
     def key(self, ch):
         """One press: hold until consumed (WAITKEY), release, next frame."""
@@ -951,14 +1145,110 @@ class RogAce(unittest.TestCase):
         tw = Twin(seed=1)
         self.assertEqual(g.cell16("SEED"), tw.seed)
 
-    def test_seed_zero_is_one(self):
-        g = Game()
-        g.poke16("SEED", 0)
-        g.m.cpu.pc = g._addr("START")
-        g.run_t(BOOT_T)
+    def test_title_typed_number(self):
+        g = Game(title=True)
+        self.assertIn("R O G A C E", g.frame())
+        for ch in "123":
+            g.m.bus.key_down(ch)
+            g.run_t(200000)
+            g.m.bus.key_up(ch)
+            g.run_t(200000)
+        self.assertIn("dungeon 123", g.screen()[21])
+        g.m.bus.key_down("ENTER")
+        g.run_until_waitkey()
+        g.m.bus.key_up("ENTER")
         g.run_until_getk()
-        tw = Twin(seed=1)
-        self.compare_frame(g, tw)
+        self.assertEqual(g.cell16("GSEED"), 123)
+        self.compare_frame(g, Twin(seed=123))
+
+    def test_title_random_seed(self):
+        seeds = set()
+        for hold in (150000, 400000, 900000):
+            g = Game(title=True)
+            g.run_t(hold)                  # the player takes a while
+            g.m.bus.key_down("SPACE")
+            g.run_until_waitkey()
+            g.m.bus.key_up("SPACE")
+            g.run_until_getk()
+            seed = g.cell16("GSEED")
+            seeds.add(seed)
+            self.assertEqual(g.screen()[0].rstrip(),
+                             "welcome to the dungeons of doom!")
+            self.compare_frame(g, Twin(seed=seed))
+        self.assertEqual(len(seeds), 3, "the title wait must vary the seed")
+
+    # ------------------------------------------------------------------
+    # Fog of war: the lit room and the 8 neighbours are in view; what
+    # was seen is remembered (terrain, items, gold, found traps), and
+    # monsters show only while in view.
+    # ------------------------------------------------------------------
+    def test_fog_start(self):
+        for seed in (1, 2, 3):
+            g, tw = Game(seed=seed), Twin(seed=seed)
+            self.compare_frame(g, tw)
+            rx, ry, rw, rh = tw.slot_rooms[0]
+            rows = g.screen()
+            for y in range(21):
+                for x in range(30):
+                    if rows[1 + y][1 + x] != " ":
+                        self.assertTrue(rx <= x < rx + rw and
+                                        ry <= y < ry + rh,
+                                        "seed %d: (%d,%d) drawn outside "
+                                        "the start room" % (seed, x, y))
+
+    def test_fog_walk(self):
+        """Walk to the stairs: the frames follow the twin, the rooms
+        left behind stay drawn, monsters out of view are not."""
+        for seed in range(1, 12):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=40)
+            if not path or len(path) < 8:
+                continue
+            g = Game(seed=seed)
+            corridor = False
+            for ch in path:
+                g.key(ch)
+                tw.apply(ch)
+                if tw.dead or tw.depth != 1:
+                    break
+                self.compare_frame(g, tw)
+                if tw.lit_room() is None:
+                    corridor = True
+                    rows = g.screen()
+                    rx, ry, rw, rh = tw.slot_rooms[0]
+                    self.assertEqual(rows[1 + ry][1 + rx], "#",
+                                     "the start room is remembered")
+                    for m in tw.mon:
+                        if m[1] and max(abs(m[2] - tw.px),
+                                        abs(m[3] - tw.py)) > 1:
+                            self.assertNotEqual(
+                                rows[1 + m[3]][1 + m[2]],
+                                chr(ord("a") + m[0]))
+            if corridor:
+                return
+        self.fail("no corridor walk found")
+
+    def test_fog_new_level(self):
+        """A new level starts dark again."""
+        for seed in range(1, 30):
+            tw = Twin(seed=seed)
+            path = plan_stairs(tw, limit=40)
+            if path is None:
+                continue
+            g = Game(seed=seed)
+            for ch in path + ["g"]:
+                g.key(ch)
+                tw.apply(ch)
+                if tw.dead:
+                    break
+            if tw.dead or tw.depth != 2:
+                continue
+            self.compare_frame(g, tw)
+            seen = sum(r.count(True) for r in tw.seen)
+            rx, ry, rw, rh = tw.slot_rooms[0]
+            self.assertLessEqual(seen, rw * rh + 9)
+            return
+        self.fail("no seed reached depth 2")
 
     def test_movement(self):
         for seed in (1, 2, 3):
@@ -1165,8 +1455,8 @@ class RogAce(unittest.TestCase):
         self.assertEqual(g.frame(), tw2.frame())
         self.assertEqual(g.screen()[0].rstrip(),
                          ("you died score: %d" % tw2.gold))
-        # the WAITKEY release path returned to the ROM park stub
-        self.assertEqual(g.m.cpu.pc, 0x0000)
+        # the end row waits for n (new game) or q (back to Forth)
+        self.assertTrue(g.at_end())
 
     def test_gold_pickup(self):
         found = None
@@ -1192,14 +1482,47 @@ class RogAce(unittest.TestCase):
 
     def test_quit(self):
         g = Game(seed=1)
-        g.m.bus.key_down("Q")
-        for _ in range(40):
-            g.run_t(100000)
-            if g.m.cpu.pc < 0x4000:
-                break
+        tw = Twin(seed=1)
+        g.key("q")                         # asks first
+        tw.apply("q")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].rstrip(), "really quit? (y/n)")
+        g.key("x")                         # anything but y: carry on
+        tw.apply("x")
+        self.compare_frame(g, tw)
+        g.key("q")
+        tw.apply("q")
+        g.m.bus.key_down("Y")              # y: the end screen
+        g.run_until_waitkey()
+        g.m.bus.key_up("Y")
+        g.run_t(300000)
+        tw.apply("y")
+        self.assertTrue(g.at_end())
+        self.assertEqual(g.cell8("DFLG"), 3)
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].rstrip(), "you quit score: 0")
+        self.assertEqual(g.screen()[22].rstrip(),
+                         "dungeon 1  n:new game q:quit")
+        g.m.bus.key_down("Q")              # q: back to the caller
+        g.run_until_waitkey()
         g.m.bus.key_up("Q")
-        self.assertEqual(g.m.cpu.pc, 0x0000)
-        self.assertIn("thanks for playing rogace", g.screen()[0])
+        for _ in range(40):
+            g.run_t(20000)
+            if g.m.cpu.pc < g._addr("START"):
+                break
+        self.assertEqual(g.m.cpu.pc, 0x0000)   # JP (IY): the park stub
+        self.assertEqual(g.m.cpu.sp, g.cell16("SAVSP"))
+
+    def test_new_game(self):
+        g = Game(seed=5)
+        g.key("q")
+        g.m.bus.key_down("Y")
+        g.run_until_waitkey()
+        g.m.bus.key_up("Y")
+        g.run_t(300000)
+        self.assertTrue(g.at_end())
+        g.key("n")                         # fixed seed: same dungeon again
+        self.compare_frame(g, Twin(seed=5))
 
     # ------------------------------------------------------------------
     # Phase 3: items - spawn, pickup, pack, selection, inventory screen
@@ -1227,6 +1550,11 @@ class RogAce(unittest.TestCase):
         # every floor item draws its ITAB-kind glyph (boot frame compare)
         for seed in (1, 2, 3):
             g, tw = Game(seed=seed), Twin(seed=seed)
+            self.compare_frame(g, tw)
+            g.reveal()                     # lift the fog, then redraw
+            tw.reveal()
+            g.key("v")                     # not a command: just a frame
+            tw.apply("v")
             self.compare_frame(g, tw)
             for it in tw.items:
                 if it is not None:
@@ -1397,11 +1725,199 @@ class RogAce(unittest.TestCase):
         tw.apply("i")
         self.assertEqual(g.screen(), tw.screen())
         self.assertIn("a) long sword", g.screen()[1])
-        self.assertIn("d) potion of healing", g.screen()[4])
+        # unidentified: the potion goes by this game's colour
+        self.assertIn("d) " + tw.iname(9), g.screen()[4])
+        self.assertNotIn("healing", g.screen()[4])
         self.assertEqual(g.screen()[23].strip(), "")    # status row blanked
         g.inv_release()
         tw.inv = False
         self.compare_frame(g, tw)
+
+    # ------------------------------------------------------------------
+    # Identification, equipment marks, searching, throwing
+    # ------------------------------------------------------------------
+    def inv_rows(self, g, tw):
+        g.inv_press()
+        tw.apply("i")
+        rows = g.screen()
+        self.assertEqual(rows, tw.screen())
+        g.inv_release()
+        tw.apply("v")                      # the dismissing key (no-op)
+        return rows
+
+    def test_appearance_names(self):
+        """Each game names its potions/scrolls/wands/rings from the
+        dungeon number; the inventory shows them until identified."""
+        names = set()
+        for seed in (1, 7, 100, 1234, 4321, 65535):
+            g, tw = Game(seed=seed), Twin(seed=seed)
+            for slot, t in enumerate((9, 11, 12, 13, 14, 15, 16, 17)):
+                self.give(g, tw, slot, t)
+            rows = self.inv_rows(g, tw)
+            for slot, t in enumerate((9, 11, 12, 13, 14, 15, 16, 17)):
+                self.assertEqual(rows[1 + slot][4:].rstrip(), tw.iname(t))
+                self.assertNotEqual(tw.iname(t), INAMES[t])
+            names.add(tuple(rows[1:9]))
+            self.compare_frame(g, tw)
+        self.assertGreater(len(names), 3)
+
+    def test_identify_by_use(self):
+        g, tw = Game(seed=3), Twin(seed=3)
+        self.give(g, tw, 0, 9)                  # potion of healing
+        self.give(g, tw, 1, 9)                  # and another
+        self.give(g, tw, 2, 16)                 # ring of protection
+        self.give(g, tw, 3, 1)                  # long sword (known)
+        g.select_press("f", "a")
+        tw.apply("f")
+        tw.apply("a")
+        self.compare_frame(g, tw)
+        g.select_press("p", "c")
+        tw.apply("p")
+        tw.apply("c")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].rstrip(),
+                         "you put on the ring of protection"[:32])
+        g.select_press("w", "d")
+        tw.apply("w")
+        tw.apply("d")
+        self.compare_frame(g, tw)
+        rows = self.inv_rows(g, tw)
+        self.assertEqual(rows[2].rstrip(), " b) potion of healing")
+        self.assertEqual(rows[4].rstrip(), " d) long sword (in hand)")
+        self.assertEqual(g.cell8("KNOWN") + 0, 0)
+        self.assertEqual(g.m.bus.read(g.sym["known"] + 9), 1)
+        self.assertEqual(g.m.bus.read(g.sym["known"] + 16), 1)
+
+    def test_worn_mark(self):
+        g, tw = Game(seed=2), Twin(seed=2)
+        self.give(g, tw, 0, 5)                  # scale mail
+        g.select_press("o", "a")
+        tw.apply("o")
+        tw.apply("a")
+        rows = self.inv_rows(g, tw)
+        self.assertEqual(rows[1].rstrip(), " a) scale mail (worn)")
+
+    def place_trap(self, g, tw, slot, x, y, kind=1):
+        a = g.sym["trapt"] + 4 * slot
+        for i, v in enumerate((x, y, kind, 0)):
+            g.m.bus.write(a + i, v)
+        tw.traps[slot] = [x, y, kind, 0]
+
+    def test_search(self):
+        for seed in (1, 2, 3):
+            g, tw = Game(seed=seed), Twin(seed=seed)
+            self.place_trap(g, tw, 6, tw.px + 1, tw.py)
+            self.place_trap(g, tw, 7, tw.px, tw.py + 1, 2)
+            for _ in range(12):
+                g.key("s")
+                tw.apply("s")
+                self.compare_frame(g, tw)
+                if tw.dead or (tw.traps[6][3] and tw.traps[7][3]):
+                    break
+            self.assertTrue(tw.traps[6][3] and tw.traps[7][3],
+                            "seed %d: searching never found the traps"
+                            % seed)
+            self.assertEqual(g.screen()[1 + tw.py][2 + tw.px], "^")
+
+    def test_search_message(self):
+        g, tw = Game(seed=4), Twin(seed=4)
+        self.place_trap(g, tw, 7, tw.px - 1, tw.py - 1)
+        for _ in range(12):
+            g.key("s")
+            tw.apply("s")
+            self.compare_frame(g, tw)
+            if tw.traps[7][3]:
+                break
+        self.assertTrue(tw.traps[7][3])
+        self.assertIn(g.screen()[0].rstrip(),
+                      ("you found a trap",) +
+                      tuple("the %s %s" % (n, v) for n in MNAMES
+                            for v in ("hits", "misses")) +
+                      ("you feel weaker now",))
+
+    def lane(self, tw, n):
+        """A direction with n floor cells from the player."""
+        for key, (dx, dy) in sorted(tw.KEYS.items()):
+            if all(tw.map[tw.py + dy * k][tw.px + dx * k] in (1, 3, 4, 5)
+                   for k in range(1, n + 1)):
+                return key, dx, dy
+        return None
+
+    def place_monster(self, g, tw, slot, mtype, hp, x, y):
+        a = g.sym["monst"] + 4 * slot
+        for i, v in enumerate((mtype, hp, x, y)):
+            g.m.bus.write(a + i, v)
+        tw.mon[slot] = [mtype, hp, x, y]
+
+    def test_throw_hits(self):
+        done = 0
+        for seed in range(1, 30):
+            tw = Twin(seed=seed)
+            ln = self.lane(tw, 2)
+            if ln is None:
+                continue
+            key, dx, dy = ln
+            g = Game(seed=seed)
+            self.give(g, tw, 0, 2)              # two-handed sword
+            for k in range(1, len(tw.mon)):     # only our target lives
+                self.place_monster(g, tw, k, 0, 0, 0, 0)
+            self.place_monster(g, tw, 0, 25, 30, tw.px + 2 * dx,
+                               tw.py + 2 * dy)  # a tough zombie
+            g.select_press("w", "a")
+            tw.apply("w")
+            tw.apply("a")
+            g.select_press("t", "a")
+            tw.apply("t")
+            tw.apply("a")
+            self.compare_frame(g, tw)
+            self.assertEqual(g.screen()[0].rstrip(), "which direction?")
+            target = (tw.mon[0][2], tw.mon[0][3])   # it may have stepped
+            g.key(key)
+            tw.apply(key)
+            self.compare_frame(g, tw)
+            self.assertEqual(g.cell8("WPN"), 255)     # thrown: not wielded
+            self.assertIsNone(tw.pack[0])
+            landed = [it for it in tw.items if it is not None and it[0] == 2]
+            self.assertTrue(landed)
+            self.assertEqual(tuple(landed[0][1:]), target)
+            done += 1
+            if done == 4:
+                return
+        self.fail("not enough lanes")
+
+    def test_throw_into_wall_and_cancel(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        self.give(g, tw, 0, 18)                 # food ration
+        seed0 = g.cell16("SEED")
+        g.select_press("t", None)               # x at the letter
+        tw.apply("t")
+        tw.apply("x")
+        self.compare_frame(g, tw)
+        g.select_press("t", "a")
+        tw.apply("t")
+        tw.apply("a")
+        g.key("x")                              # x at the direction
+        tw.apply("x")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].rstrip(), "never mind")
+        self.assertEqual(g.cell16("SEED"), seed0)   # no turn passed
+        g.select_press("t", "a")                # throw it at the wall
+        tw.apply("t")
+        tw.apply("a")
+        g.key("h")
+        tw.apply("h")
+        self.compare_frame(g, tw)
+        it = next(i for i in tw.items if i is not None and i[0] == 18)
+        self.assertNotIn(tw.map[it[2]][it[1] - 1], (1, 3, 4, 5),
+                         "it stops at the wall")
+        self.assertEqual(g.screen()[1 + it[2]][1 + it[1]], "%")
+
+    def test_nothing_to_throw(self):
+        g, tw = Game(seed=1), Twin(seed=1)
+        g.key("t")
+        tw.apply("t")
+        self.compare_frame(g, tw)
+        self.assertEqual(g.screen()[0].rstrip(), "you have nothing to throw")
 
     def wrong_kind_then_cancel(self, g, cmd, letter):
         """Press cmd, then a letter of the wrong kind (GETITEM must keep
@@ -1580,7 +2096,7 @@ class RogAce(unittest.TestCase):
         tw.apply("s")
         self.assertEqual(g.screen()[0].rstrip(), "you died score: 0")
         self.assertEqual(g.cell8("DFLG"), 1)
-        self.assertEqual(g.m.cpu.pc, 0x0000)
+        self.assertTrue(g.at_end())
 
     def test_no_scroll_wand_ring_food(self):
         g, tw = Game(seed=1), Twin(seed=1)
@@ -1748,7 +2264,7 @@ class RogAce(unittest.TestCase):
         self.assertEqual(g.screen()[0].rstrip(),
                          ("you escaped with the amulet of yendor"
                           " score: %d" % tw.gold)[:32].rstrip())
-        self.assertEqual(g.m.cpu.pc, 0x0000)
+        self.assertTrue(g.at_end())
 
     def test_amulet_depth_26(self):
         found = None
