@@ -1,0 +1,90 @@
+\ SCAFFOLD - in-house ladders-and-girders game for the Ace.
+\ Original work (MIT).  Climb the building site to the flag
+\ at the top while the foreman rolls paint drums down the
+\ girders at you.  Jump a drum for 100.  Reach the flag
+\ before the bonus runs out.
+\ Z/X = left/right, K/M = up/down ladders, P = jump.
+0 VARIABLE SEED 0 VARIABLE T 0 VARIABLE DL
+0 VARIABLE SC 0 VARIABLE HI 0 VARIABLE LV 0 VARIABLE LVL
+0 VARIABLE PX 0 VARIABLE PY 0 VARIABLE PU 0 VARIABLE PD
+0 VARIABLE JT 0 VARIABLE JS 0 VARIABLE MC 0 VARIABLE DEAD
+0 VARIABLE WON 0 VARIABLE BON 0 VARIABLE DI
+0 VARIABLE LC 0 VARIABLE LR
+CREATE DX 6 ALLOT CREATE DY 6 ALLOT CREATE DD 6 ALLOT
+CREATE DU 6 ALLOT
+\ ladder columns, two per storey, bottom storey first
+CREATE LAD 26 C, 12 C, 5 C, 19 C, 23 C, 14 C, 9 C, 28 C,
+\ glyphs 1 girder, 2 ladder, 3 drum, 4 worker, 5 flag,
+\ 6 drum stack
+CREATE GL
+255 C, 129 C, 66 C, 36 C, 24 C, 36 C, 66 C, 255 C,
+66 C, 66 C, 126 C, 66 C, 66 C, 126 C, 66 C, 66 C,
+60 C, 126 C, 255 C, 195 C, 255 C, 195 C, 126 C, 60 C,
+24 C, 24 C, 126 C, 153 C, 24 C, 36 C, 36 C, 102 C,
+64 C, 120 C, 126 C, 120 C, 64 C, 64 C, 64 C, 224 C,
+60 C, 126 C, 60 C, 126 C, 60 C, 126 C, 60 C, 126 C,
+: GLY 48 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: SYNC BEGIN 15403 C@ T @ - 255 AND DL @ < 0= UNTIL
+15403 C@ T ! ;
+: PAUSE 0 DO 15403 C@ BEGIN DUP 15403 C@ - UNTIL DROP
+LOOP ;
+: STAT 0 0 AT ." SCORE " SC @ . 0 13 AT ." BONUS " BON @ .
+0 25 AT ." MEN " LV @ . ;
+: ADDS SC @ + SC ! STAT ;
+\ the site: girders on rows 5 9 13 17 21, walkways above
+: SITE CLS 5 0 DO 32 0 DO 1 I J 4 * 5 + AD C! LOOP LOOP 4 0
+DO 2 0 DO LAD J 2 * I + + C@ LC ! 17 J 4 * - LR ! 4 0 DO 2 LC @
+LR @ I + AD C! LOOP LOOP LOOP 5 30 4 AD C! 6 0 4 AD C! ;
+\ drums
+: D@ ( arr -- a ) DI @ + ;
+: DCELL DX D@ C@ DY D@ C@ AD ;
+: DPUT DCELL C@ DUP 3 = OVER 4 = OR IF DUP 4 = IF 1 DEAD !
+THEN DROP 32 THEN DU D@ C! 3 DCELL C! ;
+: DGO DU D@ C@ DCELL C! DX D@ C@ DD D@ C@ 1- + DUP 0< OVER 31
+> OR IF DROP DY D@ C@ 4 + DUP 20 > IF DROP 0 DY D@ C! ELSE DY
+D@ C! 2 DD D@ C@ - DD D@ C! DPUT THEN ELSE DX D@ C! DPUT
+THEN ;
+: DRUMS 6 0 DO I DI ! DY D@ C@ IF DGO THEN LOOP ;
+: SPAWN 6 0 DO DY I + C@ 0= IF I DI ! 1 DX D@ C! 4 DY D@ C! 2
+DD D@ C! DPUT LEAVE THEN LOOP ;
+\ the worker
+: PA PX @ PY @ AD ;
+: WALK? PY @ 4 MOD 0= ;
+: PMOVE ( x y -- ) PU @ PA C! PY ! PX ! PA C@ DUP 3 = IF 1
+DEAD ! DROP 32 THEN DUP 5 = IF 1 WON ! THEN PU ! 4 PA C! ;
+: SIDE ( d -- ) DUP PD ! WALK? JT @ OR IF PX @ + 0 MAX 31 MIN
+PY @ PMOVE ELSE DROP THEN ;
+: UP PX @ PY @ 1- AD C@ 2 = JT @ 0= AND IF PX @ PY @ 1- PMOVE
+ELSE PU @ 2 = WALK? 0= AND IF PX @ PY @ 1- PMOVE THEN THEN ;
+: DOWN PX @ PY @ 1+ AD C@ 2 = JT @ 0= AND IF PX @ PY @ 1+
+PMOVE THEN ;
+: JUMP WALK? JT @ 0= AND IF 3 JT ! 0 JS ! PX @ PY @ 1- PMOVE
+60 2 BEEP THEN ;
+: AIR JT @ IF PX @ PY @ 1+ AD C@ 3 = JS @ 0= AND IF 1 JS ! 100
+ADDS THEN JT @ 1- DUP JT ! 0= IF PX @ PY @ 1+ PMOVE ELSE PD @
+SIDE THEN THEN ;
+: KEYS INKEY 223 AND DUP 90 = IF -1 SIDE THEN DUP 88 = IF 1
+SIDE THEN DUP 75 = IF UP THEN DUP 77 = IF DOWN THEN 80 = IF
+JUMP THEN ;
+: START 6 0 DO 0 DY I + C! LOOP SITE 0 JT ! 0 WON ! 1 PD ! 1
+PX ! 20 PY ! 32 PU ! 4 PA C! LVL @ 50 * 500 + BON ! STAT ;
+: TICK KEYS AIR MC @ 1+ DUP MC ! 1 AND IF DRUMS THEN MC @ 40
+LVL @ 5 * - 15 MAX MOD 0= IF SPAWN THEN MC @ 15 AND 0= IF BON
+@ 10 - DUP BON ! STAT 1 < IF 1 DEAD ! THEN THEN SYNC ;
+: CRASH 0 DEAD ! 8 0 DO 132 PA C! 150 15 BEEP 4 PA C! 100 15
+BEEP LOOP LV @ 1- LV ! LV @ IF START THEN STAT 25 PAUSE
+15403 C@ T ! ;
+: CLIMBED BON @ ADDS 50 0 DO 30 I + 3 BEEP LOOP LVL @ 1+ LVL !
+START 15403 C@ T ! ;
+: SPEED CLS 10 7 AT ." SPEED 1-9 ?" BEGIN INKEY DUP 48 >
+OVER 58 < AND 0= WHILE DROP REPEAT 48 - 10 SWAP - 2 / 1+ DL
+! BEGIN INKEY 0= UNTIL ;
+: INIT SPEED GLY 15403 @ SEED ! 0 SC ! 3 LV ! 0 LVL ! 0 DEAD !
+0 MC ! START 15403 C@ T ! ;
+: RUN FAST INIT BEGIN TICK DEAD @ IF CRASH THEN WON @ IF
+CLIMBED THEN LV @ 0= UNTIL SC @ HI @ MAX HI ! STAT
+11 11 AT ." GAME OVER" 13 11 AT ." BEST " HI @ . 22 0 AT
+SLOW ;

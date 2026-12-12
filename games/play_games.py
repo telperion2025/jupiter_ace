@@ -61,6 +61,57 @@ GAMES = [
          speed="PLAYERS", answer="1",
          throw=("4", "5", "ENTER", "6", "0", "ENTER"),
          keys=("", "", ""), motion=(2, 21)),
+    # The catalogue genres.  settle = extra frames after RUN (and the
+    # speed key) for games that draw a maze or board first; gap = frames
+    # between keys for turn-based games that redraw after each one.
+    # Turn-based games have motion=None: the keys must change the screen.
+    dict(name="SKYRAID", status="SHIPS", glyphs={1, 2, 3, 4}, speed="SPEED",
+         keys=("P", "Z", "P", "X"), motion=(2, 10)),
+    dict(name="TUMBLE", status="SHIPS", glyphs={1, 8}, speed="SPEED",
+         keys=("X", "K", "P", "Z"), motion=(1, 22)),
+    dict(name="MASONRY", status="BALLS", glyphs={1, 2, 3, 4, 5},
+         speed="SPEED", keys=("Z", "X", "Z", "X"), motion=(3, 20)),
+    dict(name="LARDER", status="MICE", glyphs={1, 2, 3, 4, 5},
+         speed="SPEED", keys=("Z", "K", "X", "M"), motion=(1, 21),
+         settle=120),
+    dict(name="CREEPER", status="LIVES", glyphs={1, 3, 5, 7}, speed="SPEED",
+         keys=("P", "Z", "P", "X"), motion=(2, 17)),
+    dict(name="GORGE", status="FUEL", glyphs={1, 3}, speed="SPEED",
+         keys=("K", "P", "M", "L"), motion=(2, 21), settle=60),
+    dict(name="SCAFFOLD", status="BONUS", glyphs={1, 2, 4, 5, 6},
+         speed="SPEED", keys=("X", "X", "P", "X"), motion=(0, 20)),
+    dict(name="RUBBLE", status="LIVES", glyphs={4, 5}, speed="SPEED",
+         keys=("Z", "X", "Z", "X"), motion=(1, 20)),
+    dict(name="ROVER", status="ROVERS", glyphs={1, 3, 5}, speed="SPEED",
+         keys=("K", "P", "K", "P"), motion=(17, 21), settle=60),
+    dict(name="TAILGATE", status="SPEED", glyphs={1, 3, 5}, speed="SPEED",
+         keys=("K", "Z", "X", "M"), motion=(1, 21)),
+    dict(name="ORCHARD", status="APPLES", glyphs={1, 4, 5, 6},
+         speed="SPEED", keys=("Z", "X", "Z", "X"), motion=(3, 20)),
+    dict(name="SIDESHOW", status="CORKS", glyphs={1, 4, 6, 7},
+         speed="SPEED", keys=("P", "X", "P", "Z"), motion=(5, 13)),
+    dict(name="BARRAGE", status="BARRAGE", glyphs={1, 9},
+         speed="SPEED", keys=("X", "P", "K", "P"), motion=(1, 21)),
+    dict(name="SCRAPYARD", status="ROBOTS", glyphs={1, 3, 4},
+         speed=None, keys=("S", "Q", "D", "S"), motion=None),
+    dict(name="TOUCHDOWN", status="FUEL", glyphs={1, 3}, speed="SPEED",
+         keys=("K", "Z", "K", "X"), motion=(1, 21), settle=40),
+    dict(name="LIGHTHOUSE", status="MOVES", glyphs=set(), speed=None,
+         keys=("T", "N", "A", "W"), motion=None),
+    dict(name="FLIPSIDE", status="FLIPSIDE", glyphs={1, 2, 3},
+         speed=None, keys=("D", "3"), motion=None, settle=300,
+         after=600),
+    dict(name="PONTOON", status="CASH", glyphs={5}, speed=None,
+         keys=("2",), motion=None, settle=40),
+    dict(name="LOCKPICK", status="SAFES", glyphs={1, 2}, speed=None,
+         keys=("1", "2", "3", "4", "5", "6", "5", "4"), motion=None,
+         anyglyph=True),
+    dict(name="SAPPER", status="SAFE", glyphs={1}, speed=None,
+         keys=("X", "P", "F"), motion=None, settle=400, after=1500),
+    dict(name="STACKUP", status="ROWS", glyphs={1, 3}, speed="SPEED",
+         keys=("Z", "K", "X", "M"), motion=(1, 20)),
+    dict(name="CATACOMB", status="FACING", glyphs={3}, speed=None,
+         keys=("Z", "K", "X", "K"), motion=None, settle=700, gap=200),
 ]
 
 
@@ -148,12 +199,15 @@ def run_game(rom, cfg, svg_dir=""):
         ace.m.run(10)
         before = region(ace, cfg["motion"])
         ace.m.run(20)
-    else:
+    elif cfg["motion"]:
         # Motion with no key pressed, early (before the first crash).
-        ace.m.run(60)
+        ace.m.run(cfg.get("settle", 0) + 60)
         before = region(ace, cfg["motion"])
         ace.m.run(60)
-    if region(ace, cfg["motion"]) == before:
+    else:
+        ace.m.run(cfg.get("settle", 0) + 120)
+    still = bytes(ace.screen())
+    if cfg["motion"] and region(ace, cfg["motion"]) == before:
         return "FAIL", f"rows {cfg['motion']} did not move"
     if svg_dir:
         ace.svg(os.path.join(svg_dir, name.lower() + "-start.svg"))
@@ -162,17 +216,21 @@ def run_game(rom, cfg, svg_dir=""):
     shown = text(ace)
     seen = codes(ace)
     for key in cfg["keys"]:
-        press(ace, key)
+        press(ace, key, up=cfg.get("gap", 20))
         seen |= codes(ace)
         shown += text(ace)
-    ace.m.run(100)
+    ace.m.run(cfg.get("after", 100))
     seen |= codes(ace)
     shown += text(ace)
+    if cfg["motion"] is None and bytes(ace.screen()) == still:
+        return "FAIL", "keys did not change the screen"
     if cfg["status"] not in shown:
         return "FAIL", f"status line {cfg['status']!r} missing"
     if svg_dir:
         ace.svg(os.path.join(svg_dir, name.lower() + "-play.svg"))
     missing = cfg["glyphs"] - seen
+    if cfg.get("anyglyph") and cfg["glyphs"] & seen:
+        missing = set()
     if missing:
         return "FAIL", f"glyphs {sorted(missing)} never drawn"
     if ace.err != 0xFF:

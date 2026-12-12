@@ -27,7 +27,13 @@ from ace import tape                         # noqa: E402
 import devrun                                # noqa: E402
 
 GAMES = ["spring", "coils", "trails", "swerve", "depths", "crossing",
-         "flatten", "chimps"]
+         "flatten", "chimps",
+         # the catalogue genres, action then thinking
+         "skyraid", "tumble", "masonry", "larder", "creeper", "gorge",
+         "scaffold", "rubble", "rover", "tailgate", "orchard", "sideshow",
+         "barrage", "scrapyard", "touchdown",
+         "lighthouse", "flipside", "pontoon", "lockpick", "sapper",
+         "stackup", "catacomb"]
 OUT_DIR = os.path.join(ROOT, "build", "games")
 RAM_KB = 16
 

@@ -1,0 +1,62 @@
+\ SAPPER - in-house minefield-clearing puzzle for the Ace.
+\ Original work (MIT).  Fifty-five mines are hidden in the field.
+\ Uncover a square to see how many mines touch it; flag the
+\ ones you are sure of.  Uncover every safe square to win.
+\ Z/X/K/M = move, P = uncover, F = flag.
+\ The 24x16 field sits in a 26x18 grid whose border squares
+\ count as uncovered, so neighbours need no bounds checks.
+55 CONSTANT NM
+0 VARIABLE SEED 0 VARIABLE CX 0 VARIABLE CY 0 VARIABLE LEFT
+0 VARIABLE BOOM 0 VARIABLE FIRST 0 VARIABLE SP 0 VARIABLE FL
+CREATE MINE 468 ALLOT CREATE SEEN 468 ALLOT CREATE CNT 468 ALLOT
+CREATE STK 800 ALLOT
+CREATE OFF -27 , -26 , -25 , -1 , 1 , 25 , 26 , 27 ,
+\ glyphs 1 covered, 2 flag, 3 mine
+CREATE GL
+255 C, 129 C, 189 C, 189 C, 189 C, 189 C, 129 C, 255 C,
+64 C, 120 C, 124 C, 120 C, 64 C, 64 C, 64 C, 224 C,
+16 C, 84 C, 56 C, 254 C, 56 C, 84 C, 16 C, 0 C,
+: GLY 24 0 DO GL I + C@ 11272 I + C! LOOP ;
+: AD 32 * + 9216 + ;
+: RND SEED @ 31421 * 6927 + DUP SEED ! ;
+: RAN RND 32767 AND 128 / * 256 / ;
+: KEY? BEGIN INKEY ?DUP UNTIL 223 AND BEGIN INKEY 0= UNTIL ;
+: P ( x y -- p ) 1+ 26 * + 1+ ;
+: CELL ( p -- a ) 26 /MOD 2+ SWAP 3 + SWAP AD ;
+: NB ( p k -- q ) 2 * OFF + @ + ;
+: SHOW ( p -- ) DUP SEEN + C@ DUP 0= IF DROP 1 ELSE 2 = IF 2 ELSE
+DUP MINE + C@ IF 3 ELSE DUP CNT + C@ ?DUP IF 48 + ELSE 32 THEN
+THEN THEN THEN SWAP CELL C! ;
+: CUR CX @ CY @ P ;
+: MARK ( f -- ) CUR CELL DUP C@ 127 AND ROT IF 128 OR THEN SWAP
+C! ;
+: STAT 0 1 AT ." SAPPER" 0 12 AT ." MINES " NM FL @ - . 32 EMIT
+0 23 AT ." SAFE " LEFT @ . 32 EMIT ;
+: NEAR? ( x y -- f ) CY @ - ABS 2 < SWAP CX @ - ABS 2 < AND ;
+: PLANT NM 0 DO BEGIN 24 RAN 16 RAN OVER OVER NEAR? >R OVER OVER
+P MINE + C@ R> OR WHILE DROP DROP REPEAT P DUP MINE + 1 SWAP C!
+8 0 DO DUP I NB CNT + DUP C@ 1+ SWAP C! LOOP DROP LOOP ;
+: PUSH ( p -- ) SP @ STK + ! SP @ 2+ SP ! ;
+: POP ( -- p ) SP @ 2- DUP SP ! STK + @ ;
+: REV ( p -- ) 1 OVER SEEN + C! LEFT @ 1- LEFT ! DUP SHOW PUSH ;
+: FLOOD ( p -- ) 0 SP ! REV BEGIN SP @ WHILE POP DUP CNT + C@ IF
+DROP ELSE 8 0 DO DUP I NB DUP SEEN + C@ IF DROP ELSE REV THEN
+LOOP DROP THEN REPEAT ;
+: BANG 468 0 DO MINE I + C@ IF 3 I CELL C! THEN LOOP 1 BOOM !
+20 0 DO 200 I 5 * + 10 BEEP LOOP ;
+: OPEN CUR SEEN + C@ 0= IF FIRST @ IF PLANT 0 FIRST ! THEN CUR
+MINE + C@ IF BANG ELSE CUR FLOOD THEN THEN ;
+: FLAG CUR SEEN + C@ DUP 1 = IF DROP ELSE 2 SWAP - DUP CUR SEEN
++ C! 2 = IF FL @ 1+ ELSE FL @ 1- THEN FL ! CUR SHOW THEN ;
+: GO ( dx dy -- ) 0 MARK CY @ + 0 MAX 15 MIN CY ! CX @ + 0 MAX
+23 MIN CX ! 1 MARK ;
+: TURN KEY? DUP 90 = IF -1 0 GO THEN DUP 88 = IF 1 0 GO THEN DUP
+75 = IF 0 -1 GO THEN DUP 77 = IF 0 1 GO THEN DUP 80 = IF 0 MARK
+OPEN 1 MARK THEN 70 = IF 0 MARK FLAG 1 MARK THEN STAT ;
+: FIELD CLS 468 0 DO 1 SEEN I + C! 0 MINE I + C! 0 CNT I + C!
+LOOP 16 0 DO 24 0 DO I J P DUP SEEN + 0 SWAP C! SHOW LOOP LOOP ;
+: RUN GLY 15403 @ SEED ! 0 BOOM ! 1 FIRST ! 0 FL ! 384 NM - LEFT
+! 12 CX ! 8 CY ! FIELD 1 MARK 21 1 AT ." Z X K M MOVE  P OPEN"
+22 1 AT ." F FLAG" STAT BEGIN TURN BOOM @ LEFT @ 0= OR UNTIL 21 1
+AT BOOM @ IF ." BANG!  THE FIELD WINS.  " ELSE
+." FIELD CLEARED - WELL DONE" THEN 22 0 AT ;
