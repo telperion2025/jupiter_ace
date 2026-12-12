@@ -48,6 +48,9 @@ jobs:
         run: |
           echo "dcb8c041f4496f1fd99abb33dc545aa5  build/synthetic-16k.rom" | md5sum -c -
 
+      - name: ROGACE tape build
+        run: python tools/build_rogace_tape.py
+
       - name: No generated drift
         run: |
           status="$(git status --porcelain)"
