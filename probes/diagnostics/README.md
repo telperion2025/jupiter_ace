@@ -13,7 +13,8 @@ DIAG
 The compiled dictionary is about 2 KB, so it needs the **16K RAM pack**
 (the stock 3K machine reports Error 10 while loading).  The source is our
 own code and may be shipped in the public release; the stock ROM used to
-compile it is user-supplied and is never committed.
+compile it is `resources/ROM/ace.rom`, kept for historical accuracy
+(`resources/NOTICE.md`).
 
 ## Menu
 
@@ -45,12 +46,12 @@ containers, and runs a smoke test: `LOAD DIAG` → `DIAG` → menu → MEMORY
 The committed tape is exercised by:
 
 ```
-ACE_ROM=/path/to/ace.rom python3 -m unittest -v tests.test_diagnostics_tap
+python3 -m unittest -v tests.test_diagnostics_tap
 ```
 
-Without a stock ROM (or with `ACE_ROM` unset and no ROM in the usual
-places) the end-to-end test is skipped; the tape-header and TZX checks
-still run.
+The end-to-end test runs on `resources/ROM/ace.rom` (or the image named by
+`ACE_ROM`).  If the stock ROM is ever removed it is skipped; the
+tape-header and TZX checks still run.
 
 ## Forth gotchas found while writing this
 

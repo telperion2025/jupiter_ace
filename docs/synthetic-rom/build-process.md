@@ -65,7 +65,7 @@ I/O are ours.
 
 | Input | Where | Verification | Committed? | Used by |
 | --- | --- | --- | --- | --- |
-| Standard Ace ROM (8 KB) | user-supplied; official zip at jupiter-ace.co.uk or the monsonite reconstruction | md5 `db6efdfd82cebdfbb493d85b1a5efc3c` | no | M0 oracle, all acceptance runs |
+| Standard Ace ROM (8 KB) | `resources/ROM/ace.rom` (official zip at jupiter-ace.co.uk; also the monsonite reconstruction) | md5 `db6efdfd82cebdfbb493d85b1a5efc3c` | yes, for historical accuracy (`resources/NOTICE.md`) | M0 oracle, all acceptance runs |
 | Annotated disassembly | user-supplied (`jupiter_ace_ROM_1.asm`) | cross-checks against the ROM bytes | no | M0 address map only |
 | Preserved tapes (9 `.tap`) | `resources/` | per-block XOR checksums | yes (see licensing note) | M0 corpus, M7 |
 | fig-Forth 8080 seed + FIG manual | `docs/synthetic-rom/resources/fig-forth/` | provenance file | yes | M1/M3 design seed |
@@ -580,7 +580,7 @@ python3 tools/build_rom.py src/rom.asm --out build/synthetic.rom \
         --pinmap build/synthetic.pins --map build/synthetic.map \
         --lst build/synthetic.lst --sym build/synthetic.sym \
         --split --check
-python3 run_headless.py build/synthetic.rom --frames 120 --screen
+python3 scripts/run_headless.py build/synthetic.rom --frames 120 --screen
 ```
 
 The build is byte-identical (`--check`) and boots to the cursor; at the
@@ -606,7 +606,7 @@ M3/M5/M6 checks are 34 OK, and the full suite is 236 tests OK (1 skipped).
           --pinmap build/synthetic.pins --map build/synthetic.map \
           --lst build/synthetic.lst --sym build/synthetic.sym \
           --split --check
-  python3 run_headless.py build/synthetic.rom --frames 120 --screen
+  python3 scripts/run_headless.py build/synthetic.rom --frames 120 --screen
   ```
 - **Never committed:** the stock ROM, the listing, commercial tapes. The
   synthetic image and its listing are ours and are committed.

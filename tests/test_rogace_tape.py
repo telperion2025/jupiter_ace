@@ -6,10 +6,9 @@ a two-word dictionary file, ROGACE (: ROGACE <body> CALL ;) and ROGCODE
 3K Ace with a 16K RAM pack, type LOAD ROGACE and ROGACE, pick dungeon 42
 on the title page, take a step, quit with q y q and check that Forth is
 back and working.  They run on both SYNTON builds (build/synthetic.rom,
-build/synthetic-16k.rom) and, when ACE_ROM points at it, the stock ROM.
+build/synthetic-16k.rom) and the stock ROM in resources/ROM/ (or ACE_ROM).
 Each LOAD is about 50 seconds of emulated tape.
 """
-import hashlib
 import os
 import sys
 import unittest
@@ -17,31 +16,21 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "probes", "gorillas"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # stock_rom
 
 from ace import tape                               # noqa: E402
 from ace_drive import Ace                          # noqa: E402
 from tools import build_rogace_tape as brt        # noqa: E402
+import stock_rom                                   # noqa: E402
 
 TAP = os.path.join(ROOT, "build", "rogace.tap")
 TZX = os.path.join(ROOT, "build", "rogace.tzx")
-STOCK_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"
 SYNTON_BUF = 0x26E0          # SYNTON's input line (probes m7_games.py)
 
 
 def read_bytes(path):
     with open(path, "rb") as fh:
         return fh.read()
-
-
-def find_stock_rom():
-    for path in (os.environ.get("ACE_ROM"),
-                 os.path.join(ROOT, "..", "roms", "official", "ace.rom"),
-                 os.path.join(ROOT, "roms", "ace.rom"),
-                 os.path.join(ROOT, "ace.rom")):
-        if path and os.path.isfile(path) and \
-                hashlib.md5(read_bytes(path)).hexdigest() == STOCK_MD5:
-            return path
-    return None
 
 
 class TestRogaceTapeFile(unittest.TestCase):
@@ -187,10 +176,10 @@ class TestTapeSynton16(TapeRun, unittest.TestCase):
     ROM = os.path.join(ROOT, "build", "synthetic-16k.rom")
 
 
-@unittest.skipUnless(find_stock_rom(),
-                     "stock Ace ROM not available (set ACE_ROM)")
+@unittest.skipUnless(stock_rom.find(),
+                     "stock Ace ROM not found (resources/ROM/ace.rom or ACE_ROM)")
 class TestTapeStock(TapeRun, unittest.TestCase):
-    ROM = find_stock_rom()
+    ROM = stock_rom.find()
     STOCK = True
 
 

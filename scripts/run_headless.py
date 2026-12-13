@@ -1,15 +1,18 @@
 """Headless runner: boot a real ROM image and dump state.
 
-ROM policy (house doctrine): ROMs are user-supplied and md5-verified, never
-shipped.  The expected md5 of the standard 8 KB ROM set is a Stage 0 TBD
-(#8): until recorded, the runner warns on mismatch rather than refusing.
+Any 8 KB image boots: SYNTON (build/synthetic.rom) or the stock ROM kept
+in resources/ROM/ for historical accuracy.  The runner warns when the md5
+is not the standard 8 KB ROM set's (expected for SYNTON).
 
 Usage:
-    python -m run_headless rom.bin --frames 50 [--ram 16] [--screen]
+    python3 scripts/run_headless.py build/synthetic.rom --frames 50 [--ram 16] [--screen]
 """
 import argparse
 import hashlib
+import os
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 
 # [TBD #8 resolved] md5 of the standard Jupiter Ace 8 KB ROM set
 # (reconstruction: Geoff Wearmouth's listing via monsonite/Jupiter-ACE
@@ -19,7 +22,7 @@ KNOWN_ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Headless Jupiter Ace runner")
-    ap.add_argument("rom", help="8 KB ROM image (user-supplied)")
+    ap.add_argument("rom", help="8 KB ROM image, e.g. build/synthetic.rom or resources/ROM/ace.rom")
     ap.add_argument("--frames", type=int, default=50,
                     help="50 Hz frames to execute (default 50)")
     ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48),

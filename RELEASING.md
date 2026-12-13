@@ -51,8 +51,8 @@ contains the same code, ROM sources, docs, tests and fixtures:
    - 8 KB: `4c54910ec88161cee0a340a27684c439`
    - 16 KB: `7777f04c6b2db6cf78fae87aec25d9ef`
 4. Run `python3 -m unittest discover -s tests` (the unit suite does not
-   need the stock ROM; the DIAG run test skips unless `ACE_ROM` is set,
-   for example to `resources/ROM/ace.rom`).  The SYNTON dev image and its
+   need the stock ROM; the stock-ROM runs of the DIAG and ROGACE tapes
+   use `resources/ROM/ace.rom` and skip only if it has been removed).  The SYNTON dev image and its
    tests are built from source.  Run `python3 games/play_games.py` and
    `python3 demos/play_demos.py` for the in-house tapes on SYNTON.
 5. Tag and publish the release **in the public repository**, not here.

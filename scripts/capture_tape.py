@@ -6,9 +6,9 @@ answer any "Speed? (n-n)" prompt with 3, let it play (never press SPACE -
 that is BREAK and aborts with Error 3).
 """
 import os, sys
-"""Usage: python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>"""
+"""Usage: python3 scripts/capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>"""
 sys.argv = ["cap"] + sys.argv[1:]  # run_game_shots.py consumes argv[1] as the ROM path
-sys.path.insert(0, ".")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 from run_game_shots import type_line, press, svg_shot, ROM
 from ace.machine import AceMachine
 from ace import tape as T

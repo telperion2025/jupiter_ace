@@ -9,8 +9,9 @@ from scratch in Ace Forth (design and implementation record:
 harness (`ace_drive.py`) and the Phase 1 probes that pinned down the ROM
 laws every in-house game relies on.
 
-Everything here runs headless against a **user-supplied** ROM (md5
-`db6efdfd82cebdfbb493d85b1a5efc3c`); no ROM is committed.
+Everything here runs headless against the stock ROM (md5
+`db6efdfd82cebdfbb493d85b1a5efc3c`), kept at `resources/ROM/ace.rom` for
+historical accuracy (`resources/NOTICE.md`).
 
 ## Probes (Phase 1 of the design spec)
 

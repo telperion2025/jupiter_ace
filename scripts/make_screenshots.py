@@ -1,10 +1,11 @@
-"""Generate emulator screenshots from the real ROM (never committed with ROM data).
+"""Generate emulator screenshots from the stock ROM.
 
 Renders headless frames of the Bouncing Bill acceptance run to PNG + SVG
 screenshots (SVG is committed: text-safe and pixel-exact; PNG is for local use).
-Usage: python3 make_screenshots.py <rom.bin> <game.tap> [outdir]
-ROM must be user-supplied, md5 db6efdfd82cebdfbb493d85b1a5efc3c (standard ROM set;
-never committed). Tape: Bouncing Bill preserved .TAP (your legally obtained copy).
+Usage: python3 scripts/make_screenshots.py resources/ROM/ace.rom \
+           resources/BouncingBill-086/BouncingBill-086.tap [outdir]
+ROM md5 must be db6efdfd82cebdfbb493d85b1a5efc3c (standard ROM set).  The ROM
+and tape are period material kept for historical accuracy (resources/NOTICE.md).
 """
 import hashlib
 import os
@@ -12,7 +13,7 @@ import struct
 import sys
 import zlib
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 
 from ace.machine import AceMachine
 from ace import tape as tape_mod
