@@ -18,6 +18,11 @@ It also checks the physical pin map and the relocation-table coverage.
 
 Usage:
     python3 probes/synthetic-rom/m6_audit.py [build/synthetic.rom] [--only NAME]
+            [--shard K/N]
+
+--shard K/N audits every Nth tape starting at the Kth (1-based), so CI can
+split the tapes over N parallel jobs; the contract, pin and relocation-table
+checks run in every shard (they take no time).
 """
 import glob
 import json
@@ -189,11 +194,19 @@ def check_dictionary(state, ctx):
 def main(argv):
     rom_path = ROM_PATH
     only = set()
+    shard = None
     args = [a for a in argv[1:]]
     i = 0
     while i < len(args):
         if args[i] == "--only":
             only.add(args[i + 1].upper())
+            i += 2
+        elif args[i] == "--shard":
+            k, n = (int(x) for x in args[i + 1].split("/"))
+            if not 1 <= k <= n:
+                print("error: --shard needs 1 <= K <= N", file=sys.stderr)
+                return 2
+            shard = (k - 1, n)
             i += 2
         else:
             rom_path = args[i]
@@ -260,6 +273,8 @@ def main(argv):
                                recursive=True)
                    + glob.glob(os.path.join(ROOT, "resources", "*.TAP")))
     paths = [p for p in paths if os.path.exists(p)]
+    if shard:
+        paths = paths[shard[0]::shard[1]]
     print("\nloaded dictionaries:")
     for path in paths:
         for marker, payload in tape.tap_blocks(open(path, "rb").read()):

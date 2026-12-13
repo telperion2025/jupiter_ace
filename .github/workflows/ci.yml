@@ -188,10 +188,14 @@ jobs:
 
   audit:
     # M6: every dictionary on every stock-built tape (in-house and period)
-    # dispatches inside SYNTON after relocation.
-    name: Relocation audit of the stock-built tapes
+    # dispatches inside SYNTON after relocation, split over four jobs.
+    name: Relocation audit of the stock-built tapes (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -210,4 +214,6 @@ jobs:
             --split --check
 
       - name: Relocation audit
-        run: python probes/synthetic-rom/m6_audit.py build/synthetic.rom
+        run: |
+          python probes/synthetic-rom/m6_audit.py build/synthetic.rom \
+            --shard ${{ matrix.shard }}/4
