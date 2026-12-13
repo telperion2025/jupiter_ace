@@ -1,12 +1,9 @@
 """The committed DIAG tape: header, LOAD, menu and memory test.
 
 The diagnostics program is ordinary Ace Forth compiled through the stock
-ROM, so running it needs that ROM.  The stock image is user-supplied and
-not in the repository: set ACE_ROM (or drop the ROM next to the repo) to
-run the end-to-end part; otherwise it is skipped and only the tape
-container is checked.
+ROM, so the end-to-end part runs on the stock image in resources/ROM/
+(or ACE_ROM, if set).  The tape container checks need no ROM.
 """
-import hashlib
 import os
 import sys
 import unittest
@@ -14,13 +11,14 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "probes", "gorillas"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # stock_rom
 
 from ace import tape                               # noqa: E402
 from ace_drive import QUERY_PC, Ace                 # noqa: E402
+import stock_rom                                    # noqa: E402
 
 TAP = os.path.join(ROOT, "build", "diagnostics.tap")
 TZX = os.path.join(ROOT, "build", "diagnostics.tzx")
-STOCK_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"
 
 
 def read_bytes(path):
@@ -28,22 +26,7 @@ def read_bytes(path):
         return fh.read()
 
 
-def find_stock_rom():
-    candidates = [
-        os.environ.get("ACE_ROM"),
-        os.path.join(ROOT, "..", "roms", "official", "ace.rom"),
-        os.path.join(ROOT, "roms", "ace.rom"),
-        os.path.join(ROOT, "ace.rom"),
-    ]
-    for path in candidates:
-        if not path or not os.path.isfile(path):
-            continue
-        if hashlib.md5(read_bytes(path)).hexdigest() == STOCK_MD5:
-            return path
-    return None
-
-
-STOCK_ROM = find_stock_rom()
+STOCK_ROM = stock_rom.find()
 
 
 class TestDiagnosticsTapeFile(unittest.TestCase):
@@ -66,7 +49,7 @@ class TestDiagnosticsTapeFile(unittest.TestCase):
                          tape.tap_to_tzx(read_bytes(TAP)))
 
 
-@unittest.skipUnless(STOCK_ROM, "stock Ace ROM not available (set ACE_ROM)")
+@unittest.skipUnless(STOCK_ROM, "stock Ace ROM not found (resources/ROM/ace.rom or ACE_ROM)")
 class TestDiagnosticsRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -12,8 +12,8 @@ holders can ask for their removal.
   `Death-Ride-089/`, `Drunkdriver-088/`, `FireOne-091/`, `RoadToad-092/`,
   `ShellShock-093/`, `wrd.TAP` - period tapes, used by the period checks
   (`probes/synthetic-rom/m0_contract.py`, `m7_games.py`,
-  `screen_conformance.py`) and by `capture_tape.py` and
-  `make_screenshots.py`.
+  `screen_conformance.py`) and by `scripts/capture_tape.py` and
+  `scripts/make_screenshots.py`.
 
 The acceptance fixtures are our own software, built from this tree:
 

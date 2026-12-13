@@ -20,8 +20,8 @@ Usage:
             [--only BILL,PHOBIA] [--min-iou 0.75] [--min-code 0.98] \
             [--svg-dir DIR] [--paired-dir screenshots/paired]
 
-The stock ROM is user-supplied and never committed, so the live comparison
-is local.  `--paired-dir` uses committed paired stock frames and codes, so
+The stock ROM is resources/ROM/ace.rom (kept for historical accuracy, see
+resources/NOTICE.md).  `--paired-dir` uses committed paired stock frames and codes, so
 the probe can run without the stock ROM (CI-friendly).
 """
 import argparse

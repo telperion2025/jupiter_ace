@@ -1,18 +1,19 @@
 """Load a preserved Ace game from .TAP and capture SVG screenshots.
 
-Usage: python3 run_game_shots.py <rom.bin> <tap> <name> <prefix> [entry]
+Usage: python3 scripts/run_game_shots.py <rom.bin> <tap> <name> <prefix> [entry]
 Each of the two files on these tapes is a standalone dictionary program;
 the entry word is P (empirical, works for the collection's games).
 """
 import os
 import sys
-sys.path.insert(0, ".")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 from ace.machine import AceMachine
 from ace import tape as tape_mod
 from ace.video import frame_bytes
 
 import sys as _s
-_rom_path = _s.argv[1] if len(_s.argv) > 1 else "ace.rom"
+_rom_path = _s.argv[1] if len(_s.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "resources", "ROM", "ace.rom")
 import hashlib as _h
 ROM = open(_rom_path, "rb").read()
 assert len(ROM) == 8192 and _h.md5(ROM).hexdigest() == "db6efdfd82cebdfbb493d85b1a5efc3c", "bad ROM"

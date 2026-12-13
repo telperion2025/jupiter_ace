@@ -7,10 +7,10 @@ SAVEs the dictionary and writes build/diagnostics.tap and .tzx.
 
 The suite is ~2 KB of compiled Forth, so it needs the 16K RAM pack
 (like Gorillas).  The tape is in-house code and may be shipped in the
-public release repository; only the stock ROM used to build it is
-user-supplied.
+public release repository.  The stock ROM used to build it is kept in
+resources/ROM/ for historical accuracy (resources/NOTICE.md).
 
-Usage: python3 probes/diagnostics/build_diag.py /path/to/ace.rom
+Usage: python3 probes/diagnostics/build_diag.py resources/ROM/ace.rom
 """
 import os
 import sys

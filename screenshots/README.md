@@ -3,11 +3,11 @@
 The captures of period software here (Bouncing Bill, the six games and
 `paired/`) are kept for historical accuracy under `../resources/NOTICE.md`.
 
-Headless captures of the emulator running the real ROM (user-supplied,
-md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken with the generators at
-the repo root. The committed captures are pixel-exact SVG renders (one
+Headless captures of the emulator running the stock ROM
+(`resources/ROM/ace.rom`, md5 `db6efdfd82cebdfbb493d85b1a5efc3c`), taken
+with the generators in `scripts/`. The committed captures are pixel-exact SVG renders (one
 rect per run of lit pixels, white on black like the real 32x24
-display); `make_screenshots.py` can also emit PNGs locally.
+display); `scripts/make_screenshots.py` can also emit PNGs locally.
 
 ## Bouncing Bill (acceptance target 4)
 
@@ -29,7 +29,7 @@ Bouncing Bill (Daniel Leonard, 1983; preserved .TAP in
 Every preserved game tape in `resources/` loads and runs end to end:
 instruction card on screen, then the game itself, played with its own
 documented keys through to a genuine game-over screen. Captured with
-`capture_tape.py` (six shots per tape: instruction-card load, the card,
+`scripts/capture_tape.py` (six shots per tape: instruction-card load, the card,
 game load, game start, gameplay, game over).
 
 **Authentic load sequence [C, taken from the programs' own instruction
@@ -56,8 +56,8 @@ left/right, `K` jump; Shell Shock: any key drops a bomb.
 Regenerate with:
 
 ```
-python3 make_screenshots.py <rom.bin> resources/BouncingBill-086/BouncingBill-086.tap screenshots
-python3 capture_tape.py <rom.bin> <game.tap> <INSTR> <GAME> <prefix>
+python3 scripts/make_screenshots.py resources/ROM/ace.rom resources/BouncingBill-086/BouncingBill-086.tap screenshots
+python3 scripts/capture_tape.py resources/ROM/ace.rom <game.tap> <INSTR> <GAME> <prefix>
 ```
 
 ## In-house screen conformance references

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Stage 5 acceptance: BEEP + SAVE->tape->LOAD round trip (needs the real ROM).
 
-Usage: python3 acceptance_stage5.py /path/to/ace-reference.rom
-(The ROM image is never committed; md5 checked against the standard set.)
+Usage: python3 scripts/acceptance_stage5.py resources/ROM/ace.rom
+(md5 checked against the standard set; the stock image is kept in
+resources/ROM/ for historical accuracy, see resources/NOTICE.md.)
 
 1. BEEP: capture speaker events, check pitch/period law.
 2. SAVE TEST (after VARIABLE MINE) -> capture tape pulses.
@@ -10,10 +11,11 @@ Usage: python3 acceptance_stage5.py /path/to/ace-reference.rom
    confirm MINE answers ok (round-trip through the ROM's own routines).
 """
 import hashlib
+import os
 import statistics
 import sys
 
-sys.path.insert(0, ".")  # script may run from anywhere
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 from ace.machine import AceMachine  # noqa: E402
 from ace import tape  # noqa: E402
 

@@ -14,9 +14,8 @@ Verifiers:
   PASS load                : cold machine LOADs it, Dict: GORILLA OK
   PASS rerun               : the loaded word still answers 42
 
-Usage: python3 probes/gorillas/1_1_word_lifecycle.py /path/to/ace.rom
-The ROM image is user-supplied (never committed), md5-checked against
-the standard Ace set.  A PASS/FAIL summary line is printed last.
+Usage: python3 probes/gorillas/1_1_word_lifecycle.py resources/ROM/ace.rom
+The ROM image is md5-checked against the standard Ace set.  A PASS/FAIL summary line is printed last.
 """
 import hashlib
 import os

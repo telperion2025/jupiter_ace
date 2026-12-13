@@ -8,10 +8,10 @@ to build/games/<name>.tap and .tzx.  Each dictionary is compiled by the
 ROM's own interpreter from a clean start, so both load at the stock
 dictionary origin, just as a card and game saved on a real Ace would.
 
-The stock ROM is user-supplied (md5 db6efdfd82cebdfbb493d85b1a5efc3c) and
-is never committed.  The tapes are our own code.
+The stock ROM (md5 db6efdfd82cebdfbb493d85b1a5efc3c) is resources/ROM/ace.rom,
+kept for historical accuracy (resources/NOTICE.md).  The tapes are our own code.
 
-Usage: python3 games/build_games.py /path/to/ace.rom [name ...]
+Usage: python3 games/build_games.py resources/ROM/ace.rom [name ...]
 """
 import os
 import sys

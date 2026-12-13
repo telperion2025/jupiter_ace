@@ -131,6 +131,7 @@ python3 games/devrun.py /path/to/ace.rom games/coils.fth --entry RUN \
         --script "wait 20; key 5 8; wait 120; key K; wait 60; shot"
 ```
 
-The stock ROM (md5 `db6efdfd82cebdfbb493d85b1a5efc3c`) is user-supplied
-and never committed.  `play_games.py` needs only the committed tapes and a
-ROM, so CI runs it against SYNTON on every push.
+The stock ROM (md5 `db6efdfd82cebdfbb493d85b1a5efc3c`) is
+`resources/ROM/ace.rom`, kept for historical accuracy
+(`resources/NOTICE.md`).  `play_games.py` needs only the committed tapes
+and a ROM, so CI runs it against SYNTON on every push.

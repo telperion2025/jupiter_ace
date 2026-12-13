@@ -163,7 +163,7 @@ def run(machine: AceMachine, display, max_frames: int = 0) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Jupiter Ace (pygame frontend)")
-    ap.add_argument("rom", help="8 KB ROM image (user-supplied)")
+    ap.add_argument("rom", help="8 KB ROM image, e.g. build/synthetic.rom or resources/ROM/ace.rom")
     ap.add_argument("--scale", type=int, default=2, help="window scale (default 2)")
     ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48),
                     help="RAM pack size in KB (default none)")

@@ -1082,7 +1082,7 @@ class AceTkApp:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Jupiter Ace (tkinter frontend)")
-    ap.add_argument("rom", nargs="?", help="8 KB ROM image (user-supplied)")
+    ap.add_argument("rom", nargs="?", help="8 KB ROM image, e.g. build/synthetic.rom or resources/ROM/ace.rom")
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48))
     ap.add_argument("--self-test", action="store_true")

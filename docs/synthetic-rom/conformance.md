@@ -9,11 +9,11 @@ script and reports two independent metrics:
 - **screen-code equality** — the 32×24 character-code grid.  This is
   font-independent and is the primary game-state metric.
 
-The stock ROM is user-supplied and never committed.  Paired stock/SYNTON
-frames and code grids are committed in `screenshots/paired/`, so the probe
-can also run without the stock ROM (`--paired-dir`).  The source game tapes
-are development fixtures under `resources/` and are omitted from the public
-release (`RELEASING.md`); the committed paired frames/codes remain.
+The stock ROM is kept at `resources/ROM/ace.rom` for historical accuracy
+(`resources/NOTICE.md`).  Paired stock/SYNTON frames and code grids are
+committed in `screenshots/paired/`, so the probe can also run without the
+stock ROM (`--paired-dir`), which is what CI does.  The source game tapes
+are period material under `resources/`, kept on the same terms.
 
 ## Why best-frame, not same-frame
 
@@ -36,7 +36,7 @@ from that font difference.
 - **Bouncing Bill** uses the direct flow: `LOAD BILL`, fix `FRAMES`, enter
   `P`, sample the level animation.
 - **The six other games** use the card flow that produced their archived
-  screenshots (`capture_tape.py`): `LOAD` card, `INS`, `B`, `FORGET` the
+  screenshots (`scripts/capture_tape.py`): `LOAD` card, `INS`, `B`, `FORGET` the
   card's oldest word, `LOAD` game, entry, `SPEED?` answer, then the
   scripted key rounds.
 
