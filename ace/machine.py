@@ -12,21 +12,55 @@ from typing import Callable, Optional
 from z80.core import Z80
 from ace.memory import AceBus
 
-CLOCK_HZ = 3_250_000          # Z80A clock [C]
-FRAME_HZ = 50                  # PAL field rate [C]
-T_STATES_PER_FRAME = CLOCK_HZ // FRAME_HZ   # 65000
-# Video frame structure [C: jupiter-ace.co.uk "Modifying a 50 Hz Jupiter
-# Ace to 60Hz" (Edwin Blink, July 2005): a 50 Hz TV frame is 312 lines,
-# the display is drawn on the first 192 lines, and the vertical sync
-# pulse is generated after line 248.  312 lines x ~208.3 T = 65000 T
-# exactly: the CPU clock is derived from the same video counter chain
-# (one crystal; see the site's overclocking page - the mod re-taps the
-# counter to double the CPU clock), so LINE_T is the unit a scanline-
-# granular scheduler (design-spec TBD #1/#9) should step in.
+CLOCK_HZ = 3_250_000          # Z80A clock: 6.5 MHz crystal / 2 [C]
+# Video frame structure [C], read off the Ace schematic (Bodo Wenzel's
+# redraw, annotated by nocash, jupiter-ace.co.uk "Jupiter ACE 3K issue 1 &
+# 2 schematics") and cross-checked against Edwin Blink's 60 Hz article:
+#
+# * One 6.5 MHz crystal drives a ripple counter chain.  CNT0 (the dot
+#   clock / 2) is buffered into the Z80 CLK, so 1 T-state = 2 dots.
+# * Horizontal: Z21C ANDs CNT5|CNT7|CNT8 (32+128+256) into the counter's
+#   CLR, so a line is 416 dots = 208 T exactly.
+# * Vertical: vres' = CNT12|CNT13|CNT14 (8+16+32) AND CNT17 (256) clears
+#   the line counter at 312, so a frame is 312 x 208 = 64896 T
+#   (50.08 Hz, not exactly 50).
+# * /blank (also called VIDEN) is high only while X < 256 dots (CNT8 low)
+#   and Y < 192 (Z19A/Z20B/Z25A): the display window is the first 128 T
+#   of each of the first 192 lines.
+# * /INT = NAND(vsync): vsync = CNT15&CNT16&vsync', i.e. lines 248-255,
+#   so INT is low for 8 lines (1664 T) starting at line 248.
+FRAME_HZ = 50                  # nominal PAL field rate (real: 50.08 Hz)
+LINE_T = 208                  # T-states per scanline [C]
 FRAME_LINES = 312             # lines per 50 Hz TV frame [C]
 DISPLAY_LINES = 192           # visible display lines [C]
-VSYNC_LINE = 248              # vertical sync generated after this line [C]
-LINE_T = T_STATES_PER_FRAME / FRAME_LINES   # ~208.3 T per line
+DISPLAY_T = 128               # display part of a line: 256 dots [C]
+VSYNC_LINE = 248              # INT/vsync starts on this line [C]
+T_STATES_PER_FRAME = LINE_T * FRAME_LINES   # 64896
+INT_T = 8 * LINE_T            # INT held low for 8 lines (1664 T) [C]
+
+
+def video_wait_states(frame_t: int) -> int:
+    """Wait states for one access through a video-priority mirror.
+
+    `frame_t` is the T-state, counted from the start of INT, at which T1 of
+    the memory cycle begins.  On the Ace, /WAIT = OR(/vram.mreq,
+    NAND(A10, /blank)) (schematic Z19C + Z26A): an access with A10 set
+    (0x2400-0x27FF screen, 0x2C00-0x2FFF char RAM) holds the Z80 in WAIT
+    for as long as the beam is in the display window.  The Z80 samples
+    /WAIT on the falling edge of T2 (1.5 T after T1 starts) and of each
+    inserted Tw, so the count is the number of those sample points that
+    fall inside the window.  Work in dots (half T-states) to keep the
+    half-cycle exact.  Result: 0 in the border/blanking, up to 128 T at
+    the left edge of a display line, never more (the window ends every
+    line).  Sub-T-state phase (CLK inverter, the 2n2 on /WAIT) is not
+    modelled; expect +-1 T against real hardware.
+    """
+    dots_per_frame = 2 * T_STATES_PER_FRAME
+    dot = (2 * (frame_t + VSYNC_LINE * LINE_T) + 3) % dots_per_frame
+    line, x = divmod(dot, 2 * LINE_T)
+    if line >= DISPLAY_LINES or x >= 2 * DISPLAY_T:
+        return 0
+    return (2 * DISPLAY_T - x + 1) // 2
 
 
 class AceMachine:
@@ -34,19 +68,21 @@ class AceMachine:
 
     def __init__(self, rom: bytes, ram_pack_kb: int = 0,
                  strict_echoes: bool = False,
-                 video_stall: int = 0) -> None:
+                 video_wait: bool = True) -> None:
         self.bus = AceBus(rom, ram_pack_kb=ram_pack_kb,
                           strict_echoes=strict_echoes)
         self.cpu = Z80(self.bus)
         self.total_tstates = 0
         self.frames = 0
-        # TBD #2: video-priority mirror stall.  A CPU access through the
-        # video-priority windows (0x2400/0x2C00) contends with the video
-        # fetch; this model charges `video_stall` T-states per such access.
-        # It is off by default until hardware timing measurements settle
-        # the real penalty (design-spec TBD #2).
-        self.video_stall = video_stall
+        # Video-priority mirror wait (design-spec TBD #2, settled from the
+        # schematic): see `video_wait_states`.  On by default, as on real
+        # hardware; video_wait=False gives the old free-running timing.
+        self.video_wait = video_wait
         self.stall_tstates = 0
+        # T-state at which the current frame's INT started; the beam
+        # position for the wait model is measured from here.
+        self.frame_start = 0
+        self._frame_origin: Optional[int] = None
         # The Ace's INT line is driven by the video timing: exactly one
         # 50 Hz pulse per frame, accepted by IM1 (ROM does IM 1 during
         # cold start), vector 0x0038.  Golden law: xAce SIGALRM handler
@@ -59,34 +95,57 @@ class AceMachine:
     def step(self) -> int:
         """Execute one CPU instruction, return T-states consumed.
 
-        When `video_stall` is nonzero, each access through a video-priority
-        mirror adds that many T-states (TBD #2 model).
+        With `video_wait` on, each access through a video-priority mirror
+        adds the wait states the real /WAIT logic would insert at that beam
+        position.  The CPU core has no per-cycle bus timing, so the k-th of
+        n such accesses in an instruction is placed in the instruction's
+        last n memory cycles (3 T each), which is where operand and data
+        accesses sit for nearly every Z80 instruction.  Code executed from
+        the mirror itself (M1 fetches) is placed the same way and may be
+        off by a few T.
         """
         before = self.bus.video_priority_hits
         dt = self.cpu.step()
         hits = self.bus.video_priority_hits - before
-        if self.video_stall and hits:
-            extra = self.video_stall * hits
+        if self.video_wait and hits:
+            start = self.total_tstates - self.frame_start
+            extra = 0
+            for k in range(hits):
+                offset = max(0, dt - 3 * (hits - k))
+                extra += video_wait_states(start + offset + extra)
             self.stall_tstates += extra
             dt += extra
         return dt
 
-    def _pulse_interrupt(self) -> None:
-        """One-frame INT pulse (raises then completes acceptance)."""
+    def _pulse_interrupt(self) -> int:
+        """INT pulse: raise the line for one instruction boundary.
+
+        Returns the T-states of the step taken (the 13 T IM1 acceptance,
+        or an ordinary instruction if interrupts are disabled), which the
+        caller adds to the clock.
+        """
         cpu = self.cpu
         cpu.int_line = True
-        cpu.step()
+        dt = self.step()
         cpu.int_line = False
+        return dt
 
     def run_frame(self) -> None:
-        """Advance the machine by one 50 Hz frame (65000 T-states).
+        """Advance the machine by one video frame (64896 T-states).
 
-        Issues the single video interrupt pulse first; the CPU accepts
-        it at the next instruction boundary where iff1 allows.
+        The frame starts when INT goes low (line 248 of the video
+        counter).  Frame boundaries are anchored to a fixed 64896 T grid
+        so instruction overrun does not drift the beam phase.
         """
+        if self._frame_origin is None:
+            self._frame_origin = self.total_tstates
+        self.frame_start = (self._frame_origin
+                            + self.frames * T_STATES_PER_FRAME)
         if self.interrupts:
-            self._pulse_interrupt()
-        budget = self.total_tstates + T_STATES_PER_FRAME
+            dt = self._pulse_interrupt()
+            self.total_tstates += dt
+            self.bus.tick(dt)
+        budget = self.frame_start + T_STATES_PER_FRAME
         while self.total_tstates < budget:
             dt = self.step()
             self.total_tstates += dt

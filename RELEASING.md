@@ -48,8 +48,8 @@ contains the same code, ROM sources, docs, tests and fixtures:
 2. Check `resources/NOTICE.md` lists every period file that ships, and
    that no removal request is outstanding.
 3. Rebuild both images and verify the fingerprints:
-   - 8 KB: `42f909310c53378c503a54590c2e2dd8`
-   - 16 KB: `dcb8c041f4496f1fd99abb33dc545aa5`
+   - 8 KB: `4c54910ec88161cee0a340a27684c439`
+   - 16 KB: `7777f04c6b2db6cf78fae87aec25d9ef`
 4. Run `python3 -m unittest discover -s tests` (the unit suite does not
    need the stock ROM; the DIAG run test skips unless `ACE_ROM` is set,
    for example to `resources/ROM/ace.rom`).  The SYNTON dev image and its

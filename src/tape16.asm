@@ -17,13 +17,13 @@ T2          EQU $3C02
 T4          EQU $3C04
 BS_M        EQU $2749              ; payload address (survives tape helpers)
 BS_N        EQU $274B              ; payload length
-TAPE_LVL    EQU $2710
-TAPE_SUM    EQU $2713
-TAPE_LEN    EQU $2716
-TAPE_PTR    EQU $2718
-TAPE_PULS   EQU $271B
-TAPE_REQ    EQU $271D
-TAPE_HDR    EQU $2730
+TAPE_LVL    EQU $2310
+TAPE_SUM    EQU $2313
+TAPE_LEN    EQU $2316
+TAPE_PTR    EQU $2318
+TAPE_PULS   EQU $231B
+TAPE_REQ    EQU $231D
+TAPE_HDR    EQU $2330
 FPTRET      EQU $02FD
 BCALL       EQU $2780
 BCALL_OP    EQU $2787

@@ -39,14 +39,14 @@ jobs:
 
       - name: Verify 8 KB image fingerprint
         run: |
-          echo "42f909310c53378c503a54590c2e2dd8  build/synthetic.rom" | md5sum -c -
+          echo "4c54910ec88161cee0a340a27684c439  build/synthetic.rom" | md5sum -c -
 
       - name: SYNTON+ 16 KB build
         run: python tools/build_16k.py
 
       - name: Verify SYNTON+ fingerprint
         run: |
-          echo "dcb8c041f4496f1fd99abb33dc545aa5  build/synthetic-16k.rom" | md5sum -c -
+          echo "7777f04c6b2db6cf78fae87aec25d9ef  build/synthetic-16k.rom" | md5sum -c -
 
       - name: ROGACE tape build
         run: python tools/build_rogace_tape.py
