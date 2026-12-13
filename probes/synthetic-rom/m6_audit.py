@@ -2,8 +2,8 @@
 """M6 audit - does every stock-built dictionary dispatch inside SYNTON?
 
 Runs the synthetic ROM, LOADs each dictionary on the stock-built tapes (the
-in-house games in build/games/ and DIAG, plus any period tapes a
-user has placed under resources/) through
+in-house games in build/games/, the demos on build/demos/demos.tap and
+DIAG, plus the period tapes under resources/) through
 our own loader (which relocates the stock contract), then walks the loaded
 dictionary:
 
@@ -132,7 +132,7 @@ def audit_tap(rom, path, name, only):
     raw = open(path, "rb").read()
     pulses = tape.tap_to_pulses(raw)
     # 16K pack: the in-house games and DIAG need it, and the
-    # period 3K dictionaries load the same way with it fitted.
+    # 3K demo and period dictionaries load the same way with it fitted.
     ace = Ace(rom, ram_pack_kb=16, boot_frames=120)
     fast_line(ace, "LOAD " + name, settle=2)
     ace.m.bus.set_tape_input(pulses)
@@ -252,10 +252,10 @@ def main(argv):
     print(f"pins: {len(pins)} checked, {len(pin_bad)} bad")
 
     failures = 0
-    # In-house tapes (committed) plus any period tapes a user has put in
-    # resources/ (the repository no longer carries those).
+    # In-house tapes plus the period tapes kept under resources/.
     paths = sorted(glob.glob(os.path.join(ROOT, "build", "games", "*.tap"))
-                   + [os.path.join(ROOT, "build", "diagnostics.tap")]
+                   + [os.path.join(ROOT, "build", "demos", "demos.tap"),
+                      os.path.join(ROOT, "build", "diagnostics.tap")]
                    + glob.glob(os.path.join(ROOT, "resources", "**", "*.tap"),
                                recursive=True)
                    + glob.glob(os.path.join(ROOT, "resources", "*.TAP")))

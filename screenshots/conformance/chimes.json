@@ -1,0 +1,9 @@
+{
+ "program": "CHIMES",
+ "tape": "build/demos/demos.tap",
+ "ram_pack_kb": 0,
+ "stock_frame": 419,
+ "synton_frame": 132,
+ "code_equality": 0.9954,
+ "status": "PASS"
+}

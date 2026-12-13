@@ -1,0 +1,9 @@
+{
+ "program": "COILS",
+ "tape": "build/games/coils.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 199,
+ "code_equality": 0.9915,
+ "status": "PASS"
+}

@@ -1,0 +1,9 @@
+{
+ "program": "DEPTHS",
+ "tape": "build/games/depths.tap",
+ "ram_pack_kb": 16,
+ "stock_frame": 202,
+ "synton_frame": 201,
+ "code_equality": 0.9885,
+ "status": "PASS"
+}

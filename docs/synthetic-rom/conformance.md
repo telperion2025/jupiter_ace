@@ -118,3 +118,43 @@ python3 probes/synthetic-rom/screen_conformance.py \
 
 Exit status is nonzero only for `PARTIAL`; `PHASE` and `ORACLE` are reported
 but are not SYNTON failures.
+
+## In-house programs (2026-12-12)
+
+`probes/synthetic-rom/inhouse_conformance.py` applies the same metric to
+our own software, so conformance no longer rests on the period tapes
+alone: the five in-house demos (`build/demos/demos.tap`, stock 3K Ace) and
+seven of the original games (`build/games/`, 16K pack).  The flow is the
+same for every program: cold boot, `LOAD <name>` from the tape, pin
+`FRAMES` to 1234 (the programs seed their random numbers from it), enter
+the program, answer `SPEED` with 5, play the key script, and capture the
+code grid every frame.  The reference is the stock ROM's last frame;
+SYNTON gets 120 extra frames to find its best match.
+
+Two changes from the period probe: code equality is counted only over
+cells that are not blank on both screens (a mostly empty screen would
+otherwise match almost anything), and the committed stock picture
+(`<name>-stock.svg`) is drawn from the stock code grid with the program's
+own glyphs and SYNTON's font.  References are in
+`screenshots/conformance/`; CI compares against them with no stock ROM.
+
+| Program | Code equality | Status |
+| --- | ---: | --- |
+| BASES | 0.994 | PASS |
+| SPIRO | 0.983 | PASS |
+| QUILT | 0.999 | PASS |
+| RAIN | 0.926 | PHASE |
+| CHIMES | 0.995 | PASS |
+| SPRING | 0.980 | PASS |
+| COILS | 0.991 | PASS |
+| TRAILS | 0.895 | PHASE |
+| SWERVE | 0.998 | PASS |
+| DEPTHS | 0.989 | PASS |
+| CROSSING | 0.971 | PASS |
+| FLATTEN | 0.944 | PHASE |
+
+The three PHASE results are timing, not rendering: RAIN's eight drops and
+FLATTEN's falling bomb sit a row apart because the two kernels run the
+same Forth at different speeds, and TRAILS's round has ended (`ACE WINS`)
+on both ROMs with the Ace's trail one cell longer on SYNTON.
+

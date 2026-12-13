@@ -13,7 +13,11 @@ idle-loop address), so the same run gates the stock ROM and SYNTON:
   - no ROM error and no reset back to the boot state.
 
 Usage:
-    python3 games/play_games.py [ROM] [--only NAME,...] [--svg-dir DIR]
+    python3 games/play_games.py [ROM] [--only NAME,...] [--shard K/N]
+            [--svg-dir DIR]
+
+--shard K/N runs every Nth game starting at the Kth (1-based), so CI can
+split the games over N parallel jobs.
 """
 import argparse
 import hashlib
@@ -262,8 +266,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("rom", nargs="?", default=DEFAULT_ROM)
     ap.add_argument("--only", default="")
+    ap.add_argument("--shard", default="",
+                    help="K/N: run games K, K+N, K+2N, ... (1-based)")
     ap.add_argument("--svg-dir", default="")
     a = ap.parse_args(argv)
+    shard = None
+    if a.shard:
+        k, n = (int(x) for x in a.shard.split("/"))
+        if not 1 <= k <= n:
+            ap.error("--shard needs 1 <= K <= N")
+        shard = (k - 1, n)
     rom = open(a.rom, "rb").read()
     if len(rom) != 8192:
         print(f"error: {a.rom} is not 8192 bytes", file=sys.stderr)
@@ -273,8 +285,10 @@ def main(argv=None):
     only = {x.upper() for x in a.only.split(",") if x}
     print(f"ROM {a.rom}")
     counts = {}
-    for cfg in GAMES:
+    for i, cfg in enumerate(GAMES):
         if only and cfg["name"] not in only:
+            continue
+        if shard and i % shard[1] != shard[0]:
             continue
         status, detail = run_game(rom, cfg, a.svg_dir)
         counts[status] = counts.get(status, 0) + 1
