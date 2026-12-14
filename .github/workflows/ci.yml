@@ -51,10 +51,11 @@ jobs:
       - name: ROGACE tape build
         run: python tools/build_rogace_tape.py
 
-      - name: Farhaul spike tape build
+      - name: Farhaul tape builds
         run: |
           python farhaul/mkmodels.py
           python tools/build_farspike_tape.py
+          python tools/build_farhaul_tape.py
 
       - name: No generated drift
         run: |
