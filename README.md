@@ -35,6 +35,7 @@ when the Ace starts listening. Some things to try:
 | `build/games/coils.tap` (and 29 more) | 16K pack | `LOAD CARD`, `CARD`, `FORGET CARD`, `LOAD COILS`, `RUN` |
 | `build/rogace.tap` | 16K pack | `LOAD ROGACE`, then `ROGACE` |
 | `build/diagnostics.tap` | 16K pack | `LOAD DIAG`, then `DIAG` |
+| `build/fhspike.tap` | 16K pack | `LOAD FHSPIKE`, then `FHSPIKE` (Farhaul engine test, see [`farhaul/`](farhaul/README.md)) |
 
 The games are described in [`games/README.md`](games/README.md) and the
 demos in [`demos/README.md`](demos/README.md).
