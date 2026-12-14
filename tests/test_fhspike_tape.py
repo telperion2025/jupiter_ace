@@ -3,8 +3,9 @@ LOAD-and-run on each ROM.
 
 tools/build_farspike_tape.py makes the tape from farhaul/fhspike.asm.  The
 runs play it into the EAR line of a 3K Ace with a 16K pack, type LOAD
-FHSPIKE and FHSPIKE, let it draw for a while (it must be rendering
-frames), quit with Q and check that Forth is back and working.
+FHSPIKE and FHSPIKE, leave the help page, let it draw for a while (it
+must be rendering frames), quit with Q and check that the character set
+is restored and Forth is back and working.
 """
 import os
 import sys
@@ -48,23 +49,29 @@ class SpikeRun:
         r = RogaceOnTheAce(read_bytes(self.ROM), self.STOCK)
         r.line("LOAD FHSPIKE", settle=2)
         r.ace.m.bus.set_tape_input(tape.tap_to_pulses(read_bytes(TAP)))
-        r.ace.m.run(1800)
+        r.ace.m.run(2600)
         self.assertEqual(r.ace.here, 0x3C51 + len(
             tape.tap_blocks(read_bytes(TAP))[1][1]), "LOAD FHSPIKE failed")
+        font = bytes(r.ace.m.bus.charram)
         r.line("FHSPIKE", settle=2)
-        r.ace.m.run(150)
+        r.ace.m.run(20)
+        self.assertEqual(r.text()[2].strip(), "FARHAUL ON THE JUPITER ACE")
+        r.key("SPACE", up=150)              # leave the help page, fly
         rows = r.text()
-        self.assertEqual(rows[0], "FARHAUL ON THE ACE: ENGINE SPIKE")
+        self.assertTrue(rows[17].startswith(" FPS"), rows[17])
         sym = {k.upper(): v for k, v in assemble_file(
             os.path.join(ROOT, "farhaul", "fhspike.asm")).symbols.items()}
         frames = r.ace.read16(sym["FRAMENO"])
-        self.assertGreater(frames, 20)            # 3 seconds of drawing
+        self.assertGreater(frames, 30)            # 3 seconds of drawing
         self.assertGreater(int(rows[17][4:8]), 10)   # frames per second
+        self.assertNotEqual(bytes(r.ace.m.bus.charram), font)
         r.ace.m.bus.key_down("Q")
         r.ace.m.run(30)
         r.ace.m.bus.key_up("Q")
         r.ace.m.run(20)
-        self.assertNotIn("ENGINE SPIKE", "".join(r.text()))
+        self.assertNotIn("FPS", "".join(r.text()))
+        # the character set is back as it was
+        self.assertEqual(bytes(r.ace.m.bus.charram), font)
         r.line("2 3 + .", settle=30)
         rows = [x for x in r.text() if x.strip()]
         self.assertTrue(any(x.startswith("2 3 + .") and "5" in x[7:]

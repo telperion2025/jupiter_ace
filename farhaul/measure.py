@@ -58,6 +58,10 @@ class Spike:
         cpu.iy = 0x7B00
         cpu.pc = self.sym["START"]
         self.m.run(10)
+        self.m.bus.key_down("SPACE")   # leave the help page
+        self.m.run(5)
+        self.m.bus.key_up("SPACE")
+        self.m.run(10)
 
     def r8(self, name):
         return self.m.bus.read(self.sym[name])
@@ -79,18 +83,16 @@ class Spike:
             self.m.run(1)
 
     def measure(self, frames):
-        """Run `frames` video frames; return (fps, T per frame, glyphs, lost)."""
+        """Run `frames` video frames; return (fps, T per frame, glyphs
+        needed, glyphs torn, cells lost), the last three the most seen
+        in any drawn frame."""
         f0 = self.r16("FRAMENO")
         t0 = self.m.total_tstates
-        maxg = lost = 0
-        for _ in range(frames):
-            self.m.run(1)
-            demand = self.r8("NEWCNT") + self.r8("LOSTF")
-            maxg = max(maxg, demand)
-            lost = max(lost, self.r8("LOSTF"))
+        self.m.run(frames)
         n = self.r16("FRAMENO") - f0
         dt = self.m.total_tstates - t0
-        return n * 50.0 * T_FRAME / dt, dt / max(n, 1), maxg, lost
+        return (n * 50.0 * T_FRAME / dt, dt / max(n, 1), self.r8("MAXGA"),
+                self.r8("TORNA"), self.r8("LOSTA"))
 
     def text(self):
         raw = self.m.bus.screen_text()
@@ -107,25 +109,23 @@ def main():
     rom = open(args.rom, "rb").read()
     sp = Spike(rom)
     frames = int(args.seconds * 50)
-    print("%-28s %6s %8s %7s %5s" % ("scene", "fps", "T/frame", "glyphs", "lost"))
+    print("%-26s %6s %8s %7s %5s %5s" % ("scene", "fps", "T/frame",
+                                          "glyphs", "torn", "lost"))
     names = {1: "1 ship (Kestrel), far", 2: "1 ship (Kestrel), near",
              3: "3 ships", 4: "5 ships"}
     results = []
-    for mode in ("double", "single"):
-        if mode == "single":
-            sp.key("D")
-        for scene in (1, 2, 3, 4):
-            sp.key(str(scene))
-            sp.m.run(25)
-            fps, tpf, g, lost = sp.measure(frames)
-            results.append((mode, scene, fps, tpf, g, lost))
-            print("%-28s %6.1f %8d %7d %5d" % ("%s, %s" % (names[scene], mode),
-                                              fps, tpf, g, lost))
-            if args.shots:
-                os.makedirs(args.shots, exist_ok=True)
-                sp.m.run(60)          # let the on-screen counters settle
-                png(os.path.join(args.shots, "scene%d-%s.png" % (scene, mode)),
-                    frame_bytes(sp.m.bus))
+    for scene in (1, 2, 3, 4):
+        sp.key(str(scene))
+        sp.m.run(25)
+        fps, tpf, g, torn, lost = sp.measure(frames)
+        results.append((scene, fps, tpf, g, torn, lost))
+        print("%-26s %6.1f %8d %7d %5d %5d" % (names[scene], fps, tpf, g,
+                                              torn, lost))
+        if args.shots:
+            os.makedirs(args.shots, exist_ok=True)
+            sp.m.run(60)          # let the on-screen counters settle
+            png(os.path.join(args.shots, "scene%d.png" % scene),
+                frame_bytes(sp.m.bus))
     # Q: back to Forth
     sp.m.bus.key_down("Q")      # the loop stops, so no frame counting
     sp.m.run(30)
