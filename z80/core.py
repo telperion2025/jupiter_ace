@@ -1283,8 +1283,12 @@ class Z80:
             self.iff1 = self.iff2 = False
             self._push(self.pc)
             if self.im == 2:
+                # The data bus supplies the low byte of a table address;
+                # the routine's address is the word stored there.
                 data = self.bus.port_in(0xFFFF) & 0xFF   # vector on data bus
-                self.pc = ((self.i << 8) | data) & 0xFFFF
+                vec = ((self.i << 8) | data) & 0xFFFF
+                self.pc = (self.bus.read(vec)
+                           | (self.bus.read((vec + 1) & 0xFFFF) << 8))
                 self.wz = self.pc
                 accept_ts = 19
             else:
