@@ -48,6 +48,26 @@ which needs `pip install pygame`) and a headless runner:
 python3 scripts/run_headless.py build/synthetic.rom --frames 120 --screen
 ```
 
+## Mac app
+
+`JupiterAce.app` wraps the tkinter window for macOS, with SYNTON, a 32 KB
+RAM pack and the in-house tapes bundled, so a double-click boots to the
+Forth prompt and **Tape → Insert tape…** opens in the bundled tapes. CI
+builds it for Intel and Apple silicon Macs
+([`.github/workflows/macos-app.yml`](.github/workflows/macos-app.yml)):
+download `JupiterAce-macOS-x86_64` or `-arm64` from the workflow run's
+artifacts. To build it yourself on a Mac:
+
+```
+python3 -m pip install -r macos/requirements.txt
+sh macos/build_app.sh        # dist/JupiterAce.app and a zip
+```
+
+The app isn't signed with an Apple developer certificate, so the first
+time right-click it and choose **Open**. See
+[`macos/README-mac.txt`](macos/README-mac.txt). The icon is drawn from
+SYNTON's own font by `macos/make_icon.py`.
+
 ## Tests
 
 ```
@@ -95,6 +115,7 @@ and the release procedure are in [`RELEASING.md`](RELEASING.md).
 | `rog/` | ROGACE, a Rogue-like in Z80 machine code |
 | `tests/` | unit and integration tests |
 | `probes/` | conformance, relocation and corpus audits, DIAG and the Forth probes |
+| `macos/` | the Mac app: entry point, build script, icon |
 | `scripts/` | headless runner, stage 5 acceptance and screenshot generators |
 | `screenshots/` | SVG reference captures used by the conformance checks |
 | `docs/` | design spec, SYNTON docs and the [development history](docs/history.md) |

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Build JupiterAce.app with PyInstaller (run on a Mac; CI does this in
+# .github/workflows/macos-app.yml).  Output: dist/JupiterAce.app and
+# dist/JupiterAce-macOS-<arch>.zip (the app, the tapes and READ ME).
+#
+#   python3 -m pip install -r macos/requirements.txt
+#   sh macos/build_app.sh
+set -eu
+cd "$(dirname "$0")/.."
+
+ARCH="$(uname -m)"
+rm -rf build/pyinstaller dist
+
+# The bundled resources: SYNTON (8 KB and 16 KB) and the in-house tapes.
+# Period material in resources/ stays out of the app.
+python3 -m PyInstaller --noconfirm --clean --windowed \
+    --name JupiterAce \
+    --osx-bundle-identifier uk.jupiter-ace.emulator \
+    --icon macos/icon.png \
+    --workpath build/pyinstaller --specpath build/pyinstaller \
+    --paths . \
+    --collect-submodules ace --collect-submodules z80 \
+    --hidden-import pygame \
+    --add-data "$PWD/build/synthetic.rom:build" \
+    --add-data "$PWD/build/synthetic-16k.rom:build" \
+    --add-data "$PWD/build/rogace.tap:build" \
+    --add-data "$PWD/build/diagnostics.tap:build" \
+    --add-data "$PWD/build/farhaul.tap:build" \
+    --add-data "$PWD/build/fhspike.tap:build" \
+    --add-data "$PWD/build/demos/demos.tap:build/demos" \
+    --add-data "$PWD/build/games/*.tap:build/games" \
+    macos/jupiter_ace_app.py
+
+APP=dist/JupiterAce.app
+BIN="$APP/Contents/MacOS/JupiterAce"
+if [ ! -x "$BIN" ]; then        # non-Mac hosts build a plain folder
+    BIN=dist/JupiterAce/JupiterAce
+fi
+"$BIN" --boot-check
+
+if [ -d "$APP" ]; then
+    STAGE="dist/Jupiter Ace"
+    mkdir -p "$STAGE/Tapes/games"
+    cp -R "$APP" "$STAGE/"
+    cp build/rogace.tap build/diagnostics.tap build/farhaul.tap \
+       build/fhspike.tap build/demos/demos.tap "$STAGE/Tapes/"
+    cp build/games/*.tap "$STAGE/Tapes/games/"
+    cp macos/README-mac.txt "$STAGE/READ ME.txt"
+    ditto -c -k --sequesterRsrc --keepParent "$STAGE" \
+        "dist/JupiterAce-macOS-$ARCH.zip"
+    echo "built dist/JupiterAce-macOS-$ARCH.zip"
+fi

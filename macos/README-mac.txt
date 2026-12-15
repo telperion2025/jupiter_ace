@@ -1,0 +1,37 @@
+Jupiter Ace emulator for macOS
+==============================
+
+JupiterAce.app runs the Jupiter Ace emulator with SYNTON, the project's
+own replacement ROM, and a 32 KB RAM pack. Double-click it and you get
+the Ace's Forth prompt. Type  2 3 + .  and press Return.
+
+First launch
+------------
+The app is not signed with an Apple developer certificate, so macOS
+will refuse to open it the first time. Either:
+
+  * right-click (or Control-click) JupiterAce.app, choose Open, then
+    Open again in the dialog; or
+  * in Terminal:  xattr -dr com.apple.quarantine "JupiterAce.app"
+
+After that it opens normally. You can drag it into Applications.
+
+Loading a tape
+--------------
+Tape > Insert tape... opens in the tapes bundled inside the app. The
+same tapes are in the Tapes folder next to this file. Pick one, then
+type LOAD and the program's name:
+
+  demos.tap        LOAD BASES, then BASES (also SPIRO, QUILT, RAIN, CHIMES)
+  games/*.tap      LOAD CARD, CARD, FORGET CARD, LOAD COILS, RUN  (and so on)
+  rogace.tap       LOAD ROGACE, then ROGACE
+  diagnostics.tap  LOAD DIAG, then DIAG
+  farhaul.tap      LOAD FARHAUL, then FARHAUL
+  fhspike.tap      LOAD FHSPIKE, then FHSPIKE
+
+Keys: Backspace deletes, arrows move the cursor, Escape is BREAK.
+Machine > RAM pack changes the memory (applied on the next cold reset).
+
+Everything here is original MIT-licensed work from
+https://github.com/telperion2025/jupiter_ace
+No original Jupiter Ace ROM or period software is included.

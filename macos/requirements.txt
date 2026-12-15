@@ -1,0 +1,4 @@
+# Build-time only: the emulator itself is stdlib-only.
+pyinstaller==6.22.3
+pillow          # lets PyInstaller turn macos/icon.png into an .icns
+pygame          # optional: speaker audio inside the app

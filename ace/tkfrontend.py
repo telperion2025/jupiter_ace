@@ -57,6 +57,11 @@ from ace.video import (PIX_H, PIX_W, SCREEN_COLS, SCREEN_ROWS, frame_bytes)
 from ace import tape
 from ace.audio import RealtimeSpeaker
 
+# Folder the Tape > Insert tape... picker opens in.  None means the
+# toolkit's default (the current directory); the Mac app points it at
+# the tapes bundled inside JupiterAce.app.
+TAPE_DIR = None
+
 ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
 
 # ---------------------------------------------------------------------------
@@ -795,6 +800,7 @@ class AceTkApp:
             return
         path = self.filedialog.askopenfilename(
             title="Insert tape (.tap or .wav)",
+            initialdir=TAPE_DIR,
             filetypes=[("Ace tapes", "*.tap"), ("WAV recordings", "*.wav"),
                        ("All files", "*")])
         if not path:
