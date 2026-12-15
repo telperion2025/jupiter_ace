@@ -33,6 +33,15 @@ rm -rf build/pyinstaller dist
     macos/jupiter_ace_app.py
 
 APP=dist/JupiterAce.app
+if [ -d "$APP" ]; then
+    # Keep macOS from napping the emulator thread when the window is in
+    # the background, then re-sign (ad hoc) after editing the plist.
+    plutil -replace NSAppSleepDisabled -bool YES "$APP/Contents/Info.plist"
+    plutil -replace NSHumanReadableCopyright -string \
+        "Jupiter Ace emulator and SYNTON ROM, MIT licence" \
+        "$APP/Contents/Info.plist"
+    codesign --force --deep --sign - "$APP"
+fi
 BIN="$APP/Contents/MacOS/JupiterAce"
 if [ ! -x "$BIN" ]; then        # non-Mac hosts build a plain folder
     BIN=dist/JupiterAce/JupiterAce

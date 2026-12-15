@@ -86,6 +86,12 @@ def boot_check(root) -> int:
                 print(f"empty tape: {t}")
                 return 1
     print(f"tapes bundled: {len(tapes)}")
+    import time
+    t0 = time.monotonic()
+    m.run(100)
+    rate = 100 / (time.monotonic() - t0)
+    print(f"host speed: {rate:.0f} emulated frames/s flat out "
+          "(a real Ace runs 50)")
     if not answered or not tapes:
         print("boot check FAILED")
         return 1

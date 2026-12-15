@@ -322,11 +322,18 @@ class MachineWorker(threading.Thread):
                                  // len(tp)) if tp else 0
             now = time.monotonic()
             if not self.turbo and not self.paused:
-                delay = frame_t - (now - last)
+                # Frame deadlines on a fixed 50 Hz grid: sleeping "the
+                # rest of this frame" let every oversleep (macOS timer
+                # slack) add up, running the Ace slow.  Fall back onto
+                # the grid only when far behind (a slow host, a pause).
+                last += frame_t
+                delay = last - now
                 if delay > 0:
                     time.sleep(delay)
                     now = time.monotonic()
-            if now - last >= frame_t:
+                elif delay < -0.25:
+                    last = now
+            else:
                 last = now
             if now - counted_at >= 1.0:
                 self.fps = counted / (now - counted_at)
