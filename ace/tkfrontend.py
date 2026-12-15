@@ -57,7 +57,24 @@ from ace.video import (PIX_H, PIX_W, SCREEN_COLS, SCREEN_ROWS, frame_bytes)
 from ace import tape
 from ace.audio import RealtimeSpeaker
 
+# Folder the Tape > Insert tape... picker opens in.  None means the
+# toolkit's default (the current directory); the Mac app points it at
+# the tapes bundled inside JupiterAce.app.
+TAPE_DIR = None
+# Likewise for File > Open ROM... (the Mac app's bundled ROMs).
+ROM_DIR = None
+# 8 KB images (stock ROM, SYNTON) and 16 KB banked SYNTON+.
+ROM_SIZES = (8192, 16384)
+
 ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
+# Images the ROM check recognises: the stock set and this project's
+# release images (fingerprints pinned in RELEASING.md and CI).  Any
+# other image still runs, with a warning.
+KNOWN_ROMS = {
+    ROM_MD5: "standard Ace ROM",
+    "4c54910ec88161cee0a340a27684c439": "SYNTON 8 KB",
+    "7777f04c6b2db6cf78fae87aec25d9ef": "SYNTON+ 16 KB",
+}
 
 # ---------------------------------------------------------------------------
 # Tape deck helpers (headless-testable, no tkinter)
@@ -269,8 +286,12 @@ class MachineWorker(threading.Thread):
         self.fps = 0.0
         self.tape_pct = 0             # tape playback position, 0-100
         self.mounted_pulses = None    # inserted but not yet playing
+        self.mounted_start = 0        # pulse to resume from (paused tape)
+        self._quiet = 0               # frames the loader hasn't listened
         self.speaker_pump = None      # per-frame audio pump, or None
         self._prev = None
+        self._ear_reads = machine.bus.ear_reads
+        self._row_reads = machine.bus.row_reads
 
     def run(self) -> None:
         frame_t = 1.0 / self.scale_hz
@@ -288,24 +309,56 @@ class MachineWorker(threading.Thread):
                 counted += 1
                 # A mounted tape starts playing the moment the ROM's
                 # loader actually reads the EAR line (LOAD entered).
-                if (self.mounted_pulses is not None
-                        and loader_calling(self.machine.cpu.pc)):
-                    self.machine.bus.set_tape_input(self.mounted_pulses)
+                bus = self.machine.bus
+                ear_polls = bus.ear_reads - self._ear_reads
+                self._ear_reads = bus.ear_reads
+                row_polls = bus.row_reads - self._row_reads
+                self._row_reads = bus.row_reads
+                listening = tape_listening(self.machine.cpu.pc, ear_polls,
+                                           row_polls)
+                if self.mounted_pulses is not None and listening:
+                    bus.set_tape_input(self.mounted_pulses,
+                                       self.mounted_start)
                     self.mounted_pulses = None
+                    self._quiet = 0
+                elif bus._tape_in and bus._tape_in_i < len(bus._tape_in):
+                    # Playing.  Like a cassette deck with motor control,
+                    # stop the tape once the loader has stopped listening
+                    # (a LOAD finished or gave up) and keep the place:
+                    # the next LOAD carries on from there, as when you
+                    # press STOP on a real recorder after the card loads.
+                    self._quiet = 0 if listening else self._quiet + 1
+                    if self._quiet >= TAPE_STOP_FRAMES:
+                        self.mounted_start = bus._tape_in_i
+                        self.mounted_pulses = bus._tape_in
+                        bus.set_tape_input([])
                 if self.speaker_pump is not None:
                     self.speaker_pump()
                 # Tape playback position (bus internals are read-only
                 # here; both stores are atomic under the GIL).
                 tp = self.machine.bus._tape_in
-                self.tape_pct = (100 * self.machine.bus._tape_in_i
-                                 // len(tp)) if tp else 0
+                if tp:
+                    self.tape_pct = 100 * self.machine.bus._tape_in_i \
+                        // len(tp)
+                elif self.mounted_pulses:
+                    self.tape_pct = 100 * self.mounted_start \
+                        // len(self.mounted_pulses)
+                else:
+                    self.tape_pct = 0
             now = time.monotonic()
             if not self.turbo and not self.paused:
-                delay = frame_t - (now - last)
+                # Frame deadlines on a fixed 50 Hz grid: sleeping "the
+                # rest of this frame" let every oversleep (macOS timer
+                # slack) add up, running the Ace slow.  Fall back onto
+                # the grid only when far behind (a slow host, a pause).
+                last += frame_t
+                delay = last - now
                 if delay > 0:
                     time.sleep(delay)
                     now = time.monotonic()
-            if now - last >= frame_t:
+                elif delay < -0.25:
+                    last = now
+            else:
                 last = now
             if now - counted_at >= 1.0:
                 self.fps = counted / (now - counted_at)
@@ -338,6 +391,19 @@ KEYSYM_KEYS = {
 }
 
 
+# Emulated frames a key stays down at least, and stays up before the
+# next press (see AceTkApp._pump_keys).
+KEY_MIN_FRAMES = 4
+KEY_GAP_FRAMES = 2
+
+# Host modifier keys: they map to no Ace key, so their releases must not
+# release anything (see AceTkApp.on_key_up).
+MODIFIER_KEYSYMS = frozenset((
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+    "Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Option_L",
+    "Option_R", "Command", "ISO_Level3_Shift", "Mode_switch"))
+
+
 def key_id(event) -> str:
     """Stable per-key id: keysym when there is one, else the char."""
     return getattr(event, "keysym", "") or event.char
@@ -361,6 +427,30 @@ def loader_calling(pc: int) -> bool:
     for it, so inserting early no longer wastes the recording.
     """
     return 0x1915 <= pc <= 0x1AB2
+
+
+# A playing tape stops after the loader has been quiet this many frames
+# (half a second), keeping its place for the next LOAD.
+TAPE_STOP_FRAMES = 25
+
+# A tape loader polls the EAR row ($7FFE) about a thousand times a
+# frame; the keyboard scan reads it once.  Anything over this, from ROM
+# code, is a loader listening.
+EAR_POLLS_LISTENING = 200
+
+
+def tape_listening(pc: int, ear_polls: int, row_polls: int = 0) -> bool:
+    """True when a tape loader is reading the EAR line.
+
+    ``loader_calling`` knows the stock ROM's loops only, so it never
+    fired on SYNTON or SYNTON+ (their loaders sit elsewhere) and a
+    mounted tape never started: LOAD timed out with ``?``.  The poll
+    rate over the last frame works for any ROM, and for programs with
+    their own loader (Farhaul's commander): a loader hammers $7FFE
+    alone, while a keyboard scan reads all eight rows alike.
+    """
+    return loader_calling(pc) or (
+        ear_polls >= EAR_POLLS_LISTENING and row_polls * 2 < ear_polls)
 
 
 def classify_activity(pc: int, halted: bool) -> str:
@@ -458,6 +548,7 @@ class AceTkApp:
         self.scale = max(1, int(scale))
         self.ram_kb = ram_kb if ram_kb in (0, 16, 32, 48) else 0
         self.rom = rom
+        self._rom_warned = False
         self.rom_digest = (hashlib.md5(rom).hexdigest()
                            if rom is not None else None)
         self.machine = None
@@ -468,6 +559,11 @@ class AceTkApp:
         self._tape_name = None
         self._tape_pulses = 0
         self.speaker = None            # RealtimeSpeaker, or None
+        self._press_frame = {}         # key id -> machine.frames at press
+        self._key_queue = []           # pending ("down"|"up", id, keys)
+        self._down = {}                # id -> keys applied to the machine
+        self._last_up_frame = -99
+        self._key_pump_armed = False
         self.audio_on = True           # menu toggle for the speaker
 
         root.title("Jupiter Ace")
@@ -538,6 +634,7 @@ class AceTkApp:
         tm.add_command(label="Insert tape... (.tap/.wav)",
                        command=self.on_insert_tape)
         tm.add_command(label="Play tape now", command=self.on_play_tape)
+        tm.add_command(label="Rewind tape", command=self.on_rewind_tape)
         tm.add_command(label="Eject tape", command=self.on_eject_tape)
         tm.add_separator()
         tm.add_command(label="New blank tape...", command=self.on_blank_tape)
@@ -613,10 +710,17 @@ class AceTkApp:
         self.tape_pct_label.pack(side="right")
 
     def _bind_keys(self) -> None:
-        w = self.canvas
+        # Bound on the main window, not the canvas: a dialog (ROM check,
+        # tape listing, About...) hands focus back to the toplevel when
+        # it closes, and canvas-only bindings then went deaf until the
+        # user clicked the grey border.  Every widget in the main window
+        # carries the toplevel's bindtag, so keys arrive wherever the
+        # focus is inside it.  Other toplevels (Monitor, dialogs) don't.
+        w = self.root
         w.bind("<KeyPress>", self.on_key_down)
         w.bind("<KeyRelease>", self.on_key_up)
         w.bind("<FocusOut>", self.on_focus_out)
+        self.canvas.bind("<Button-1>", lambda _e: self.canvas.focus_set())
 
     # ---- machine lifecycle ----------------------------------------------
     def _cold_boot(self) -> None:
@@ -628,6 +732,10 @@ class AceTkApp:
                 for k in keys:
                     self.machine.bus.key_up(k)
         self.held = {}
+        self._key_queue.clear()
+        self._down = {}
+        self._press_frame = {}
+        self._last_up_frame = -99
         self.machine = AceMachine(self.rom, ram_pack_kb=self.ram_kb)
         if self.record_events is not None:
             self.machine.bus.audio_sink = self._audio_sink
@@ -652,12 +760,15 @@ class AceTkApp:
         # so a fresh LOAD can call for it again.
         self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
                                              None)
+        self.worker.mounted_start = 0             # a reset rewinds
         self.worker.start()
-        if self.rom_digest != ROM_MD5:
+        if self.rom_digest not in KNOWN_ROMS and not self._rom_warned:
+            # Once per image, not on every cold reset.
+            self._rom_warned = True
             self.messagebox.showwarning(
                 "ROM check",
-                f"ROM md5 {self.rom_digest} is not the standard Ace set "
-                f"({ROM_MD5}); the machine may not boot.")
+                f"ROM md5 {self.rom_digest} is not a known image (the "
+                f"standard Ace set, SYNTON or SYNTON+); it may not boot.")
 
     def _audio_sink(self, bus, port) -> None:
         self.record_events.append((self.machine.total_tstates,
@@ -680,9 +791,18 @@ class AceTkApp:
         if stamp is None:
             stamp = self._held_stamp = {}
         if kid not in self.held:            # new press
-            for k in keys:
-                self.machine.bus.key_down(k)
+            shifted = lambda ks: "SHIFT" in ks or "SYMBOL" in ks
+            if self.held and (shifted(keys) or any(
+                    shifted(ks) for ks in self.held.values())):
+                # Rollover into or out of a shifted character ("+" then
+                # "." before the space is up): on the Ace the shift
+                # would apply to every key held, giving SYMBOL+SPACE.
+                # Let go of the other keys first, as a typist would.
+                for other in list(self.held):
+                    self._release(other)
             self.held[kid] = keys
+            self._key_queue.append(("down", kid, keys))
+            self._pump_keys()
             self.root.after(1600, lambda: self._stale_release(kid))
         stamp[kid] = time.monotonic()       # repeats refresh the stamp
 
@@ -703,12 +823,64 @@ class AceTkApp:
         else:
             self.root.after(1600, lambda: self._stale_release(kid))
 
-    def _release(self, kid) -> None:
-        keys = self.held.get(kid)
-        if keys and self.machine is not None:
-            for k in keys:
-                self.machine.bus.key_up(k)
-        self.held.pop(kid, None)
+    def _release(self, kid, force: bool = False) -> None:
+        keys = self.held.pop(kid, None)
+        if not keys:
+            return
+        if force:
+            if self.machine is not None:
+                for k in keys:
+                    self.machine.bus.key_up(k)
+            return
+        self._key_queue.append(("up", kid, keys))
+        self._pump_keys()
+
+    def _pump_keys(self) -> None:
+        """Apply queued key presses and releases in emulated time.
+
+        The ROM's keyboard scan needs a key down for a few frames, and
+        up again for a frame or two before the next one.  Host key
+        events come in real time; when the emulator runs behind real
+        time (a slow Mac, several keys at once) quick taps were lost or
+        ran together.  Events are applied in order, each press held for
+        KEY_MIN_FRAMES emulated frames and each new press waiting
+        KEY_GAP_FRAMES after the last release, whatever the host speed.
+        """
+        m, w = self.machine, self.worker
+        live = (m is not None and w is not None and w.is_alive()
+                and not w.paused)
+        q = self._key_queue
+        while q:
+            kind, kid, keys = q[0]
+            if kind == "down":
+                if live and m.frames - self._last_up_frame < KEY_GAP_FRAMES:
+                    break
+                for k in keys:
+                    m.bus.key_down(k)
+                self._press_frame[kid] = m.frames
+                self._down[kid] = keys
+            else:
+                down = self._press_frame.get(kid, -KEY_MIN_FRAMES)
+                if live and m.frames - down < KEY_MIN_FRAMES:
+                    break
+                # Keys another key still holds down on the machine (two
+                # shifted keys overlapping).  Only presses already
+                # applied count: a queued press of "." must not keep the
+                # SYMBOL SHIFT of an earlier "+" down.
+                self._down.pop(kid, None)
+                still = {k for ks in self._down.values() for k in ks}
+                for k in keys:
+                    if k not in still:      # e.g. SHIFT of another key
+                        m.bus.key_up(k)
+                self._last_up_frame = m.frames
+            q.pop(0)
+        if q and not self._key_pump_armed:
+            self._key_pump_armed = True
+
+            def again():
+                self._key_pump_armed = False
+                self._pump_keys()
+            self.root.after(5, again)
 
     def on_key_up(self, event) -> None:
         if self.machine is None:
@@ -716,31 +888,44 @@ class AceTkApp:
         kid = self._key_id(event)
         if not kid:
             return
-        self._release(kid)
+        if kid in self.held:
+            self._release(kid)
+        elif kid not in MODIFIER_KEYSYMS:
+            # The release names a different keysym from the press when
+            # Shift goes up first ("+" pressed, "equal" released).  The
+            # pressed key would stay down for 1.6 s and garble the next
+            # keys, so release everything typed.
+            for other in list(self.held):
+                self._release(other)
 
     def on_focus_out(self, _event) -> None:
         if self.machine is None:
             return
+        self._key_queue.clear()
+        self._down = {}
         for kid in list(self.held):
-            self._release(kid)
+            self._release(kid, force=True)
         self.held.clear()
+        self.machine.bus.key_clear()
 
     # ---- menu actions ------------------------------------------------------
     def on_open_rom(self) -> None:
         path = self.filedialog.askopenfilename(
-            title="Open 8 KB ROM image",
+            title="Open ROM image (8 KB, or 16 KB SYNTON+)",
+            initialdir=ROM_DIR,
             filetypes=[("ROM images", "*.rom *.bin"), ("All files", "*")])
         if not path:
             return
         with open(path, "rb") as fh:
             data = fh.read()
-        if len(data) != 8192:
+        if len(data) not in ROM_SIZES:
             self.messagebox.showerror(
-                "ROM", f"ROM image must be exactly 8192 bytes, "
+                "ROM", f"ROM image must be 8192 or 16384 bytes, "
                 f"got {len(data)}")
             return
         self.rom = data
         self.rom_digest = hashlib.md5(data).hexdigest()
+        self._rom_warned = False
         self._cold_boot()
 
     def on_pause(self) -> None:
@@ -795,6 +980,7 @@ class AceTkApp:
             return
         path = self.filedialog.askopenfilename(
             title="Insert tape (.tap or .wav)",
+            initialdir=TAPE_DIR,
             filetypes=[("Ace tapes", "*.tap"), ("WAV recordings", "*.wav"),
                        ("All files", "*")])
         if not path:
@@ -806,6 +992,7 @@ class AceTkApp:
             return
         self.machine.bus.set_tape_input([])      # stop any playing tape
         self.worker.mounted_pulses = pulses       # mount; play on LOAD
+        self.worker.mounted_start = 0
         self._tape_pulses_data = pulses
         self._tape_name = os.path.basename(path)
         self._tape_pulses = len(pulses)
@@ -838,13 +1025,25 @@ class AceTkApp:
             self.messagebox.showinfo("Tape", "Load a ROM first.")
             return
         pulses = self.worker.mounted_pulses
+        start = self.worker.mounted_start
         if pulses is None:
             pulses = getattr(self, "_tape_pulses_data", None)
+            start = 0
         if not pulses:
             self.messagebox.showinfo("Tape", "No tape inserted.")
             return
         self.worker.mounted_pulses = None
-        self.machine.bus.set_tape_input(pulses)
+        self.worker._quiet = -10 * TAPE_STOP_FRAMES   # play a while first
+        self.machine.bus.set_tape_input(pulses, start)
+
+    def on_rewind_tape(self) -> None:
+        """Wind the inserted tape back to the start (stopped)."""
+        pulses = getattr(self, "_tape_pulses_data", None)
+        if self.machine is None or not pulses:
+            return
+        self.machine.bus.set_tape_input([])
+        self.worker.mounted_pulses = pulses
+        self.worker.mounted_start = 0
 
     def on_eject_tape(self) -> None:
         if self.machine is not None:
@@ -998,8 +1197,7 @@ class AceTkApp:
 
     def on_about(self) -> None:
         digest = self.rom_digest or "(no ROM)"
-        ok = "standard Ace set" if self.rom_digest == ROM_MD5 \
-            else "NOT the standard set"
+        ok = KNOWN_ROMS.get(self.rom_digest, "not a known image")
         self.messagebox.showinfo(
             "Jupiter Ace emulator",
             f"Jupiter Cantab 1982 - Z80A 3.25 MHz, 50 Hz PAL.\n"
@@ -1018,8 +1216,9 @@ class AceTkApp:
             # Tape progress: percentage + bar (hidden when no tape).
             if getattr(self, "_tape_name", None):
                 if worker.mounted_pulses is not None:
-                    self.tape_pct_var.set(0.0)
-                    self.tape_pct_label.config(text="mnt")
+                    self.tape_pct_var.set(float(worker.tape_pct))
+                    self.tape_pct_label.config(
+                        text="stop" if worker.mounted_start else "mnt")
                 else:
                     pct = worker.tape_pct
                     self.tape_pct_var.set(float(pct))
@@ -1065,7 +1264,10 @@ class AceTkApp:
 
     def _status_text(self, worker) -> str:
         if getattr(self, "_tape_name", None):
-            if worker.mounted_pulses is not None:
+            if worker.mounted_pulses is not None and worker.mounted_start:
+                tape = (f"tape: {self._tape_name} stopped at "
+                        f"{worker.tape_pct}% (next LOAD carries on)")
+            elif worker.mounted_pulses is not None:
                 tape = f"tape: {self._tape_name} MOUNTED (waiting for LOAD)"
             else:
                 pct = worker.tape_pct
@@ -1075,14 +1277,14 @@ class AceTkApp:
             tape = "no tape"
         rec = " [RECORDING]" if self.record_events is not None else ""
         paused = " PAUSED" if worker.paused else ""
-        return (f"ROM {'ok' if self.rom_digest == ROM_MD5 else 'MISMATCH'}"
+        return (f"ROM {KNOWN_ROMS.get(self.rom_digest, 'unknown image')}"
                 f"  RAM {self.ram_kb} KB  {worker.fps:4.1f} fps"
                 f"  frame {self.machine.frames}  {tape}{rec}{paused}")
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Jupiter Ace (tkinter frontend)")
-    ap.add_argument("rom", nargs="?", help="8 KB ROM image, e.g. build/synthetic.rom or resources/ROM/ace.rom")
+    ap.add_argument("rom", nargs="?", help="8 KB ROM image (or 16 KB SYNTON+), e.g. build/synthetic.rom or resources/ROM/ace.rom")
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48))
     ap.add_argument("--self-test", action="store_true")
@@ -1098,8 +1300,8 @@ def main(argv=None) -> int:
         try:
             with open(args.rom, "rb") as fh:
                 rom = fh.read()
-            if len(rom) != 8192:
-                print("error: ROM image must be exactly 8192 bytes",
+            if len(rom) not in ROM_SIZES:
+                print("error: ROM image must be 8192 or 16384 bytes",
                       file=sys.stderr)
                 return 2
         except OSError as exc:

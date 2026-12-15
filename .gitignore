@@ -13,3 +13,7 @@ build/*_syms.asm
 # Screen captures written by build_diag.py and the CI play/conformance runs
 build/diagnostics-*.svg
 build/*-svg/
+
+# Mac app build (macos/build_app.sh)
+build/pyinstaller/
+dist/
