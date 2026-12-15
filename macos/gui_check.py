@@ -237,8 +237,20 @@ def run(tkfrontend, root_dir) -> int:
               "the tape stopped after the card, keeping its place")
         yield from typed("CARD\r")
         yield from settle(60)
+        # Wait until the card is fully drawn (no change for 50 frames),
+        # as a reader would, before pressing a key to leave it.
+        last, same_from = None, app.machine.frames
+        t_end = time.monotonic() + 120
+        while time.monotonic() < t_end:
+            now = screen()
+            if now != last:
+                last, same_from = now, app.machine.frames
+            elif app.machine.frames - same_from >= 50:
+                break
+            yield 100
         check(any("COILS" in r for r in screen()), "CARD shows the card")
         yield from typed(" ")
+        yield from settle(25)
         yield from typed("FORGET CARD\r")
         yield from typed("LOAD COILS\r")
         while time.monotonic() < t_end + 300 and not any(
