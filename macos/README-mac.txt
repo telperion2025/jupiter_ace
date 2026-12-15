@@ -16,6 +16,15 @@ will refuse to open it the first time. Either:
 
 After that it opens normally. You can drag it into Applications.
 
+ROMs
+----
+The app boots SYNTON (8 KB). The ROMs folder next to this file holds
+the same image, synthetic.rom, and SYNTON+ (16 KB banked, with a
+monitor, floating point, BSAVE/BLOAD and TZX support),
+synthetic-16k.rom. Copies of both are inside the app too: File > Open
+ROM... opens there, so you can switch to SYNTON+ without leaving the
+app. Opening a ROM cold-resets the machine.
+
 Loading a tape
 --------------
 Tape > Insert tape... opens in the tapes bundled inside the app. The

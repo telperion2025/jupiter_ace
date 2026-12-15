@@ -51,8 +51,10 @@ python3 scripts/run_headless.py build/synthetic.rom --frames 120 --screen
 ## Mac app
 
 `JupiterAce.app` wraps the tkinter window for macOS, with SYNTON, a 32 KB
-RAM pack and the in-house tapes bundled, so a double-click boots to the
-Forth prompt and **Tape → Insert tape…** opens in the bundled tapes. CI
+RAM pack, SYNTON+ and the in-house tapes bundled, so a double-click boots to the
+Forth prompt; **Tape → Insert tape…** and **File → Open ROM…** open in
+the bundled folder, so SYNTON+ is one menu away (the window now accepts
+16 KB images too). The zip also has the ROMs and tapes in plain folders. CI
 builds it for Intel and Apple silicon Macs
 ([`.github/workflows/macos-app.yml`](.github/workflows/macos-app.yml)):
 download `JupiterAce-macOS-x86_64` or `-arm64` from the workflow run's

@@ -7,7 +7,9 @@ the app, so a double-click boots straight to the Forth prompt:
   * no ROM argument -> the bundled ``build/synthetic.rom`` (SYNTON 8 KB);
   * no ``--ram`` -> a 32 KB pack, enough for every bundled tape
     (Machine > RAM pack still changes it);
-  * Tape > Insert tape... opens in the bundled tapes folder.
+  * Tape > Insert tape... and File > Open ROM... open in the bundled
+    folder, which holds SYNTON (``synthetic.rom``) and SYNTON+
+    (``synthetic-16k.rom``) as well as the tapes.
 
 ``--boot-check`` boots the bundled ROM headless, types ``2 3 + .`` and
 checks the Ace answers ``5``, and parses every bundled tape: CI runs it inside the built app.
@@ -50,22 +52,28 @@ def boot_check(root) -> int:
     from ace.frontend import translate
     from ace.machine import AceMachine
     from ace import tape
-    with open(os.path.join(root, "build", "synthetic.rom"), "rb") as fh:
-        m = AceMachine(fh.read(), ram_pack_kb=32)
-    m.run(120)
-    for ch in "2 3 + .\r":
-        keys = translate(ch)
-        for k in keys:
-            m.bus.key_down(k)
-        m.run(10)
-        for k in reversed(keys):
-            m.bus.key_up(k)
-        m.run(8)
-    m.run(20)
-    text = m.bus.screen_text()
-    lines = [bytes(b if 32 <= b < 127 else 32 for b in text[r * 32:r * 32 + 32])
-             .decode().strip() for r in range(24)]
-    answered = any(ln.replace(" ", "").endswith("+.5") for ln in lines)
+    answered = True
+    for name in ("synthetic.rom", "synthetic-16k.rom"):
+        with open(os.path.join(root, "build", name), "rb") as fh:
+            m = AceMachine(fh.read(), ram_pack_kb=32)
+        m.run(120)
+        for ch in "2 3 + .\r":
+            keys = translate(ch)
+            for k in keys:
+                m.bus.key_down(k)
+            m.run(10)
+            for k in reversed(keys):
+                m.bus.key_up(k)
+            m.run(8)
+        m.run(20)
+        text = m.bus.screen_text()
+        lines = [bytes(b if 32 <= b < 127 else 32
+                       for b in text[r * 32:r * 32 + 32]).decode().strip()
+                 for r in range(24)]
+        ok = any(ln.replace(" ", "").endswith("+.5") for ln in lines)
+        print(f"{name}: " + " | ".join(ln for ln in lines if ln)
+              + ("" if ok else "  <- no answer"))
+        answered = answered and ok
     tapes = sorted(os.path.join(d, f) for d, _s, fs in
                    os.walk(os.path.join(root, "build")) for f in fs
                    if f.endswith(".tap"))
@@ -74,7 +82,6 @@ def boot_check(root) -> int:
             if not list(tape.tap_blocks(fh.read())):
                 print(f"empty tape: {t}")
                 return 1
-    print("screen:", " | ".join(ln for ln in lines if ln))
     print(f"tapes bundled: {len(tapes)}")
     if not answered or not tapes:
         print("boot check FAILED")
@@ -93,6 +100,7 @@ def main() -> int:
         return boot_check(root)
     from ace import tkfrontend
     tkfrontend.TAPE_DIR = os.path.join(root, "build")
+    tkfrontend.ROM_DIR = os.path.join(root, "build")
     return tkfrontend.main(app_argv(argv, root))
 
 

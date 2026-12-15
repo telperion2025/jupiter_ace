@@ -40,7 +40,8 @@ fi
 
 if [ -d "$APP" ]; then
     STAGE="dist/Jupiter Ace"
-    mkdir -p "$STAGE/Tapes/games"
+    mkdir -p "$STAGE/Tapes/games" "$STAGE/ROMs"
+    cp build/synthetic.rom build/synthetic-16k.rom "$STAGE/ROMs/"
     cp -R "$APP" "$STAGE/"
     cp build/rogace.tap build/diagnostics.tap build/farhaul.tap \
        build/fhspike.tap build/demos/demos.tap "$STAGE/Tapes/"

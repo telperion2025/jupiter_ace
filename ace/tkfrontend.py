@@ -61,6 +61,10 @@ from ace.audio import RealtimeSpeaker
 # toolkit's default (the current directory); the Mac app points it at
 # the tapes bundled inside JupiterAce.app.
 TAPE_DIR = None
+# Likewise for File > Open ROM... (the Mac app's bundled ROMs).
+ROM_DIR = None
+# 8 KB images (stock ROM, SYNTON) and 16 KB banked SYNTON+.
+ROM_SIZES = (8192, 16384)
 
 ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
 
@@ -733,15 +737,16 @@ class AceTkApp:
     # ---- menu actions ------------------------------------------------------
     def on_open_rom(self) -> None:
         path = self.filedialog.askopenfilename(
-            title="Open 8 KB ROM image",
+            title="Open ROM image (8 KB, or 16 KB SYNTON+)",
+            initialdir=ROM_DIR,
             filetypes=[("ROM images", "*.rom *.bin"), ("All files", "*")])
         if not path:
             return
         with open(path, "rb") as fh:
             data = fh.read()
-        if len(data) != 8192:
+        if len(data) not in ROM_SIZES:
             self.messagebox.showerror(
-                "ROM", f"ROM image must be exactly 8192 bytes, "
+                "ROM", f"ROM image must be 8192 or 16384 bytes, "
                 f"got {len(data)}")
             return
         self.rom = data
@@ -1088,7 +1093,7 @@ class AceTkApp:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Jupiter Ace (tkinter frontend)")
-    ap.add_argument("rom", nargs="?", help="8 KB ROM image, e.g. build/synthetic.rom or resources/ROM/ace.rom")
+    ap.add_argument("rom", nargs="?", help="8 KB ROM image (or 16 KB SYNTON+), e.g. build/synthetic.rom or resources/ROM/ace.rom")
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48))
     ap.add_argument("--self-test", action="store_true")
@@ -1104,8 +1109,8 @@ def main(argv=None) -> int:
         try:
             with open(args.rom, "rb") as fh:
                 rom = fh.read()
-            if len(rom) != 8192:
-                print("error: ROM image must be exactly 8192 bytes",
+            if len(rom) not in ROM_SIZES:
+                print("error: ROM image must be 8192 or 16384 bytes",
                       file=sys.stderr)
                 return 2
         except OSError as exc:
