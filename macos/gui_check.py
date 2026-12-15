@@ -116,6 +116,10 @@ def run(tkfrontend, root_dir) -> int:
         def answered():
             return any(r.replace(" ", "").endswith("+.5") for r in screen())
 
+        # A desktop gives the launched app keyboard focus; a bare X server
+        # (Xvfb, no window manager) or a CI session may not.
+        root.lift()
+        root.focus_force()
         yield 2500
         no_bad_boxes("boot")
         check("SYNTON 8 KB" in app.status.cget("text"),
