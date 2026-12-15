@@ -1,21 +1,91 @@
 # Farhaul on the Ace
 
-Porting Farhaul, the open-world space trading game from the Commodore 900
-project, to the Jupiter Ace, in stages:
+Farhaul, the open-world space trading game from the Commodore 900
+project, ported to the Jupiter Ace. It was done in stages:
 
-1. **Engine** (this stage): draw Farhaul's hidden-line wireframe ships as
-   fast as the Ace allows, with enough glyphs for a ship up close.
-2. Flight and combat with three or four ships, and a cockpit dashboard.
-3. Docking, trading and the galaxy charts, with the normal font on the
-   docked screens.
-4. Commander saves to tape and beeper sound effects.
+1. **Engine**: Farhaul's hidden-line wireframe ships, drawn as fast as the
+   Ace allows (`fhspike.tap`, below).
+2. **Flight**: flying among the ships with clipping, a station, the
+   dashboard and the scanner.
+3. **Combat**: lasers, pirates, traders and police with Farhaul's AI,
+   missiles, ECM, cargo canisters, hyperspace and the galactic drive.
+4. **Docked**: the four galaxy charts, markets, equipment, refuelling, ranks,
+   and commander saves to tape, with beeper sound effects.
 
-What's here now is the engine test: Farhaul's ships tumbling in front of a
-fixed camera, with a frame counter. There is no flying yet.
+The game is `build/farhaul.tap`. The engine test from stage 1 is still
+built as `build/fhspike.tap`.
 
-## Running it
+## Playing it
 
-You need the 16K RAM pack. Load `build/fhspike.tap` and type:
+You need the **32K RAM pack**. The game is 15K on tape and needs about
+another 8K for its bitmap, tables and objects, which doesn't fit beside
+Forth in 16K. With only the 16K pack it says so and goes back to Forth.
+Load `build/farhaul.tap` and type:
+
+```
+LOAD FARHAUL
+FARHAUL
+```
+
+On the title page, N starts a new commander, L loads one from tape and
+Q goes back to Forth.
+
+Docked:
+
+| Key | |
+|---|---|
+| 1 | Status: credits, fuel, cargo, rank, legal status, equipment |
+| 2 | Market: S X choose, B buy a tonne, N sell one |
+| 3 | Galaxy chart: 5 6 7 8 move to the nearest system that way |
+| 4 | Equipment: S X choose, B buy |
+| F | Refuel |
+| S | Save the commander to tape |
+| L | Launch |
+| Q | Back to Forth |
+
+Flying:
+
+| Key | |
+|---|---|
+| K L | Roll |
+| S X | Pitch |
+| SPACE V | Faster, slower |
+| A | Fire the laser |
+| M | Fire a missile at the ship in the sights |
+| E | ECM (if fitted) |
+| H | Hyperspace to the chosen system |
+| G | Galactic jump (if fitted) |
+| SHIFT and Q | Back to Forth |
+
+Dock by flying into the station's slot nose first, with the slot level.
+Hitting the station anywhere else bounces you off it.
+
+It runs on the stock ROM and on SYNTON, from the same tape. Q puts the
+character set back exactly as it was.
+
+## What is the same as Farhaul, and what is not
+
+* The same: the galaxy generator, system names, economies, governments
+  and tech levels; the twelve goods and their prices; the equipment and
+  its prices; ranks; bounties and legal status; the pirate, trader,
+  police and missile AI; damage, shields and energy; fuel and jump range.
+  The tests check all four charts and the prices against a Python copy
+  of Farhaul's rules.
+* Different:
+  - No planet or sun. You arrive near the station.
+  - The galaxy chart is drawn in character cells, so close systems can
+    share a cell.
+  - Text is in capitals, and the flight messages use only the letters
+    that stay out of the glyph ring.
+  - Sound effects are short beeps on the Ace's speaker, and the game
+    pauses while they play.
+  - World units are twice Farhaul's, so that 16-bit positions cover the
+    same space.
+
+## Engine test (stage 1)
+
+`build/fhspike.tap` shows Farhaul's ships tumbling in front of a fixed
+camera, with a frame counter. It needs the 16K pack:
 
 ```
 LOAD FHSPIKE
@@ -38,11 +108,6 @@ While it runs, the status lines show:
 | GLY | Glyphs the frame needed |
 | TORN | Glyphs on screen that were rewritten before the next frame replaced them |
 | LOST | Cells left out because the glyphs ran out |
-
-It runs on the stock ROM and on SYNTON, from the same tape. Q puts the
-character set back exactly as it was: on the stock ROM it unpacks the
-font from the ROM the way the ROM's own start-up does, and on SYNTON it
-copies SYNTON's font.
 
 ## How it draws
 
@@ -73,10 +138,25 @@ copies SYNTON's font.
   are transformed.
 * **Ships.** Kestrel, Mule, Wasp, Lancer and Corsair, generated from
   Farhaul's own hull definitions by `mkmodels.py`.
-* **Not done yet.** No clipping (an edge with an end outside the window
-  is left out), no dust, no planets.
+* **Clipping.** In the game, projection gives 16-bit screen coordinates
+  and an edge that leaves the window is cut at its edge by halving it
+  until the ends are inside. A ship far away is drawn as a dot.
+* **Station.** The hub is a model at a quarter size whose coordinates are
+  scaled up by the transform, so its slot can be read at close range.
 
 ## Results
+
+In the game (SYNTON, 32K pack, frames drawn per second while flying):
+
+| Scene | Frames a second |
+|---|---|
+| One ship | 22 |
+| Three ships | 17 |
+| The station, filling the window | 13 |
+
+Screenshots of the game are in [`screenshots/game/`](screenshots/game/).
+
+The engine test, stage 1:
 
 Measured in the emulator (`python3 farhaul/measure.py`, SYNTON, 16K pack,
 4 seconds a scene, video wait states on). Full output in
@@ -109,7 +189,7 @@ Where the time goes now (share of each frame):
 For comparison, Farhaul on the Commodore 900 runs at 30 frames a second in
 light scenes and 13 in its heaviest one.
 
-## What this means for the game
+## What stage 1 meant for the game
 
 * **Speed.** This stage gained 17 to 29%, not the 1.5 to 2 times
   estimated after the first spike. The work is now spread evenly, with no
@@ -131,12 +211,25 @@ light scenes and 13 in its heaviest one.
 ## Files
 
 ```
-farhaul/fhspike.asm          the engine (Z80)
+farhaul/farhaul.asm          the game: start, title, flight, drawing
+farhaul/fhfight.asm          combat, AI, spawning, hyperspace, dashboard
+farhaul/fhdock.asm           galaxy, market, equipment, the docked pages
+farhaul/fhtape.asm           commander save and load, sound effects
+farhaul/fhvars.asm           the game's RAM, with the saved commander
+farhaul/engine.asm           the drawing engine, shared with the spike
+farhaul/engvars.asm          the engine's RAM
+farhaul/fhspike.asm          the stage 1 engine test
 farhaul/models.asm           ship models, tables, generated code
-farhaul/mkmodels.py          makes models.asm from Farhaul's hulls
-farhaul/measure.py           frame-rate measurement in the emulator
+farhaul/gamepool.asm         the glyph ring and kept letters, game
+farhaul/spikepool.asm        the same for the engine test
+farhaul/mkmodels.py          makes those three from Farhaul's hulls
+farhaul/play.py              drives the game in the emulator for tests
+farhaul/measure.py           engine test frame-rate measurement
+tools/build_farhaul_tape.py  makes build/farhaul.tap and .tzx
 tools/build_farspike_tape.py makes build/fhspike.tap and .tzx
-tests/test_fhspike_tape.py   tape drift, LOAD-run-quit on SYNTON and stock
+tests/test_farhaul.py        galaxy, market, flight, combat, tape saves
+tests/test_farhaul_tape.py   tape drift, LOAD-play-quit on SYNTON and stock
+tests/test_fhspike_tape.py   the same for the engine test
 ```
 
 The ship designs are Farhaul's own, from the Commodore 900 version (house

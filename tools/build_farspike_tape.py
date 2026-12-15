@@ -50,9 +50,9 @@ def w16(v):
     return bytes((v & 0xFF, (v >> 8) & 0xFF))
 
 
-def game_image():
+def game_image(source=None):
     """(org, bytes up to TAPEEND, end of all RAM cells)."""
-    res = assemble_file(os.path.join(ROOT, "farhaul", "fhspike.asm"))
+    res = assemble_file(source or os.path.join(ROOT, "farhaul", "fhspike.asm"))
     sym = {k.upper(): v for k, v in res.symbols.items()}
     org = sym["START"]
     cut = sym["TAPEEND"] - org
@@ -66,7 +66,7 @@ def header(name, link):
                      + w16(link) + bytes([len(raw)]))
 
 
-def dictionary(org, img):
+def dictionary(org, img, name=NAME, code_name=CODE_NAME):
     """The dictionary bytes from $3C51 and the top word's length field."""
     out = bytearray()
 
@@ -79,12 +79,12 @@ def dictionary(org, img):
         return lfa
 
     thread = w16(LIT) + w16(org) + w16(CALL) + w16(EXIT)
-    lfa1 = word(NAME, FORTH_LINK, DOCOLON, thread)
-    body_at = DICT_START + len(out) + len(CODE_NAME) + 7
+    lfa1 = word(name, FORTH_LINK, DOCOLON, thread)
+    body_at = DICT_START + len(out) + len(code_name) + 7
     if body_at != org:
-        raise SystemExit("fhspike.asm ORG must be $%04X (it is $%04X)"
+        raise SystemExit("the code's ORG must be $%04X (it is $%04X)"
                          % (body_at, org))
-    lfa2 = word(CODE_NAME, lfa1, DOBODY, img)
+    lfa2 = word(code_name, lfa1, DOBODY, img)
     return bytes(out), lfa2
 
 
