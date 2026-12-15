@@ -50,9 +50,23 @@ def run(tkfrontend, root_dir) -> int:
     messagebox.askyesno = box("askyesno", True)
     filedialog.askopenfilename = lambda **kw: picks.pop(0) if picks else ""
 
+    import threading
+    import traceback
+
+    def thread_error(args):
+        text = "".join(traceback.format_exception(
+            args.exc_type, args.exc_value, args.exc_traceback))
+        print(f"  [thread {args.thread.name if args.thread else '?'}] "
+              + text, flush=True)
+        errors.append(f"thread: {args.exc_type.__name__}: {args.exc_value}")
+    threading.excepthook = thread_error
+
     root = tk.Tk()
-    root.report_callback_exception = (
-        lambda et, ev, tb: errors.append(f"{et.__name__}: {ev}"))
+    def callback_error(et, ev, tb):
+        print("  [callback] " + "".join(
+            traceback.format_exception(et, ev, tb)), flush=True)
+        errors.append(f"{et.__name__}: {ev}")
+    root.report_callback_exception = callback_error
     with open(os.path.join(build, "synthetic.rom"), "rb") as fh:
         app = tkfrontend.AceTkApp(root, rom=fh.read(), scale=2, ram_kb=32)
 
@@ -90,7 +104,7 @@ def run(tkfrontend, root_dir) -> int:
     failures = []
 
     def check(cond, what):
-        print(("PASS " if cond else "FAIL ") + what)
+        print(("PASS " if cond else "FAIL ") + what, flush=True)
         if not cond:
             failures.append(what)
             print("  screen: " + " | ".join(r for r in screen() if r.strip()))
