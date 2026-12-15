@@ -107,6 +107,11 @@ class AceBus:
         self.speaker_sink = None     # callable(bus) fired on every 0xFE access
         # Tape input (EAR) playback: queued (duration_T, level) pulses.
         self.ear_level = 1           # [S] polarity: 1 = bit 5 reads high
+        # Count of $7FFE reads (the row that carries EAR, bit 5).  The
+        # keyboard scan reads it once or twice a frame; a tape loader
+        # polls it thousands of times, which is how the front-ends tell
+        # that LOAD is listening, whatever ROM is fitted.
+        self.ear_reads = 0
         self._tape_in: list = []      # pulses: [(duration_T, level), ...]
         self._tape_in_i = 0          # index of the pulse playing
         self._tape_in_left = 0        # T-states left in the current pulse
@@ -176,6 +181,8 @@ class AceBus:
             return 0xFE | (self.rom_bank & 1)
         if (port & 0xFF) == 0xFE:
             hi = (port >> 8) & 0xFF
+            if hi == 0x7F:
+                self.ear_reads += 1
             if hi in self.KEY_ROW_ADDR:
                 value = self.keyports[self.KEY_ROW_ADDR.index(hi)]
                 # The tape-input (EAR) signal is bit 5 of the port read

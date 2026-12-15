@@ -13,13 +13,14 @@ rm -rf build/pyinstaller dist
 
 # The bundled resources: SYNTON (8 KB and 16 KB) and the in-house tapes.
 # Period material in resources/ stays out of the app.
-python3 -m PyInstaller --noconfirm --clean --windowed \
+"${PYTHON:-python3}" -m PyInstaller --noconfirm --clean --windowed \
     --name JupiterAce \
     --osx-bundle-identifier uk.jupiter-ace.emulator \
     --icon "$PWD/macos/icon.png" \
     --workpath build/pyinstaller --specpath build/pyinstaller \
     --paths "$PWD" \
     --collect-submodules ace --collect-submodules z80 \
+    --paths "$PWD/macos" --hidden-import gui_check \
     --hidden-import pygame \
     --add-data "$PWD/build/synthetic.rom:build" \
     --add-data "$PWD/build/synthetic-16k.rom:build" \
@@ -37,6 +38,11 @@ if [ ! -x "$BIN" ]; then        # non-Mac hosts build a plain folder
     BIN=dist/JupiterAce/JupiterAce
 fi
 "$BIN" --boot-check
+# The real window, driven through its menus and key bindings (needs a
+# display; set NO_GUI_CHECK=1 to skip on a headless machine).
+if [ -z "${NO_GUI_CHECK:-}" ]; then
+    "$BIN" --gui-check
+fi
 
 if [ -d "$APP" ]; then
     STAGE="dist/Jupiter Ace"

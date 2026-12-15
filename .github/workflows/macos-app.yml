@@ -1,7 +1,9 @@
 name: Mac app
 
 # Builds JupiterAce.app for Intel and Apple silicon Macs with
-# macos/build_app.sh, checks it boots SYNTON headless, and uploads
+# macos/build_app.sh, checks it boots SYNTON headless, drives the real
+# window inside the built app (menus, Open ROM, typing, LOAD FARHAUL;
+# macos/gui_check.py), and uploads
 # JupiterAce-macOS-<arch>.zip (the app, the tapes and READ ME) as a
 # workflow artifact.  Nothing is published as a release from here (see
 # RELEASING.md).
@@ -49,7 +51,7 @@ jobs:
       - name: Install build tools
         run: python -m pip install -r macos/requirements.txt
 
-      - name: Build and boot-check the app
+      - name: Build the app, boot-check it and drive its window
         run: sh macos/build_app.sh
 
       - name: Check the bundle
@@ -65,3 +67,22 @@ jobs:
           name: JupiterAce-macOS-${{ matrix.arch }}
           path: dist/JupiterAce-macOS-${{ matrix.arch }}.zip
           if-no-files-found: error
+
+  window-linux:
+    # The same window check from a checkout under Xvfb: cheap, and it
+    # runs the tkinter code the Mac app wraps.
+    name: Emulator window check (Linux, Xvfb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Xvfb
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+
+      - name: Drive the window
+        run: xvfb-run -a python macos/jupiter_ace_app.py --gui-check

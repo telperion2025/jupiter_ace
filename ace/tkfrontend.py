@@ -288,6 +288,7 @@ class MachineWorker(threading.Thread):
         self.mounted_pulses = None    # inserted but not yet playing
         self.speaker_pump = None      # per-frame audio pump, or None
         self._prev = None
+        self._ear_reads = machine.bus.ear_reads
 
     def run(self) -> None:
         frame_t = 1.0 / self.scale_hz
@@ -305,8 +306,11 @@ class MachineWorker(threading.Thread):
                 counted += 1
                 # A mounted tape starts playing the moment the ROM's
                 # loader actually reads the EAR line (LOAD entered).
+                bus = self.machine.bus
+                ear_polls = bus.ear_reads - self._ear_reads
+                self._ear_reads = bus.ear_reads
                 if (self.mounted_pulses is not None
-                        and loader_calling(self.machine.cpu.pc)):
+                        and tape_listening(self.machine.cpu.pc, ear_polls)):
                     self.machine.bus.set_tape_input(self.mounted_pulses)
                     self.mounted_pulses = None
                 if self.speaker_pump is not None:
@@ -355,6 +359,14 @@ KEYSYM_KEYS = {
 }
 
 
+# Host modifier keys: they map to no Ace key, so their releases must not
+# release anything (see AceTkApp.on_key_up).
+MODIFIER_KEYSYMS = frozenset((
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+    "Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Option_L",
+    "Option_R", "Command", "ISO_Level3_Shift", "Mode_switch"))
+
+
 def key_id(event) -> str:
     """Stable per-key id: keysym when there is one, else the char."""
     return getattr(event, "keysym", "") or event.char
@@ -378,6 +390,24 @@ def loader_calling(pc: int) -> bool:
     for it, so inserting early no longer wastes the recording.
     """
     return 0x1915 <= pc <= 0x1AB2
+
+
+# A tape loader polls the EAR row ($7FFE) about a thousand times a
+# frame; the keyboard scan reads it once.  Anything over this, from ROM
+# code, is a loader listening.
+EAR_POLLS_LISTENING = 200
+
+
+def tape_listening(pc: int, ear_polls: int) -> bool:
+    """True when the fitted ROM's loader is reading the EAR line.
+
+    ``loader_calling`` knows the stock ROM's loops only, so it never
+    fired on SYNTON or SYNTON+ (their loaders sit elsewhere) and a
+    mounted tape never started: LOAD timed out with ``?``.  The poll
+    rate over the last frame works for any ROM.
+    """
+    return loader_calling(pc) or (
+        ear_polls >= EAR_POLLS_LISTENING and pc < 0x2000)
 
 
 def classify_activity(pc: int, halted: bool) -> str:
@@ -631,10 +661,17 @@ class AceTkApp:
         self.tape_pct_label.pack(side="right")
 
     def _bind_keys(self) -> None:
-        w = self.canvas
+        # Bound on the main window, not the canvas: a dialog (ROM check,
+        # tape listing, About...) hands focus back to the toplevel when
+        # it closes, and canvas-only bindings then went deaf until the
+        # user clicked the grey border.  Every widget in the main window
+        # carries the toplevel's bindtag, so keys arrive wherever the
+        # focus is inside it.  Other toplevels (Monitor, dialogs) don't.
+        w = self.root
         w.bind("<KeyPress>", self.on_key_down)
         w.bind("<KeyRelease>", self.on_key_up)
         w.bind("<FocusOut>", self.on_focus_out)
+        self.canvas.bind("<Button-1>", lambda _e: self.canvas.focus_set())
 
     # ---- machine lifecycle ----------------------------------------------
     def _cold_boot(self) -> None:
@@ -736,7 +773,15 @@ class AceTkApp:
         kid = self._key_id(event)
         if not kid:
             return
-        self._release(kid)
+        if kid in self.held:
+            self._release(kid)
+        elif kid not in MODIFIER_KEYSYMS:
+            # The release names a different keysym from the press when
+            # Shift goes up first ("+" pressed, "equal" released).  The
+            # pressed key would stay down for 1.6 s and garble the next
+            # keys, so release everything typed.
+            for other in list(self.held):
+                self._release(other)
 
     def on_focus_out(self, _event) -> None:
         if self.machine is None:

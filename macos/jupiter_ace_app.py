@@ -14,6 +14,9 @@ the app, so a double-click boots straight to the Forth prompt:
 ``--boot-check`` boots the bundled ROM headless, types ``2 3 + .`` and
 checks the Ace answers ``5``, and parses every bundled tape: CI runs it inside the built app.
 
+``--gui-check`` opens the real window and drives it through menus and
+key events (see ``macos/gui_check.py``).
+
 Any other arguments are passed to ``ace.tkfrontend`` unchanged, so
 ``JupiterAce.app/Contents/MacOS/JupiterAce --self-test`` runs the
 headless self-test from the frozen app.  Run unfrozen it behaves the
@@ -99,6 +102,13 @@ def main() -> int:
     if argv == ["--boot-check"]:
         return boot_check(root)
     from ace import tkfrontend
+    if argv == ["--gui-check"]:
+        if getattr(sys, "_MEIPASS", None):
+            import gui_check
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import gui_check
+        return gui_check.run(tkfrontend, root)
     tkfrontend.TAPE_DIR = os.path.join(root, "build")
     tkfrontend.ROM_DIR = os.path.join(root, "build")
     return tkfrontend.main(app_argv(argv, root))

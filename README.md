@@ -65,7 +65,10 @@ python3 -m pip install -r macos/requirements.txt
 sh macos/build_app.sh        # dist/JupiterAce.app and a zip
 ```
 
-The app isn't signed with an Apple developer certificate, so the first
+CI also drives the real window, in the built app and under Xvfb
+(`--gui-check`, see [`macos/gui_check.py`](macos/gui_check.py)): reset,
+Open ROM for SYNTON and SYNTON+, typing through the key bindings, and
+`LOAD FARHAUL` from the Tape menu. The app isn't signed with an Apple developer certificate, so the first
 time right-click it and choose **Open**. See
 [`macos/README-mac.txt`](macos/README-mac.txt). The icon is drawn from
 SYNTON's own font by `macos/make_icon.py`.
