@@ -112,6 +112,7 @@ class AceBus:
         # polls it thousands of times, which is how the front-ends tell
         # that LOAD is listening, whatever ROM is fitted.
         self.ear_reads = 0
+        self.row_reads = 0           # reads of the other seven rows
         self._tape_in: list = []      # pulses: [(duration_T, level), ...]
         self._tape_in_i = 0          # index of the pulse playing
         self._tape_in_left = 0        # T-states left in the current pulse
@@ -183,6 +184,8 @@ class AceBus:
             hi = (port >> 8) & 0xFF
             if hi == 0x7F:
                 self.ear_reads += 1
+            else:
+                self.row_reads += 1
             if hi in self.KEY_ROW_ADDR:
                 value = self.keyports[self.KEY_ROW_ADDR.index(hi)]
                 # The tape-input (EAR) signal is bit 5 of the port read

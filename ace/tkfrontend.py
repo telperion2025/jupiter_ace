@@ -291,6 +291,7 @@ class MachineWorker(threading.Thread):
         self.speaker_pump = None      # per-frame audio pump, or None
         self._prev = None
         self._ear_reads = machine.bus.ear_reads
+        self._row_reads = machine.bus.row_reads
 
     def run(self) -> None:
         frame_t = 1.0 / self.scale_hz
@@ -311,7 +312,10 @@ class MachineWorker(threading.Thread):
                 bus = self.machine.bus
                 ear_polls = bus.ear_reads - self._ear_reads
                 self._ear_reads = bus.ear_reads
-                listening = tape_listening(self.machine.cpu.pc, ear_polls)
+                row_polls = bus.row_reads - self._row_reads
+                self._row_reads = bus.row_reads
+                listening = tape_listening(self.machine.cpu.pc, ear_polls,
+                                           row_polls)
                 if self.mounted_pulses is not None and listening:
                     bus.set_tape_input(self.mounted_pulses,
                                        self.mounted_start)
@@ -435,16 +439,18 @@ TAPE_STOP_FRAMES = 25
 EAR_POLLS_LISTENING = 200
 
 
-def tape_listening(pc: int, ear_polls: int) -> bool:
-    """True when the fitted ROM's loader is reading the EAR line.
+def tape_listening(pc: int, ear_polls: int, row_polls: int = 0) -> bool:
+    """True when a tape loader is reading the EAR line.
 
     ``loader_calling`` knows the stock ROM's loops only, so it never
     fired on SYNTON or SYNTON+ (their loaders sit elsewhere) and a
     mounted tape never started: LOAD timed out with ``?``.  The poll
-    rate over the last frame works for any ROM.
+    rate over the last frame works for any ROM, and for programs with
+    their own loader (Farhaul's commander): a loader hammers $7FFE
+    alone, while a keyboard scan reads all eight rows alike.
     """
     return loader_calling(pc) or (
-        ear_polls >= EAR_POLLS_LISTENING and pc < 0x2000)
+        ear_polls >= EAR_POLLS_LISTENING and row_polls * 2 < ear_polls)
 
 
 def classify_activity(pc: int, halted: bool) -> str:

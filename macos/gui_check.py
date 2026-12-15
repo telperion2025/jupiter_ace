@@ -17,7 +17,8 @@ menus and the keyboard binding:
   7. Tape > Insert tape... coils.tap: LOAD CARD, CARD, FORGET CARD,
      LOAD COILS, RUN (the tape stops after the card and carries on);
   8. Tape > Insert tape... farhaul.tap, type LOAD FARHAUL (turbo on),
-     the game loads, FARHAUL shows its title screen.
+     the game loads, FARHAUL shows its title screen; then a new
+     commander saved with Tape > Record SAVE and loaded back with L.
 
 Only the file pickers are answered by the script, and the message boxes
 are recorded instead of blocking.  Any warning or error box, or any
@@ -51,6 +52,7 @@ def run(tkfrontend, root_dir) -> int:
     messagebox.showinfo = box("info", "ok")
     messagebox.askyesno = box("askyesno", True)
     filedialog.askopenfilename = lambda **kw: picks.pop(0) if picks else ""
+    filedialog.asksaveasfilename = filedialog.askopenfilename
 
     import threading
     import traceback
@@ -270,6 +272,46 @@ def run(tkfrontend, root_dir) -> int:
         yield from settle(100)
         check(screen()[2].strip() == "F A R H A U L",
               "FARHAUL shows its title screen")
+
+        # The commander on tape: save with Tape > Record, load it back.
+        yield from typed("n")
+        yield from settle(80)
+        check(screen()[0].startswith(" DOCKED AT"), "N starts a commander")
+        import tempfile
+        cmdr = os.path.join(tempfile.mkdtemp(), "commander.tap")
+        picks.append(cmdr)
+        invoke("Tape", "Record SAVE")
+        yield from typed("s")
+        t_end = time.monotonic() + 120
+        while time.monotonic() < t_end and not any(
+                "SAVED" in r for r in screen()):
+            yield 500
+        yield from settle(20)
+        check(any("SAVED" in r for r in screen()),
+              "S saves the commander (COMMANDER SAVED TO TAPE)")
+        invoke("Tape", "Stop recording")
+        yield 200
+        no_bad_boxes("record the commander")
+        check(os.path.exists(cmdr) and os.path.getsize(cmdr) > 30,
+              "the recorded commander tape has data")
+        yield from typed("q")
+        yield from settle(40)
+        yield from typed("FARHAUL\r")
+        yield from settle(100)
+        picks.append(cmdr)
+        invoke("Tape", "Insert tape")
+        yield 300
+        no_bad_boxes("insert the commander tape")
+        yield from typed("l")
+        t_end = time.monotonic() + 120
+        while time.monotonic() < t_end and not screen()[0].startswith(
+                " DOCKED AT"):
+            yield 500
+        yield from settle(20)
+        check(screen()[0].startswith(" DOCKED AT"),
+              "L loads the commander back from the tape")
+        yield from typed("q")
+        yield from settle(40)
         invoke("Machine", "Turbo")
         check(not app.worker.turbo, "Machine > Turbo turns it off again")
         no_bad_boxes("FARHAUL")
