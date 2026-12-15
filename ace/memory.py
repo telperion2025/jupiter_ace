@@ -204,20 +204,21 @@ class AceBus:
         return 0xFF
 
     # ---- Tape input (EAR) playback (Stage 5) ------------------------------
-    def set_tape_input(self, pulses) -> None:
+    def set_tape_input(self, pulses, start: int = 0) -> None:
         """Queue (duration_T, level) pulses as the tape-input signal.
 
         The list is consumed by ``tick`` as the machine runs; the
         current pulse's level feeds ``ear_level`` (bit 5 of a $7FFE
         reads).  Feeding the encoder's own pulse list back implements
-        LOAD from a "recording".
+        LOAD from a "recording".  ``start`` resumes a paused tape at
+        that pulse.
         """
         self._tape_in = [(int(d), int(lv) & 1) for d, lv in pulses]
-        self._tape_in_i = 0
+        self._tape_in_i = start
         self._tape_in_left = 0
-        if self._tape_in:
-            self._tape_in_left = self._tape_in[0][0]
-            self.ear_level = self._tape_in[0][1]
+        if start < len(self._tape_in):
+            self._tape_in_left = self._tape_in[start][0]
+            self.ear_level = self._tape_in[start][1]
 
     def tick(self, dt: int) -> None:
         """Advance tape-input playback by ``dt`` T-states.

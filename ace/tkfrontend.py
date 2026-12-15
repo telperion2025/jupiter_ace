@@ -286,6 +286,8 @@ class MachineWorker(threading.Thread):
         self.fps = 0.0
         self.tape_pct = 0             # tape playback position, 0-100
         self.mounted_pulses = None    # inserted but not yet playing
+        self.mounted_start = 0        # pulse to resume from (paused tape)
+        self._quiet = 0               # frames the loader hasn't listened
         self.speaker_pump = None      # per-frame audio pump, or None
         self._prev = None
         self._ear_reads = machine.bus.ear_reads
@@ -309,17 +311,36 @@ class MachineWorker(threading.Thread):
                 bus = self.machine.bus
                 ear_polls = bus.ear_reads - self._ear_reads
                 self._ear_reads = bus.ear_reads
-                if (self.mounted_pulses is not None
-                        and tape_listening(self.machine.cpu.pc, ear_polls)):
-                    self.machine.bus.set_tape_input(self.mounted_pulses)
+                listening = tape_listening(self.machine.cpu.pc, ear_polls)
+                if self.mounted_pulses is not None and listening:
+                    bus.set_tape_input(self.mounted_pulses,
+                                       self.mounted_start)
                     self.mounted_pulses = None
+                    self._quiet = 0
+                elif bus._tape_in and bus._tape_in_i < len(bus._tape_in):
+                    # Playing.  Like a cassette deck with motor control,
+                    # stop the tape once the loader has stopped listening
+                    # (a LOAD finished or gave up) and keep the place:
+                    # the next LOAD carries on from there, as when you
+                    # press STOP on a real recorder after the card loads.
+                    self._quiet = 0 if listening else self._quiet + 1
+                    if self._quiet >= TAPE_STOP_FRAMES:
+                        self.mounted_start = bus._tape_in_i
+                        self.mounted_pulses = bus._tape_in
+                        bus.set_tape_input([])
                 if self.speaker_pump is not None:
                     self.speaker_pump()
                 # Tape playback position (bus internals are read-only
                 # here; both stores are atomic under the GIL).
                 tp = self.machine.bus._tape_in
-                self.tape_pct = (100 * self.machine.bus._tape_in_i
-                                 // len(tp)) if tp else 0
+                if tp:
+                    self.tape_pct = 100 * self.machine.bus._tape_in_i \
+                        // len(tp)
+                elif self.mounted_pulses:
+                    self.tape_pct = 100 * self.mounted_start \
+                        // len(self.mounted_pulses)
+                else:
+                    self.tape_pct = 0
             now = time.monotonic()
             if not self.turbo and not self.paused:
                 # Frame deadlines on a fixed 50 Hz grid: sleeping "the
@@ -403,6 +424,10 @@ def loader_calling(pc: int) -> bool:
     """
     return 0x1915 <= pc <= 0x1AB2
 
+
+# A playing tape stops after the loader has been quiet this many frames
+# (half a second), keeping its place for the next LOAD.
+TAPE_STOP_FRAMES = 25
 
 # A tape loader polls the EAR row ($7FFE) about a thousand times a
 # frame; the keyboard scan reads it once.  Anything over this, from ROM
@@ -602,6 +627,7 @@ class AceTkApp:
         tm.add_command(label="Insert tape... (.tap/.wav)",
                        command=self.on_insert_tape)
         tm.add_command(label="Play tape now", command=self.on_play_tape)
+        tm.add_command(label="Rewind tape", command=self.on_rewind_tape)
         tm.add_command(label="Eject tape", command=self.on_eject_tape)
         tm.add_separator()
         tm.add_command(label="New blank tape...", command=self.on_blank_tape)
@@ -726,6 +752,7 @@ class AceTkApp:
         # so a fresh LOAD can call for it again.
         self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
                                              None)
+        self.worker.mounted_start = 0             # a reset rewinds
         self.worker.start()
         if self.rom_digest not in KNOWN_ROMS and not self._rom_warned:
             # Once per image, not on every cold reset.
@@ -941,6 +968,7 @@ class AceTkApp:
             return
         self.machine.bus.set_tape_input([])      # stop any playing tape
         self.worker.mounted_pulses = pulses       # mount; play on LOAD
+        self.worker.mounted_start = 0
         self._tape_pulses_data = pulses
         self._tape_name = os.path.basename(path)
         self._tape_pulses = len(pulses)
@@ -973,13 +1001,25 @@ class AceTkApp:
             self.messagebox.showinfo("Tape", "Load a ROM first.")
             return
         pulses = self.worker.mounted_pulses
+        start = self.worker.mounted_start
         if pulses is None:
             pulses = getattr(self, "_tape_pulses_data", None)
+            start = 0
         if not pulses:
             self.messagebox.showinfo("Tape", "No tape inserted.")
             return
         self.worker.mounted_pulses = None
-        self.machine.bus.set_tape_input(pulses)
+        self.worker._quiet = -10 * TAPE_STOP_FRAMES   # play a while first
+        self.machine.bus.set_tape_input(pulses, start)
+
+    def on_rewind_tape(self) -> None:
+        """Wind the inserted tape back to the start (stopped)."""
+        pulses = getattr(self, "_tape_pulses_data", None)
+        if self.machine is None or not pulses:
+            return
+        self.machine.bus.set_tape_input([])
+        self.worker.mounted_pulses = pulses
+        self.worker.mounted_start = 0
 
     def on_eject_tape(self) -> None:
         if self.machine is not None:
@@ -1152,8 +1192,9 @@ class AceTkApp:
             # Tape progress: percentage + bar (hidden when no tape).
             if getattr(self, "_tape_name", None):
                 if worker.mounted_pulses is not None:
-                    self.tape_pct_var.set(0.0)
-                    self.tape_pct_label.config(text="mnt")
+                    self.tape_pct_var.set(float(worker.tape_pct))
+                    self.tape_pct_label.config(
+                        text="stop" if worker.mounted_start else "mnt")
                 else:
                     pct = worker.tape_pct
                     self.tape_pct_var.set(float(pct))
@@ -1199,7 +1240,10 @@ class AceTkApp:
 
     def _status_text(self, worker) -> str:
         if getattr(self, "_tape_name", None):
-            if worker.mounted_pulses is not None:
+            if worker.mounted_pulses is not None and worker.mounted_start:
+                tape = (f"tape: {self._tape_name} stopped at "
+                        f"{worker.tape_pct}% (next LOAD carries on)")
+            elif worker.mounted_pulses is not None:
                 tape = f"tape: {self._tape_name} MOUNTED (waiting for LOAD)"
             else:
                 pct = worker.tape_pct

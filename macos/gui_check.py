@@ -14,7 +14,9 @@ menus and the keyboard binding:
   5. File > Open ROM... SYNTON again;
   6. About and the tape listing dialog: then keys still reach the
      machine (the focus regression);
-  7. Tape > Insert tape... farhaul.tap, type LOAD FARHAUL (turbo on),
+  7. Tape > Insert tape... coils.tap: LOAD CARD, CARD, FORGET CARD,
+     LOAD COILS, RUN (the tape stops after the card and carries on);
+  8. Tape > Insert tape... farhaul.tap, type LOAD FARHAUL (turbo on),
      the game loads, FARHAUL shows its title screen.
 
 Only the file pickers are answered by the script, and the message boxes
@@ -194,6 +196,45 @@ def run(tkfrontend, root_dir) -> int:
         yield from settle()
         check(any(r.replace(" ", "").endswith("1.1") for r in screen()),
               "keys still reach the machine after a dialog")
+
+        # A game tape the way games/README.md says: card, then game.
+        # The tape must stop after the card and carry on for the game.
+        invoke("Machine", "Cold reset")
+        yield 1500
+        picks.append(os.path.join(build, "games", "coils.tap"))
+        invoke("Tape", "Insert tape")
+        yield 300
+        no_bad_boxes("Insert coils.tap")
+        invoke("Machine", "Turbo")
+        yield from typed("LOAD CARD\r")
+        t_end = time.monotonic() + 300
+        while time.monotonic() < t_end and not any(
+                "LOAD CARD OK" in r for r in screen()):
+            yield 500
+        yield from settle(40)
+        check(any("LOAD CARD OK" in r for r in screen()), "LOAD CARD")
+        check(app.worker.mounted_pulses is not None
+              and app.worker.mounted_start > 0,
+              "the tape stopped after the card, keeping its place")
+        yield from typed("CARD\r")
+        yield from settle(60)
+        check(any("COILS" in r for r in screen()), "CARD shows the card")
+        yield from typed(" ")
+        yield from typed("FORGET CARD\r")
+        yield from typed("LOAD COILS\r")
+        while time.monotonic() < t_end + 300 and not any(
+                "LOAD COILS OK" in r for r in screen()):
+            yield 500
+        yield from settle(40)
+        check(any("LOAD COILS OK" in r for r in screen()),
+              "LOAD COILS carries on from where the card stopped")
+        yield from typed("RUN\r")
+        yield from settle(100)
+        check(any("SPEED" in r for r in screen()), "RUN asks for a speed")
+        invoke("Machine", "Turbo")
+        invoke("Machine", "Cold reset")
+        yield 1500
+        no_bad_boxes("COILS")
 
         tapes = [os.path.join(d, f) for d, _s, fs in os.walk(build)
                  for f in fs if f.endswith(".tap")]
