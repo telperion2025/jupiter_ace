@@ -561,6 +561,7 @@ class AceTkApp:
         self.speaker = None            # RealtimeSpeaker, or None
         self._press_frame = {}         # key id -> machine.frames at press
         self._key_queue = []           # pending ("down"|"up", id, keys)
+        self._down = {}                # id -> keys applied to the machine
         self._last_up_frame = -99
         self._key_pump_armed = False
         self.audio_on = True           # menu toggle for the speaker
@@ -732,6 +733,7 @@ class AceTkApp:
                     self.machine.bus.key_up(k)
         self.held = {}
         self._key_queue.clear()
+        self._down = {}
         self._press_frame = {}
         self._last_up_frame = -99
         self.machine = AceMachine(self.rom, ram_pack_kb=self.ram_kb)
@@ -789,6 +791,15 @@ class AceTkApp:
         if stamp is None:
             stamp = self._held_stamp = {}
         if kid not in self.held:            # new press
+            shifted = lambda ks: "SHIFT" in ks or "SYMBOL" in ks
+            if self.held and (shifted(keys) or any(
+                    shifted(ks) for ks in self.held.values())):
+                # Rollover into or out of a shifted character ("+" then
+                # "." before the space is up): on the Ace the shift
+                # would apply to every key held, giving SYMBOL+SPACE.
+                # Let go of the other keys first, as a typist would.
+                for other in list(self.held):
+                    self._release(other)
             self.held[kid] = keys
             self._key_queue.append(("down", kid, keys))
             self._pump_keys()
@@ -847,11 +858,17 @@ class AceTkApp:
                 for k in keys:
                     m.bus.key_down(k)
                 self._press_frame[kid] = m.frames
+                self._down[kid] = keys
             else:
                 down = self._press_frame.get(kid, -KEY_MIN_FRAMES)
                 if live and m.frames - down < KEY_MIN_FRAMES:
                     break
-                still = {k for ks in self.held.values() for k in ks}
+                # Keys another key still holds down on the machine (two
+                # shifted keys overlapping).  Only presses already
+                # applied count: a queued press of "." must not keep the
+                # SYMBOL SHIFT of an earlier "+" down.
+                self._down.pop(kid, None)
+                still = {k for ks in self._down.values() for k in ks}
                 for k in keys:
                     if k not in still:      # e.g. SHIFT of another key
                         m.bus.key_up(k)
@@ -885,6 +902,7 @@ class AceTkApp:
         if self.machine is None:
             return
         self._key_queue.clear()
+        self._down = {}
         for kid in list(self.held):
             self._release(kid, force=True)
         self.held.clear()

@@ -171,6 +171,23 @@ def run(tkfrontend, root_dir) -> int:
         release("equal")
         yield 300
         check(not app.held, "no key stuck after a shifted release")
+        yield from settle(5)
+
+        # Rollover: "." (SYMBOL+M) pressed before the space is let go.
+        yield from typed("\r7 8 +")
+        press("space")
+        yield 60
+        press("period")
+        yield 90
+        release("space")
+        yield 30
+        release("period")
+        yield 70
+        yield from typed("\r")
+        yield from settle()
+        check(any(r.replace(" ", "").endswith("78+.15") for r in screen()),
+              "rolled-over keys (space still down when . is pressed) type "
+              "7 8 + . -> 15")
 
         picks.append(os.path.join(build, "synthetic-16k.rom"))
         invoke("File", "Open ROM")
