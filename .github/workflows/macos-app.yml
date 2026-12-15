@@ -32,7 +32,7 @@ jobs:
   app:
     name: JupiterAce.app (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

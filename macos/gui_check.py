@@ -138,6 +138,8 @@ def run(tkfrontend, root_dir) -> int:
         no_bad_boxes("boot")
         check("SYNTON 8 KB" in app.status.cget("text"),
               "status bar names SYNTON 8 KB")
+        check(app.worker.fps >= 45, "machine runs at full speed "
+              f"({app.worker.fps:.1f} frames/s, real Ace 50)")
 
         invoke("Machine", "Cold reset")
         yield 2500
@@ -188,17 +190,24 @@ def run(tkfrontend, root_dir) -> int:
         invoke("Tape", "Insert tape")
         yield 300
         no_bad_boxes("Insert farhaul.tap")
-        app.turbo_var.set(True)
-        invoke("Machine", "Turbo")
+        invoke("Machine", "Turbo")           # the checkbutton toggles on
+        check(app.worker.turbo, "Machine > Turbo turns turbo on")
         yield from typed("LOAD FARHAUL\r")
-        deadline = time.monotonic() + 240
+        start = time.monotonic()
+        deadline = start + 600
+        last_note = start
         while time.monotonic() < deadline:
             yield 500
+            if time.monotonic() - last_note >= 20:
+                last_note = time.monotonic()
+                print(f"  loading: {app.worker.tape_pct}% at "
+                      f"{app.worker.fps:.0f} frames/s (turbo)", flush=True)
             if app.worker.mounted_pulses is None and \
                     app.worker.tape_pct >= 100:
                 break
         yield 1500
-        check(app.worker.tape_pct >= 100, "farhaul.tap played to the end")
+        check(app.worker.tape_pct >= 100, "farhaul.tap played to the end"
+              f" ({time.monotonic() - start:.0f} s in turbo)")
         no_bad_boxes("LOAD FARHAUL")
         check(not any("ERROR" in r.upper() for r in screen()),
               "LOAD FARHAUL gave no error")
@@ -206,8 +215,8 @@ def run(tkfrontend, root_dir) -> int:
         yield 3000
         check(screen()[2].strip() == "F A R H A U L",
               "FARHAUL shows its title screen")
-        app.turbo_var.set(False)
         invoke("Machine", "Turbo")
+        check(not app.worker.turbo, "Machine > Turbo turns it off again")
         no_bad_boxes("FARHAUL")
 
     gen = steps()

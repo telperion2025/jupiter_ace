@@ -359,6 +359,9 @@ KEYSYM_KEYS = {
 }
 
 
+# Emulated frames a key stays down at least (see AceTkApp._release).
+KEY_MIN_FRAMES = 4
+
 # Host modifier keys: they map to no Ace key, so their releases must not
 # release anything (see AceTkApp.on_key_up).
 MODIFIER_KEYSYMS = frozenset((
@@ -516,6 +519,7 @@ class AceTkApp:
         self._tape_name = None
         self._tape_pulses = 0
         self.speaker = None            # RealtimeSpeaker, or None
+        self._press_frame = {}         # key id -> machine.frames at press
         self.audio_on = True           # menu toggle for the speaker
 
         root.title("Jupiter Ace")
@@ -740,6 +744,7 @@ class AceTkApp:
             for k in keys:
                 self.machine.bus.key_down(k)
             self.held[kid] = keys
+            self._press_frame[kid] = self.machine.frames
             self.root.after(1600, lambda: self._stale_release(kid))
         stamp[kid] = time.monotonic()       # repeats refresh the stamp
 
@@ -760,9 +765,20 @@ class AceTkApp:
         else:
             self.root.after(1600, lambda: self._stale_release(kid))
 
-    def _release(self, kid) -> None:
+    def _release(self, kid, force: bool = False) -> None:
         keys = self.held.get(kid)
-        if keys and self.machine is not None:
+        m, w = self.machine, self.worker
+        if (keys and not force and m is not None and w is not None
+                and w.is_alive() and not w.paused):
+            # A quick tap can be shorter than the ROM's keyboard scan
+            # needs when the emulator runs behind real time (a slow
+            # host, or several keys at once).  Hold each key for a few
+            # emulated frames, whatever the host speed, then let go.
+            down = self._press_frame.get(kid, m.frames)
+            if m.frames - down < KEY_MIN_FRAMES:
+                self.root.after(10, lambda: self._release(kid))
+                return
+        if keys and m is not None:
             for k in keys:
                 self.machine.bus.key_up(k)
         self.held.pop(kid, None)
@@ -787,7 +803,7 @@ class AceTkApp:
         if self.machine is None:
             return
         for kid in list(self.held):
-            self._release(kid)
+            self._release(kid, force=True)
         self.held.clear()
 
     # ---- menu actions ------------------------------------------------------
