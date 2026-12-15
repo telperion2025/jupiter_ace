@@ -127,6 +127,17 @@ def run(tkfrontend, root_dir) -> int:
                 release(ks)
                 yield 70
 
+        def settle(frames=25):
+            # Keys are applied in emulated time: wait for the queue to
+            # drain, then for the machine to run its answer.
+            t_end = time.monotonic() + 60
+            while app._key_queue and time.monotonic() < t_end:
+                yield 50
+            f0 = app.machine.frames
+            while app.machine.frames - f0 < frames and \
+                    time.monotonic() < t_end:
+                yield 50
+
         def answered():
             return any(r.replace(" ", "").endswith("+.5") for r in screen())
 
@@ -147,7 +158,7 @@ def run(tkfrontend, root_dir) -> int:
         yield 2500
         no_bad_boxes("cold reset")
         yield from typed("2 3 + .\r")
-        yield 800
+        yield from settle()
         check(answered(), "typing 2 3 + . after a reset answers 5")
 
         # Shift released first: the release keysym differs ("equal").
@@ -164,7 +175,7 @@ def run(tkfrontend, root_dir) -> int:
         check("SYNTON+ 16 KB" in app.status.cget("text"),
               "status bar names SYNTON+ 16 KB")
         yield from typed("2 3 + .\r")
-        yield 800
+        yield from settle()
         check(answered(), "SYNTON+ answers 5")
 
         picks.append(os.path.join(build, "synthetic.rom"))
@@ -180,7 +191,7 @@ def run(tkfrontend, root_dir) -> int:
         root.focus_set()
         yield 200
         yield from typed("1 .\r")
-        yield 800
+        yield from settle()
         check(any(r.replace(" ", "").endswith("1.1") for r in screen()),
               "keys still reach the machine after a dialog")
 
@@ -195,6 +206,7 @@ def run(tkfrontend, root_dir) -> int:
         invoke("Machine", "Turbo")           # the checkbutton toggles on
         check(app.worker.turbo, "Machine > Turbo turns turbo on")
         yield from typed("LOAD FARHAUL\r")
+        yield from settle(5)
         start = time.monotonic()
         deadline = start + 600
         last_note = start
@@ -214,7 +226,7 @@ def run(tkfrontend, root_dir) -> int:
         check(not any("ERROR" in r.upper() for r in screen()),
               "LOAD FARHAUL gave no error")
         yield from typed("FARHAUL\r")
-        yield 3000
+        yield from settle(100)
         check(screen()[2].strip() == "F A R H A U L",
               "FARHAUL shows its title screen")
         invoke("Machine", "Turbo")

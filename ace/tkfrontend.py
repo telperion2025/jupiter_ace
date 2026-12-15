@@ -366,8 +366,10 @@ KEYSYM_KEYS = {
 }
 
 
-# Emulated frames a key stays down at least (see AceTkApp._release).
+# Emulated frames a key stays down at least, and stays up before the
+# next press (see AceTkApp._pump_keys).
 KEY_MIN_FRAMES = 4
+KEY_GAP_FRAMES = 2
 
 # Host modifier keys: they map to no Ace key, so their releases must not
 # release anything (see AceTkApp.on_key_up).
@@ -527,6 +529,9 @@ class AceTkApp:
         self._tape_pulses = 0
         self.speaker = None            # RealtimeSpeaker, or None
         self._press_frame = {}         # key id -> machine.frames at press
+        self._key_queue = []           # pending ("down"|"up", id, keys)
+        self._last_up_frame = -99
+        self._key_pump_armed = False
         self.audio_on = True           # menu toggle for the speaker
 
         root.title("Jupiter Ace")
@@ -694,6 +699,9 @@ class AceTkApp:
                 for k in keys:
                     self.machine.bus.key_up(k)
         self.held = {}
+        self._key_queue.clear()
+        self._press_frame = {}
+        self._last_up_frame = -99
         self.machine = AceMachine(self.rom, ram_pack_kb=self.ram_kb)
         if self.record_events is not None:
             self.machine.bus.audio_sink = self._audio_sink
@@ -748,10 +756,9 @@ class AceTkApp:
         if stamp is None:
             stamp = self._held_stamp = {}
         if kid not in self.held:            # new press
-            for k in keys:
-                self.machine.bus.key_down(k)
             self.held[kid] = keys
-            self._press_frame[kid] = self.machine.frames
+            self._key_queue.append(("down", kid, keys))
+            self._pump_keys()
             self.root.after(1600, lambda: self._stale_release(kid))
         stamp[kid] = time.monotonic()       # repeats refresh the stamp
 
@@ -773,22 +780,57 @@ class AceTkApp:
             self.root.after(1600, lambda: self._stale_release(kid))
 
     def _release(self, kid, force: bool = False) -> None:
-        keys = self.held.get(kid)
+        keys = self.held.pop(kid, None)
+        if not keys:
+            return
+        if force:
+            if self.machine is not None:
+                for k in keys:
+                    self.machine.bus.key_up(k)
+            return
+        self._key_queue.append(("up", kid, keys))
+        self._pump_keys()
+
+    def _pump_keys(self) -> None:
+        """Apply queued key presses and releases in emulated time.
+
+        The ROM's keyboard scan needs a key down for a few frames, and
+        up again for a frame or two before the next one.  Host key
+        events come in real time; when the emulator runs behind real
+        time (a slow Mac, several keys at once) quick taps were lost or
+        ran together.  Events are applied in order, each press held for
+        KEY_MIN_FRAMES emulated frames and each new press waiting
+        KEY_GAP_FRAMES after the last release, whatever the host speed.
+        """
         m, w = self.machine, self.worker
-        if (keys and not force and m is not None and w is not None
-                and w.is_alive() and not w.paused):
-            # A quick tap can be shorter than the ROM's keyboard scan
-            # needs when the emulator runs behind real time (a slow
-            # host, or several keys at once).  Hold each key for a few
-            # emulated frames, whatever the host speed, then let go.
-            down = self._press_frame.get(kid, m.frames)
-            if m.frames - down < KEY_MIN_FRAMES:
-                self.root.after(10, lambda: self._release(kid))
-                return
-        if keys and m is not None:
-            for k in keys:
-                self.machine.bus.key_up(k)
-        self.held.pop(kid, None)
+        live = (m is not None and w is not None and w.is_alive()
+                and not w.paused)
+        q = self._key_queue
+        while q:
+            kind, kid, keys = q[0]
+            if kind == "down":
+                if live and m.frames - self._last_up_frame < KEY_GAP_FRAMES:
+                    break
+                for k in keys:
+                    m.bus.key_down(k)
+                self._press_frame[kid] = m.frames
+            else:
+                down = self._press_frame.get(kid, -KEY_MIN_FRAMES)
+                if live and m.frames - down < KEY_MIN_FRAMES:
+                    break
+                still = {k for ks in self.held.values() for k in ks}
+                for k in keys:
+                    if k not in still:      # e.g. SHIFT of another key
+                        m.bus.key_up(k)
+                self._last_up_frame = m.frames
+            q.pop(0)
+        if q and not self._key_pump_armed:
+            self._key_pump_armed = True
+
+            def again():
+                self._key_pump_armed = False
+                self._pump_keys()
+            self.root.after(5, again)
 
     def on_key_up(self, event) -> None:
         if self.machine is None:
@@ -809,9 +851,11 @@ class AceTkApp:
     def on_focus_out(self, _event) -> None:
         if self.machine is None:
             return
+        self._key_queue.clear()
         for kid in list(self.held):
             self._release(kid, force=True)
         self.held.clear()
+        self.machine.bus.key_clear()
 
     # ---- menu actions ------------------------------------------------------
     def on_open_rom(self) -> None:
