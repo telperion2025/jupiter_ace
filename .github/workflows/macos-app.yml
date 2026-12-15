@@ -10,6 +10,7 @@ name: Mac app
 
 on:
   push:
+    branches: [main]
     paths:
       - "ace/**"
       - "z80/**"
