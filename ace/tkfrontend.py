@@ -67,6 +67,14 @@ ROM_DIR = None
 ROM_SIZES = (8192, 16384)
 
 ROM_MD5 = "db6efdfd82cebdfbb493d85b1a5efc3c"   # standard Ace set [C]
+# Images the ROM check recognises: the stock set and this project's
+# release images (fingerprints pinned in RELEASING.md and CI).  Any
+# other image still runs, with a warning.
+KNOWN_ROMS = {
+    ROM_MD5: "standard Ace ROM",
+    "4c54910ec88161cee0a340a27684c439": "SYNTON 8 KB",
+    "7777f04c6b2db6cf78fae87aec25d9ef": "SYNTON+ 16 KB",
+}
 
 # ---------------------------------------------------------------------------
 # Tape deck helpers (headless-testable, no tkinter)
@@ -467,6 +475,7 @@ class AceTkApp:
         self.scale = max(1, int(scale))
         self.ram_kb = ram_kb if ram_kb in (0, 16, 32, 48) else 0
         self.rom = rom
+        self._rom_warned = False
         self.rom_digest = (hashlib.md5(rom).hexdigest()
                            if rom is not None else None)
         self.machine = None
@@ -662,11 +671,13 @@ class AceTkApp:
         self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
                                              None)
         self.worker.start()
-        if self.rom_digest != ROM_MD5:
+        if self.rom_digest not in KNOWN_ROMS and not self._rom_warned:
+            # Once per image, not on every cold reset.
+            self._rom_warned = True
             self.messagebox.showwarning(
                 "ROM check",
-                f"ROM md5 {self.rom_digest} is not the standard Ace set "
-                f"({ROM_MD5}); the machine may not boot.")
+                f"ROM md5 {self.rom_digest} is not a known image (the "
+                f"standard Ace set, SYNTON or SYNTON+); it may not boot.")
 
     def _audio_sink(self, bus, port) -> None:
         self.record_events.append((self.machine.total_tstates,
@@ -751,6 +762,7 @@ class AceTkApp:
             return
         self.rom = data
         self.rom_digest = hashlib.md5(data).hexdigest()
+        self._rom_warned = False
         self._cold_boot()
 
     def on_pause(self) -> None:
@@ -1009,8 +1021,7 @@ class AceTkApp:
 
     def on_about(self) -> None:
         digest = self.rom_digest or "(no ROM)"
-        ok = "standard Ace set" if self.rom_digest == ROM_MD5 \
-            else "NOT the standard set"
+        ok = KNOWN_ROMS.get(self.rom_digest, "not a known image")
         self.messagebox.showinfo(
             "Jupiter Ace emulator",
             f"Jupiter Cantab 1982 - Z80A 3.25 MHz, 50 Hz PAL.\n"
@@ -1086,7 +1097,7 @@ class AceTkApp:
             tape = "no tape"
         rec = " [RECORDING]" if self.record_events is not None else ""
         paused = " PAUSED" if worker.paused else ""
-        return (f"ROM {'ok' if self.rom_digest == ROM_MD5 else 'MISMATCH'}"
+        return (f"ROM {KNOWN_ROMS.get(self.rom_digest, 'unknown image')}"
                 f"  RAM {self.ram_kb} KB  {worker.fps:4.1f} fps"
                 f"  frame {self.machine.frames}  {tape}{rec}{paused}")
 
