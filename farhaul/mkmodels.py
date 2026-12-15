@@ -13,9 +13,11 @@ Model record:
     nfaces x DB nx, ny, nz        outward normal, length ~63
              DW d                 n.p for the face's points (max)
     nedges x DB v1, v2, f1, f2    drawn when face f1 or f2 is visible
+    nverts x DB m                 the mirror vertex (-x, y, z), 255 if none
 
-Multiply table: SQL/SQH, two 256-byte pages, entry i (a signed byte) =
-floor(i*i/4).  a*b = sq(a+b) - sq(a-b) for a, b in -64..63.
+Also generated: RTAB (reciprocals for projection), the glyph POOL, and
+the matrix-multiply routines XFORM and FDOT, whose multipliers are patched
+in at run time (the square tables they read are built by START).
 
 Usage: python3 farhaul/mkmodels.py [--out farhaul/models.asm]
 """
@@ -96,6 +98,12 @@ def model(name, pts, decals=()):
         out.append("        DW %d" % d)
     for e in elist:
         out.append("        DB %d,%d,%d,%d" % e)
+    # mirror partner of each vertex: (-x, y, z), 255 for none
+    mir = []
+    for p in allpts:
+        q = (-p[0], p[1], p[2])
+        mir.append(allpts.index(q) if p[0] != 0 and q in allpts else 255)
+    out.append("        DB " + ",".join(str(m) for m in mir))
     return "\n".join(out) + "\n"
 
 
@@ -125,19 +133,143 @@ SHIPS = [
 ]
 
 
-def sqtab():
-    lo, hi = [], []
-    for i in range(256):
-        s = i - 256 if i >= 128 else i
-        v = (s * s) // 4
-        lo.append(v & 255)
-        hi.append(v >> 8)
-    out = ["        ALIGN 256", "SQL:"]
-    for k in range(0, 256, 16):
-        out.append("        DB " + ",".join(str(x) for x in lo[k:k + 16]))
-    out.append("SQH:")
-    for k in range(0, 256, 16):
-        out.append("        DB " + ",".join(str(x) for x in hi[k:k + 16]))
+# Codes kept for text while flying: space, digits and the letters of the
+# status lines.  Every other code is a glyph for the ships.
+KEEP_TEXT = "CFGLNOPRSTY"
+KEEP = sorted({32} | set(range(48, 58)) | {ord(c) for c in KEEP_TEXT})
+POOL = [c for c in range(128) if c not in KEEP]
+
+
+def tables():
+    out = ["; reciprocals for projection: RTAB[k] = 32767 / (128 + k)",
+           "RTAB:"]
+    rt = [32767 // (128 + k) for k in range(128)]
+    for k in range(0, 128, 16):
+        out.append("        DB " + ",".join(str(x) for x in rt[k:k + 16]))
+    out.append("; glyph pool: every code but space, digits and " + KEEP_TEXT)
+    out.append("POOLSZ  EQU %d" % len(POOL))
+    out.append("POOL:")
+    for k in range(0, len(POOL), 16):
+        out.append("        DB " + ",".join(str(x) for x in POOL[k:k + 16]))
+    out.append("POOLEND:")
+    return "\n".join(out) + "\n"
+
+
+def term(n, load, label):
+    """acc HL += M*v, M patched in at label+'A'+1 and label+'S'+1.
+    D holds the SQL page on entry and exit (pages SQL, SQH, NSQL, NSQH)."""
+    return [
+        "        %s" % load,
+        "        OR A",
+        "        JR Z,%sZ" % label,
+        "%sA:   ADD A,0" % label,
+        "        LD E,A",
+        "        LD A,(DE)",
+        "        ADD A,L",
+        "        LD L,A",
+        "        INC D",
+        "        LD A,(DE)",
+        "        ADC A,H",
+        "        LD H,A",
+        "        INC D",
+        "        %s" % load,
+        "%sS:   SUB 0" % label,
+        "        LD E,A",
+        "        LD A,(DE)",
+        "        ADD A,L",
+        "        LD L,A",
+        "        INC D",
+        "        LD A,(DE)",
+        "        ADC A,H",
+        "        LD H,A",
+        "        LD D,SQL/256",
+        "%sZ:" % label,
+    ]
+
+
+def xform():
+    """XFORM2: C = vx, B = vy, (VZB) = vz -> CXW, CYW, CZW (camera frame,
+    world units) for the object at IX, and the mirror vertex (-vx, vy, vz)
+    into CXW2, CYW2, CZW2, sharing the products (Farhaul's hulls are
+    symmetric).  The nine matrix entries are patched in by MKMAT, also
+    generated here."""
+    loads = ["LD A,C", "LD A,B", "LD A,(VZB)"]
+    rows = (("CXW", "CXW2", "O_PX"), ("CYW", "CYW2", "O_PY"),
+            ("CZW", "CZW2", "O_PZ"))
+    tail = ["        SRA H", "        RR L"] * 3
+
+    def addp(off):
+        return ["        LD A,L",
+                "        ADD A,(IX+%s)" % off,
+                "        LD L,A",
+                "        LD A,H",
+                "        ADC A,(IX+%s+1)" % off,
+                "        LD H,A"]
+    out = []
+    out.append("XFORM2: LD D,SQL/256")
+    p2 = {}
+    for r, (dst, dst2, off) in enumerate(rows):
+        out.append("        LD HL,0")
+        for c in (1, 2):
+            lab = "XU%d%d" % (r, c)
+            out += term(0, loads[c], lab)
+            p2[(r, c)] = (lab + "A+1", lab + "S+1")
+        out.append("        LD (XSUM),HL")
+        out.append("        LD HL,0")
+        lab = "XU%d0" % r
+        out += term(0, loads[0], lab)
+        p2[(r, 0)] = (lab + "A+1", lab + "S+1")
+        out += ["        LD DE,(XSUM)",
+                "        PUSH HL",
+                "        ADD HL,DE"] + tail + addp(off) + [
+                "        LD (%s),HL" % dst,
+                "        POP DE",
+                "        LD HL,(XSUM)",
+                "        OR A",
+                "        SBC HL,DE"] + tail + addp(off) + [
+                "        LD (%s),HL" % dst2,
+                "        LD D,SQL/256"]
+    out.append("        RET")
+    # MKMAT: round each of the nine 1.14 axis components to 1.0 = 64
+    # (-64..63), patch it into XFORM2 and keep the transpose in MAT7T
+    # (rows: side, roof, nose) for CAMOBJ
+    out.append("MKMAT:")
+    for r in range(3):
+        for c, vec in enumerate(("O_S", "O_R", "O_N")):
+            out += ["        LD L,(IX+%s+%d)" % (vec, 2 * r),
+                    "        LD H,(IX+%s+%d)" % (vec, 2 * r + 1),
+                    "        CALL CVT7",
+                    "        LD (%s),A" % p2[(r, c)][0],
+                    "        LD (%s),A" % p2[(r, c)][1],
+                    "        LD (MAT7T+%d),A" % (3 * c + r)]
+    out.append("        RET")
+    # FDOT: C, B, (VZB) = face normal -> HL = n . C7 (C7 patched by CAMOBJ)
+    out.append("FDOT:   LD D,SQL/256")
+    out.append("        LD HL,0")
+    fp = []
+    for c in range(3):
+        lab = "FT%d" % c
+        out += term(c, loads[c], lab)
+        fp += [lab + "A+1", lab + "S+1"]
+    out.append("        RET")
+    out.append("FPATCH: DW " + ",".join(fp))
+    return "\n".join(out) + "\n"
+
+
+def synton_font():
+    """SYNTON's character set, codes $20-$7F, from src/font.asm: put back
+    on exit when the ROM is not the stock one (whose font the spike
+    unpacks from the ROM itself)."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    rows = []
+    with open(os.path.join(root, "src", "font.asm")) as fh:
+        for line in fh:
+            line = line.split(";")[0].strip()
+            if line.upper().startswith("DEFB"):
+                rows.append(line[4:].strip())
+    assert len(rows) >= 128
+    out = ["; SYNTON's font, codes $20-$7F (src/font.asm)", "SFONT:"]
+    out += ["        DB " + r for r in rows[32:128]]
     return "\n".join(out) + "\n"
 
 
@@ -147,7 +279,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(here, "models.asm"))
     args = ap.parse_args()
     src = ["; Generated by farhaul/mkmodels.py - do not edit.", ""]
-    src.append(sqtab())
+    src.append(tables())
+    src.append(xform())
+    src.append(synton_font())
     for name, pts, dec in SHIPS:
         src.append(model(name, pts, dec))
     with open(args.out, "w") as fh:

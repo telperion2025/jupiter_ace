@@ -1,10 +1,6 @@
-scene                           fps  T/frame  glyphs  lost
-1 ship (Kestrel), far, double   21.7   149186      23     0
-1 ship (Kestrel), near, double   16.2   199680      61    29
-3 ships, double                 8.5   381741      33     1
-5 ships, double                 5.8   564313      55    23
-1 ship (Kestrel), far, single   21.5   150921      23     0
-1 ship (Kestrel), near, single   15.3   212773      61     0
-3 ships, single                 8.5   381741      33     0
-5 ships, single                 5.8   564312      55     0
+scene                         fps  T/frame  glyphs  torn  lost
+1 ship (Kestrel), far        26.0   124800      22     0     0
+1 ship (Kestrel), near       19.0   170778      60    14     0
+3 ships                      11.0   294981      33     0     0
+5 ships                       7.0   463542      54     1     0
 after Q: PC=$7B00 (expect $7B00, the JP (IY) target)

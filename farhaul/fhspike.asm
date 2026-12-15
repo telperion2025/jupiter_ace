@@ -1,31 +1,34 @@
 ; ===========================================================================
-; FHSPIKE - Farhaul engine feasibility spike for the Jupiter Ace
+; FHSPIKE - Farhaul engine for the Jupiter Ace, stage 1
 ;
-; Question: can the Ace draw Farhaul's hidden-line wireframe ships fast
-; enough to make a game? The Ace has no bitmap, only 128 redefinable 8x8
-; characters, a 3.25 MHz Z80 and no multiply instruction.
+; Farhaul's hidden-line wireframe ships on an Ace, which has no bitmap,
+; only 128 redefinable 8x8 characters, a 3.25 MHz Z80 and no multiply.
 ;
-; What this does:
 ;   * Ships are drawn into an off-screen 192x96 bitmap (24x12 cells),
 ;     laid out cell by cell so that a cell is one 8x8 glyph.
-;   * Only cells that have pixels get a glyph: they are copied into the
-;     character RAM from a pool of 64 codes ($00-$1F, $60-$7F), so the
-;     upper-case letters, digits and punctuation stay usable on screen.
-;   * Double buffering (default): the pool is split in two halves of 32
-;     glyphs, used on alternate frames, so the glyphs on display are never
-;     rewritten. Single buffering (D) uses all 64 every frame.
-;   * Maths is 7-bit: a quarter-square multiply table (a*b = sq(a+b) -
-;     sq(a-b)), 1.0 = 64 in the rotation matrix, model coordinates within
-;     +-63. Projection uses an 8-step shift-and-subtract division.
+;   * Each frame only the cells with pixels get a glyph, taken in turn
+;     from a ring of 106 codes: every code but space, the digits and the
+;     letters of the status lines (CFGLNOPRSTY). A frame's glyphs follow
+;     the last frame's round the ring, so the glyphs on display are not
+;     rewritten until two frames together need more than 106 ("torn").
+;     The help page is shown before flying; Q puts the character set back
+;     (unpacked from the stock ROM, or SYNTON's own font).
+;   * Maths is 7-bit: quarter-square tables built at start (a*b =
+;     sq(a+b) - sq(a-b)), 1.0 = 64 in the rotation matrix, model
+;     coordinates within +-63. The matrix and the camera vector are
+;     patched into the multiply routines (XFORM2, FDOT) once per ship;
+;     a vertex and its mirror image (-x, y, z) share the products.
+;   * Projection: Z is normalised to 128-255 and its reciprocal read from
+;     a table; x and y are one 8x8 multiply each.
 ;   * Hidden lines as in Farhaul: a face is visible when the camera,
 ;     taken into the ship's own frame, is in front of the face's plane;
 ;     an edge is drawn when either of its faces is visible. Only vertices
 ;     of visible edges are transformed.
 ;   * No clipping yet: an edge with an end off the window is not drawn.
 ;
-; Keys: 1-4 scene, D single/double buffering, Q back to Forth.
-; Screen: frames per second (rendered frames in the last 50 ticks of
-; the 50 Hz interrupt), glyphs needed, cells lost when the pool ran out.
+; Keys: 1-4 scene, Q back to Forth.
+; Status: frames per second (frames drawn in the last 50 ticks of the
+; 50 Hz interrupt), glyphs needed, glyphs torn, cells lost.
 ;
 ; Entry and exit follow ROGACE (rog/rogace.asm): LOAD FHSPIKE, then
 ; FHSPIKE, which is : FHSPIKE <START> CALL ; and the code is the body of
@@ -35,6 +38,7 @@
 ; ===========================================================================
 
 SCR     EQU $2400               ; screen, video-priority mirror (no snow)
+SCRDOWN EQU $0400               ; SCR - SCRC
 SCRC    EQU $2000               ; screen, CPU-priority mirror
 CHR     EQU $2C00               ; character RAM, video-priority mirror
 WINX    EQU 4                   ; window: 24 x 12 cells at column 4, row 2
@@ -87,6 +91,7 @@ START:  LD A,I                  ; I, and P/V = IFF2
         LD DE,SCRSV
         LD BC,768
         LDIR
+        CALL MKTAB
         ; IM 2 with our own tick counter
         LD HL,ISRSRC
         LD DE,ISRAT
@@ -100,13 +105,13 @@ START:  LD A,I                  ; I, and P/V = IFF2
         LD A,VECTAB/256
         LD I,A
         IM 2
-        ; lists and pools
         LD HL,LISTA
         LD (NEWLP),HL
         LD HL,LISTB
         LD (OLDLP),HL
-        LD A,2
-        LD (MODE),A
+        LD HL,POOL
+        LD (POOLPTR),HL
+        CALL HELP               ; full character set until a key
         CALL CLS
         CALL STATIC
         LD A,1
@@ -146,62 +151,19 @@ MAIN2:  LD HL,(TICKS)
 DOKEY:  CP '1'
         RET C
         CP '5'
-        JR NC,DK1
+        JR NC,DK2
         SUB '0'
         JP SETSCENE
-DK1:    CP 'd'
-        JR NZ,DK2
-        LD A,(MODE)
-        XOR 3                   ; 1 <-> 2
-        LD (MODE),A
-        JP SHOWMODE
 DK2:    CP 'q'
         RET NZ
         ; fall into EXIT
 
 ; ---------------------------------------------------------------------------
-; EXIT: put back the block glyphs, blank $60-$7F, restore the screen,
-; registers, IM 1 and the interrupt state, and return with JP (IY).
+; EXIT: put the character set back, restore the screen, registers, IM 1
+; and the interrupt state, and return with JP (IY).
 EXIT:   DI
         CALL WAITKEY
-        LD DE,CHR
-        LD C,0
-EX1:    LD A,C
-        AND 7
-        LD B,0
-        BIT 0,A
-        JR Z,EX2
-        LD B,$0F
-EX2:    BIT 1,A
-        JR Z,EX3
-        LD A,B
-        OR $F0
-        LD B,A
-EX3:    LD A,C
-        AND 4
-        JR Z,EX4
-        LD A,$0F
-EX4:    LD H,A                  ; bottom half
-        LD L,B                  ; top half
-        LD B,4
-EX5:    LD A,L
-        LD (DE),A
-        INC DE
-        DJNZ EX5
-        LD B,4
-EX6:    LD A,H
-        LD (DE),A
-        INC DE
-        DJNZ EX6
-        INC C
-        LD A,C
-        CP 32
-        JR C,EX1
-        LD HL,CHR+$60*8
-        LD B,0
-EX7:    LD (HL),0
-        INC HL
-        DJNZ EX7
+        CALL FONTBACK
         LD HL,SCRSV
         LD DE,SCRC
         LD BC,768
@@ -228,6 +190,157 @@ EX7:    LD (HL),0
         EI
 EX8:    JP (IY)
 
+; FONTBACK: codes $00-$1F get the block patterns (PLOT uses $10-$17);
+; $20-$7F come from the stock ROM's packed font when this is the stock
+; ROM (the same unpacking its start-up does), else from SYNTON's font.
+FONTBACK:
+        LD DE,CHR
+        LD C,0
+FB1:    LD A,C
+        AND 7
+        LD B,0
+        BIT 0,A
+        JR Z,FB2
+        LD B,$0F
+FB2:    BIT 1,A
+        JR Z,FB3
+        LD A,B
+        OR $F0
+        LD B,A
+FB3:    LD A,C
+        AND 4
+        JR Z,FB4
+        LD A,$0F
+FB4:    LD H,A                  ; bottom half
+        LD L,B                  ; top half
+        LD B,4
+FB5:    LD A,L
+        LD (DE),A
+        INC DE
+        DJNZ FB5
+        LD B,4
+FB6:    LD A,H
+        LD (DE),A
+        INC DE
+        DJNZ FB6
+        INC C
+        LD A,C
+        CP 32
+        JR C,FB1
+        LD HL,STOCKSIG          ; is this the stock ROM?
+        LD DE,$0071
+        LD B,6
+FB7:    LD A,(DE)
+        CP (HL)
+        JR NZ,FBSYN
+        INC HL
+        INC DE
+        DJNZ FB7
+        LD HL,$1FFB             ; stock: the (c) glyph, then 95 packed
+        LD DE,CHR+$3FF          ; glyphs of 7 rows ($40-$5F: 6 rows
+        LD BC,8                 ; and a blank last row), each with a
+        LDDR                    ; blank top row added
+        EX DE,HL
+        LD A,$5F
+FB8:    LD C,7
+        BIT 5,A
+        JR Z,FB9
+        LD (HL),B
+        DEC HL
+        DEC C
+FB9:    EX DE,HL
+        LDDR
+        EX DE,HL
+        LD (HL),B
+        DEC HL
+        DEC A
+        JR NZ,FB8
+        RET
+FBSYN:  LD HL,SFONT
+        LD DE,CHR+$100
+        LD BC,96*8
+        LDIR
+        RET
+STOCKSIG: DB $21,$FB,$1F,$01,$08,$00
+
+; MKTAB: the square tables. USQ (lo page pair USQL, hi pair USQH):
+; usq(i) = i*i/4 for i = 0-511. SQL/SQH: sq of the signed byte index,
+; NSQL/NSQH: its negative.
+MKTAB:  LD DE,0                 ; q
+        LD BC,0                 ; i
+MT1:    LD HL,USQL
+        ADD HL,BC
+        LD (HL),E
+        INC H
+        INC H
+        LD (HL),D
+        LD H,B
+        LD L,C
+        INC HL
+        SRL H
+        RR L                    ; (i+1)/2
+        ADD HL,DE
+        EX DE,HL
+        INC BC
+        LD A,B
+        CP 2
+        JR NZ,MT1
+        LD C,0
+MT2:    LD A,C
+        BIT 7,A
+        JR Z,MT3
+        NEG
+MT3:    LD L,A
+        LD H,USQL/256
+        LD E,(HL)
+        INC H
+        INC H
+        LD D,(HL)
+        LD H,SQL/256
+        LD L,C
+        LD (HL),E
+        INC H
+        LD (HL),D
+        XOR A
+        SUB E
+        LD E,A
+        SBC A,A
+        SUB D
+        LD D,A
+        INC H
+        LD (HL),E
+        INC H
+        LD (HL),D
+        INC C
+        JR NZ,MT2
+        RET
+
+; HELP: the key page, in the full character set; waits for a key
+HELP:   CALL CLS
+        LD HL,T_HELP
+        LD DE,SCR+2*32+0
+HL1:    LD A,(HL)
+        INC HL
+        OR A
+        JR Z,HL3
+        CP 10
+        JR NZ,HL2
+        LD A,E                  ; next line
+        AND $E0
+        ADD A,32
+        LD E,A
+        JR NC,HL1
+        INC D
+        JR HL1
+HL2:    LD (DE),A
+        INC DE
+        JR HL1
+HL3:    CALL WAITKEY            ; the ENTER of FHSPIKE
+HL4:    CALL GETK
+        OR A
+        JR Z,HL4
+        JP WAITKEY
+
 ; the interrupt routine, copied to ISRAT
 ISRSRC: PUSH HL
         LD HL,(TICKS)
@@ -242,6 +355,11 @@ ISRLEN  EQU $-ISRSRC
 ; SETSCENE: A = 1-4
 SETSCENE:
         LD (SCENE),A
+        LD HL,0
+        LD (MAXGA),HL
+        XOR A
+        LD (TORNA),A
+        LD A,(SCENE)
         LD HL,OBJS
         LD (HL),0
         LD DE,OBJS+1
@@ -306,12 +424,11 @@ SS4:    POP HL
         DJNZ SS1
         ; status lines
         LD A,(SCENE)
-        LD DE,SCR+16*32+7
+        LD DE,SCR+16*32+4
         CALL PR3
         LD A,(NSHIPS)
-        LD DE,SCR+16*32+21
-        CALL PR3
-        RET
+        LD DE,SCR+16*32+15
+        JP PR3
 
 ; ---------------------------------------------------------------------------
 ; FRAME: move, draw every ship into the bitmap, compose glyphs, flip
@@ -367,6 +484,13 @@ OBJDRAW:
         ADD HL,DE
         ADD HL,DE
         LD (EDGES),HL
+        LD A,(NE)
+        LD E,A
+        ADD HL,DE
+        ADD HL,DE
+        ADD HL,DE
+        ADD HL,DE
+        LD (MIRR),HL
         CALL CAMOBJ
         CALL FACEVIS
         LD HL,VF
@@ -407,62 +531,69 @@ ROTPAIRX:                       ; BC, DE = offsets of U, V in IX's record
         POP HL
         ADD HL,BC               ; HL = &U
 ; U' = U - U/2048 + V/32,  V' = V - V/2048 - U/32  (one 1/32 rad step)
+; HL = &U, DE = &V (3 words each)
 ROTPAIR:
         LD B,3
 RP1:    PUSH BC
-        LD (PU),HL
-        LD (PV),DE
-        LD A,(HL)
+        PUSH DE                 ; &V
+        PUSH HL                 ; &U
+        LD C,(HL)
         INC HL
-        LD H,(HL)
-        LD L,A
-        LD (RU),HL
+        LD B,(HL)               ; BC = U
         EX DE,HL
-        LD A,(HL)
+        LD E,(HL)
         INC HL
-        LD H,(HL)
-        LD L,A
-        LD (RV),HL
-        CALL ASR5               ; V/32
-        LD DE,(RU)
-        ADD HL,DE
-        PUSH HL
-        LD HL,(RU)
-        CALL ASR11
-        EX DE,HL
-        POP HL
-        OR A
-        SBC HL,DE
+        LD D,(HL)               ; DE = V
+        ; U' = U + V/32 - U/2048
+        LD H,D
+        LD L,E
+        CALL ASR5
+        ADD HL,BC
+        LD A,B                  ; U/2048: high byte / 8, sign-extended
+        SRA A
+        SRA A
+        SRA A
+        CALL SUBA
         LD (NU),HL
-        LD HL,(RU)
-        CALL ASR5               ; U/32
-        EX DE,HL
-        LD HL,(RV)
+        ; V' = V - U/32 - V/2048
+        LD H,B
+        LD L,C
+        CALL ASR5
+        EX DE,HL                ; DE = U/32, HL = V
+        LD A,H
         OR A
         SBC HL,DE
-        PUSH HL
-        LD HL,(RV)
-        CALL ASR11
-        EX DE,HL
-        POP HL
-        OR A
-        SBC HL,DE               ; V'
-        EX DE,HL
-        LD HL,(PV)
+        SRA A
+        SRA A
+        SRA A
+        CALL SUBA
+        EX DE,HL                ; DE = V'
+        POP HL                  ; &U
+        LD BC,(NU)
+        LD (HL),C
+        INC HL
+        LD (HL),B
+        INC HL
+        EX (SP),HL              ; &V on top... swap: HL = &V
         LD (HL),E
         INC HL
         LD (HL),D
         INC HL
-        PUSH HL
-        LD DE,(NU)
-        LD HL,(PU)
-        LD (HL),E
-        INC HL
-        LD (HL),D
-        INC HL
-        POP DE
+        EX DE,HL                ; DE = next V
+        POP HL                  ; next U
         POP BC
         DJNZ RP1
+        RET
+
+; SUBA: HL = HL - A (A signed)
+SUBA:   PUSH BC
+        LD C,A
+        RLA
+        SBC A,A
+        LD B,A
+        OR A
+        SBC HL,BC
+        POP BC
         RET
 
 ASR11:  LD L,H
@@ -486,71 +617,21 @@ ASR3:   SRA H
         JR ASR2
 
 ; ---------------------------------------------------------------------------
-; MKMAT: MAT7 (rows: camera x, y, z; columns: side, roof, nose) and its
-; transpose MAT7T, each entry the 1.14 value rounded to 1.0 = 64, -64..63
-MKMAT:  LD HL,MOFF
-        LD DE,MAT7
-        LD B,9
-MK1:    PUSH BC
-        PUSH HL
-        PUSH DE
-        LD C,(HL)
-        LD B,0
-        PUSH IX
-        POP HL
-        ADD HL,BC
-        LD A,(HL)
-        INC HL
-        LD H,(HL)
-        LD L,A
-        LD DE,128
+; CVT7: HL = 1.14 axis component -> A = rounded to 1.0 = 64, -64..63
+; (MKMAT, in models.asm, calls it for each of the nine)
+CVT7:   LD DE,128
         ADD HL,DE
         LD A,H
         BIT 7,A
-        JR NZ,MK2
+        JR NZ,CV1
         CP 64
-        JR C,MK3
+        RET C
         LD A,63
-        JR MK3
-MK2:    CP $C0
-        JR NC,MK3
-        LD A,$C0
-MK3:    POP DE
-        LD (DE),A
-        INC DE
-        POP HL
-        INC HL
-        POP BC
-        DJNZ MK1
-        ; transpose
-        LD HL,MAT7
-        LD DE,MAT7T
-        LD C,3
-MK4:    LD A,(HL)
-        LD (DE),A
-        INC DE
-        INC HL
-        INC HL
-        INC HL
-        LD A,(HL)
-        LD (DE),A
-        INC DE
-        INC HL
-        INC HL
-        INC HL
-        LD A,(HL)
-        LD (DE),A
-        INC DE
-        LD A,L
-        SUB 5
-        LD L,A
-        JR NC,MK5
-        DEC H
-MK5:    DEC C
-        JR NZ,MK4
         RET
-
-MOFF:   DB O_S,O_R,O_N,O_S+2,O_R+2,O_N+2,O_S+4,O_R+4,O_N+4
+CV1:    CP $C0
+        RET NC
+        LD A,$C0
+        RET
 
 ; ---------------------------------------------------------------------------
 ; QMUL: A, C in -64..63 -> DE = A*C (clobbers A, B, HL; keeps C)
@@ -685,6 +766,27 @@ CAMOBJ: ; s: shifts until |PX| | |PY| | |PZ| <= 63
         ADD A,B
         SUB 9
         LD (KSH),A
+        LD HL,C7                ; patch the camera into FDOT
+        LD DE,FPATCH
+        LD B,3
+CMP1:   LD C,(HL)
+        INC HL
+        PUSH HL
+        EX DE,HL
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC HL
+        LD A,C
+        LD (DE),A
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC HL
+        LD (DE),A
+        EX DE,HL
+        POP HL
+        DJNZ CMP1
         RET
 
 ; SHCOUNT: HL (non-negative) -> A = right shifts until HL <= 63
@@ -746,8 +848,11 @@ FACEVIS:
         LD B,A
         LD C,0
 FV1:    PUSH BC
-        LD HL,C7
-        CALL DOT3
+        LD C,(IY+0)
+        LD B,(IY+1)
+        LD A,(IY+2)
+        LD (VZB),A
+        CALL FDOT
         LD (DOTV),HL
         LD L,(IY+3)
         LD H,(IY+4)
@@ -817,35 +922,47 @@ EDGESDRAW:
         LD HL,(EDGES)
         LD A,(NE)
         LD B,A
-ED1:    PUSH BC
-        LD A,(HL)
-        LD (EV1),A
+ED1:    LD E,(HL)               ; v1
         INC HL
-        LD A,(HL)
-        LD (EV2),A
+        LD D,(HL)               ; v2
         INC HL
-        LD E,(HL)
+        LD C,(HL)               ; f1
         INC HL
-        LD D,(HL)
+        LD A,(HL)               ; f2
         INC HL
         PUSH HL
+        PUSH BC
         LD H,VPG/256
-        LD L,E
+        LD L,A
         LD A,(HL)
-        LD L,D
+        LD L,C
         OR (HL)
-        JR Z,ED9
-        LD A,(EV1)
+        JR Z,ED9                ; neither face visible
+        LD (EV1),DE             ; EV1 = v1, EV2 = v2
+        LD A,E
+        ADD A,32
+        LD L,A
+        LD A,(HL)
+        OR A
+        JR NZ,ED2
+        LD A,E
         CALL PROJV
+ED2:    LD H,VPG/256
+        LD A,(EV2)
+        ADD A,32
+        LD L,A
+        LD A,(HL)
+        OR A
+        JR NZ,ED3
         LD A,(EV2)
         CALL PROJV
         LD H,VPG/256
-        LD A,(EV1)
+ED3:    LD A,(EV1)
         ADD A,32
         LD L,A
         LD A,(HL)
         DEC A
-        JR NZ,ED9
+        JR NZ,ED9               ; an end is off the window
         LD A,(EV2)
         ADD A,32
         LD L,A
@@ -857,28 +974,20 @@ ED1:    PUSH BC
         LD L,A
         LD A,(HL)
         LD (LX0),A
-        LD C,A
-        LD A,L
-        ADD A,32
-        LD L,A
+        SET 5,L                 ; +32: VYS
         LD A,(HL)
         LD (LY0),A
-        CALL BBPT
         LD A,(EV2)
         ADD A,64
         LD L,A
         LD A,(HL)
         LD (LX1),A
-        LD C,A
-        LD A,L
-        ADD A,32
-        LD L,A
+        SET 5,L
         LD A,(HL)
         LD (LY1),A
-        CALL BBPT
         CALL LINE
-ED9:    POP HL
-        POP BC
+ED9:    POP BC
+        POP HL
         DJNZ ED1
         RET
 
@@ -923,35 +1032,76 @@ PROJV:  LD (CV),A
         ADD HL,DE
         LD DE,(VERTS)
         ADD HL,DE
-        PUSH HL
-        POP IY
-        LD HL,MAT7
-        CALL DOT3
-        CALL ASR3
-        LD E,(IX+O_PX)
-        LD D,(IX+O_PX+1)
+        LD C,(HL)
+        INC HL
+        LD B,(HL)
+        INC HL
+        LD A,(HL)
+        LD (VZB),A
+        ; a mirror partner (-x, y, z) not done yet shares the products
+        LD A,(CV)
+        LD E,A
+        LD D,0
+        LD HL,(MIRR)
         ADD HL,DE
-        LD (CXW),HL
-        LD HL,MAT7+3
-        CALL DOT3
-        CALL ASR3
-        LD E,(IX+O_PY)
-        LD D,(IX+O_PY+1)
-        ADD HL,DE
-        LD (CYW),HL
-        LD HL,MAT7+6
-        CALL DOT3
-        CALL ASR3
-        LD E,(IX+O_PZ)
-        LD D,(IX+O_PZ+1)
-        ADD HL,DE
-        LD (CZW),HL
+        LD A,(HL)
+        CP 255
+        JR Z,PJ1
+        LD (CM),A
+        ADD A,32
+        LD L,A
+        LD H,VPG/256
+        LD A,(HL)
+        OR A
+        JR NZ,PJ1
+        LD (HL),2
+        CALL XFORM2
+        CALL PROJC
+        LD HL,CXW2
+        LD DE,CXW
+        LD BC,6
+        LDIR
+        LD A,(CM)
+        LD (CV),A
+        JR PROJC
+PJ1:    CALL XFORM2            ; no partner to share with
+; PROJC: project CXW, CYW, CZW for vertex CV
+PROJC:  LD HL,(CZW)
         BIT 7,H
         RET NZ
         LD DE,NEAR
         OR A
         SBC HL,DE
         RET C
+        ADD HL,DE
+        ; Z = zm * 2^e with zm in 128-255 (e = -1 for Z < 128)
+        LD B,0
+        LD A,H
+        OR A
+        JR NZ,PJ2
+        LD A,L
+        CP 128
+        JR NC,PJ3
+        ADD A,A
+        LD L,A
+        LD B,$FF
+        JR PJ3
+PJ2:    INC B
+        SRL H
+        RR L
+        LD A,H
+        OR A
+        JR NZ,PJ2
+PJ3:    LD A,B
+        LD (ZE),A
+        LD A,L
+        SUB 128
+        LD E,A
+        LD D,0
+        LD HL,RTAB
+        ADD HL,DE
+        LD A,(HL)
+        LD (RTV),A
         LD HL,(CXW)
         CALL PQ
         RET C
@@ -980,6 +1130,7 @@ PV2:    LD (SXV),A
         JR PV4
 PV3:    ADD A,C
 PV4:    LD B,A
+        LD (SYV),A
         LD H,VPG/256
         LD A,(CV)
         ADD A,96
@@ -995,45 +1146,59 @@ PV4:    LD B,A
         SUB 32
         LD L,A
         LD (HL),1
-        RET
+        LD A,(SXV)              ; widen the frame's box
+        LD C,A
+        LD A,(SYV)
+        JP BBPT
 
-; PQ: HL = signed coordinate -> A = |HL|*128/Z, carry if too far out;
-; SGN = the coordinate's high byte
+; PQ: HL = signed coordinate -> A = |HL| * 128 / Z, carry if too far
+; out; SGN = the coordinate's high byte. Uses ZE and RTV from PROJV:
+; |HL| >> ZE (<< 1 when ZE = -1), times RTV, high byte.
 PQ:     LD A,H
         LD (SGN),A
         CALL ABSHL
-        LD A,L
-        RRCA
-        AND $80
-        LD C,A
-        SRL H
-        RR L
-        LD DE,(CZW)
+        LD A,(ZE)
         OR A
-        SBC HL,DE
-        JR NC,PQ9
-        ADD HL,DE
-        LD A,C
-        CALL DIV8
+        JR Z,PQ3
+        JP M,PQ2
+        LD B,A
+PQ1:    SRL H
+        RR L
+        DJNZ PQ1
+        JR PQ3
+PQ2:    ADD HL,HL
+PQ3:    LD A,H
+        OR A
+        JR NZ,PQ9
+        LD A,(RTV)
+        LD C,A
+        LD A,L
+; UMULH: A, C unsigned -> A = (A * C) / 256
+        LD B,A
+        ADD A,C
+        LD L,A
+        LD A,USQL/256
+        ADC A,0
+        LD H,A
+        LD E,(HL)
+        INC H
+        INC H
+        LD D,(HL)
+        LD A,B
+        SUB C
+        JR NC,PQ4
+        NEG
+PQ4:    LD L,A
+        LD H,USQL/256
+        LD A,E
+        SUB (HL)
+        INC H
+        INC H
+        LD A,D
+        SBC A,(HL)
         OR A
         RET
 PQ9:    SCF
-        RET
-
-; DIV8: HL:A / DE with HL < DE -> A = quotient
-DIV8:   LD B,8
-D8L:    ADD A,A
-        ADC HL,HL
-        JR C,D8S
-        SBC HL,DE
-        JR NC,D8Q
-        ADD HL,DE
-        DJNZ D8L
-        RET
-D8S:    OR A
-        SBC HL,DE
-D8Q:    INC A
-        DJNZ D8L
         RET
 
 ; ---------------------------------------------------------------------------
@@ -1060,38 +1225,49 @@ LN2:    LD (ADY),A
         LD E,A
         LD A,(ADX)
         CP E
-        JR C,YMAJ               ; adx < ady
-        ; x-major from (x0,y0)
+        JP C,YMAJ               ; adx < ady
+        ; x-major from (x0,y0); pixels gather in D and are written a
+        ; byte at a time
         CALL PIXADDR
+        LD A,(DYS)
+        BIT 7,A
         LD A,(ADY)
-        LD D,A
+        JR NZ,LN3
+        LD (XDP1+1),A
         LD A,(ADX)
-        LD E,A
-        SRL A
-        LD IYL,A
-        LD B,E
+        LD (XDP2+1),A
+        LD (XDP3+1),A
+        JR LN4
+LN3:    LD (XUP1+1),A
+        LD A,(ADX)
+        LD (XUP2+1),A
+        LD (XUP3+1),A
+LN4:    LD B,A
         INC B
+        SRL A
+        LD E,A
+        LD D,0
         LD A,(DYS)
         BIT 7,A
         JR NZ,XMU
 ; x right, y down
-XMD:    LD A,(HL)
+XMD:    LD A,D
         OR C
-        LD (HL),A
+        LD D,A
         RRC C
-        JR NC,XMD1
-        LD A,L
-        ADD A,8
-        LD L,A
-        JR NC,XMD1
-        INC H
-XMD1:   LD A,IYL
-        ADD A,D
+        JR C,XMDB
+XMD1:   LD A,E
+XDP1:   ADD A,0                 ; ady
         JR C,XMD2
-        CP E
+XDP2:   CP 0                    ; adx
         JR C,XMD3
-XMD2:   SUB E
-        LD IYL,A
+XMD2:
+XDP3:   SUB 0                   ; adx
+        LD E,A
+        LD A,D                  ; flush before the y step
+        OR (HL)
+        LD (HL),A
+        LD D,0
         LD A,L
         AND 7
         CP 7
@@ -1106,27 +1282,41 @@ XMD4:   LD A,L
         INC H
 XMD5:   DJNZ XMD
         RET
-XMD3:   LD IYL,A
+XMD3:   LD E,A
         DJNZ XMD
-        RET
-; x right, y up
-XMU:    LD A,(HL)
-        OR C
+        JR XFLUSH
+XMDB:   LD A,D                  ; byte boundary: flush, next cell
+        OR (HL)
         LD (HL),A
-        RRC C
-        JR NC,XMU1
+        LD D,0
         LD A,L
         ADD A,8
         LD L,A
-        JR NC,XMU1
+        JR NC,XMD1
         INC H
-XMU1:   LD A,IYL
-        ADD A,D
+        JR XMD1
+XFLUSH: LD A,D
+        OR (HL)
+        LD (HL),A
+        RET
+; x right, y up
+XMU:    LD A,D
+        OR C
+        LD D,A
+        RRC C
+        JR C,XMUB
+XMU1:   LD A,E
+XUP1:   ADD A,0
         JR C,XMU2
-        CP E
+XUP2:   CP 0
         JR C,XMU3
-XMU2:   SUB E
-        LD IYL,A
+XMU2:
+XUP3:   SUB 0
+        LD E,A
+        LD A,D
+        OR (HL)
+        LD (HL),A
+        LD D,0
         LD A,L
         AND 7
         JR Z,XMU4
@@ -1140,9 +1330,19 @@ XMU4:   LD A,L
         DEC H
 XMU5:   DJNZ XMU
         RET
-XMU3:   LD IYL,A
+XMU3:   LD E,A
         DJNZ XMU
-        RET
+        JR XFLUSH
+XMUB:   LD A,D
+        OR (HL)
+        LD (HL),A
+        LD D,0
+        LD A,L
+        ADD A,8
+        LD L,A
+        JR NC,XMU1
+        INC H
+        JR XMU1
 
 ; y-major: always step y down; start from the upper end
 YMAJ:   LD A,(DYS)
@@ -1153,9 +1353,19 @@ YMAJ:   LD A,(DYS)
         LD A,(LY1)
         LD (LY0),A
         CALL PIXADDR
+        LD A,(ADX)
+        LD (YLP1+1),A
+        LD A,(ADY)
+        LD (YLP2+1),A
+        LD (YLP3+1),A
         CALL YMSET
         JR YML
 YM1:    CALL PIXADDR
+        LD A,(ADX)
+        LD (YRP1+1),A
+        LD A,(ADY)
+        LD (YRP2+1),A
+        LD (YRP3+1),A
         CALL YMSET
 ; y down, x right
 YMR:    LD A,(HL)
@@ -1172,13 +1382,14 @@ YMR1:   LD A,L
         LD L,A
         JR NC,YMR2
         INC H
-YMR2:   LD A,IYL
-        ADD A,E
+YMR2:   LD A,E
+YRP1:   ADD A,0                 ; adx
         JR C,YMR3
-        CP D
+YRP2:   CP 0                    ; ady
         JR C,YMR4
-YMR3:   SUB D
-        LD IYL,A
+YMR3:
+YRP3:   SUB 0                   ; ady
+        LD E,A
         RRC C
         JR NC,YMR5
         LD A,L
@@ -1188,7 +1399,7 @@ YMR3:   SUB D
         INC H
 YMR5:   DJNZ YMR
         RET
-YMR4:   LD IYL,A
+YMR4:   LD E,A
         DJNZ YMR
         RET
 ; y down, x left
@@ -1206,13 +1417,14 @@ YML1:   LD A,L
         LD L,A
         JR NC,YML2
         INC H
-YML2:   LD A,IYL
-        ADD A,E
+YML2:   LD A,E
+YLP1:   ADD A,0
         JR C,YML3
-        CP D
+YLP2:   CP 0
         JR C,YML4
-YML3:   SUB D
-        LD IYL,A
+YML3:
+YLP3:   SUB 0
+        LD E,A
         RLC C
         JR NC,YML5
         LD A,L
@@ -1222,18 +1434,15 @@ YML3:   SUB D
         DEC H
 YML5:   DJNZ YML
         RET
-YML4:   LD IYL,A
+YML4:   LD E,A
         DJNZ YML
         RET
 
-YMSET:  LD A,(ADX)
-        LD E,A
-        LD A,(ADY)
-        LD D,A
+YMSET:  LD A,(ADY)
         LD B,A
         INC B
         SRL A
-        LD IYL,A
+        LD E,A
         RET
 
 ; PIXADDR: (LX0,LY0) -> HL = byte, C = bit mask
@@ -1272,25 +1481,12 @@ PA2:    LD C,A
         RET
 
 ; ---------------------------------------------------------------------------
-; COMPOSE: give each non-empty cell in the frame's box a glyph from the
-; pool, copy its bitmap into the character RAM and clear it
+; COMPOSE: give each non-empty cell in the frame's box the next glyph
+; round the ring, copy its bitmap into the character RAM and clear it
 COMPOSE:
         XOR A
         LD (NEWCNT),A
         LD (LOSTF),A
-        LD A,(MODE)             ; pick the pool
-        CP 1
-        LD HL,POOLA
-        LD A,64
-        JR Z,CO0
-        LD A,(FRAMENO)
-        RRA
-        LD HL,POOLA
-        JR NC,CO00
-        LD HL,POOLB
-CO00:   LD A,32
-CO0:    LD (POOLP),HL
-        LD (POOLN),A
         LD A,(BBX1)
         LD HL,BBX0
         CP (HL)
@@ -1322,6 +1518,9 @@ CO0:    LD (POOLP),HL
         RRCA
         AND $1F
         LD (CY1),A
+        LD IX,(NEWLP)           ; IX: list of (screen address, glyph)
+        LD IY,(POOLPTR)         ; IY: the ring
+        LD C,POOLSZ             ; C: glyphs left this frame
 CO1:    LD A,(CY)               ; one row of cells
         ADD A,A
         LD L,A
@@ -1376,96 +1575,110 @@ CO2:    LD A,(HL)
         JR Z,CO3
         AND $F8
         LD L,A
-        CALL TAKE
-        JR CO4
-CO3:    AND $F8
+        LD A,C
+        OR A
+        JR Z,COLOST
+        DEC C
+        PUSH DE
+        LD (IX+0),E
+        LD (IX+1),D
+        LD A,(IY+0)             ; the next glyph round the ring
+        LD (IX+2),A
+        INC IX
+        INC IX
+        INC IX
+        INC IY
+        RLCA                    ; DE = CHR + glyph * 8
+        RLCA
+        RLCA
+        LD E,A
+        AND 7
+        ADD A,CHR/256
+        LD D,A
+        LD A,E
+        AND $F8
+        LD E,A
+        PUSH BC
+        LDI
+        LDI
+        LDI
+        LDI
+        LDI
+        LDI
+        LDI
+        LDI
+        POP BC
+        LD A,L                  ; back to the cell (LDI may have
+        SUB 8                   ; crossed a page) and clear it
         LD L,A
-CO4:    LD A,L
+        JR NC,CO6
+        DEC H
+CO6:    XOR A
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        POP DE
+        LD A,IYL                ; wrap the ring
+        CP POOLEND%256
+        JR NZ,CO3
+        LD IY,POOL
+        JR CO3
+COLOST: XOR A                   ; out of glyphs: clear and count
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        INC L
+        LD (HL),A
+        LD A,(LOSTF)
+        INC A
+        LD (LOSTF),A
+CO3:    LD A,L
+        AND $F8
         ADD A,8
         LD L,A
         JR NC,CO5
         INC H
 CO5:    INC DE
-        DJNZ CO2
+        DEC B
+        JP NZ,CO2
         LD A,(CY1)
         LD HL,CY
         CP (HL)
-        RET Z
+        JR Z,CO9
         INC (HL)
-        JR CO1
-
-; TAKE: HL = cell (8-aligned), DE = its screen address
-TAKE:   PUSH BC
-        PUSH DE
-        LD A,(NEWCNT)
-        LD C,A
-        LD B,0
-        LD A,(POOLN)
-        CP C
-        JR Z,TKLOST
-        PUSH HL
-        LD HL,(POOLP)
-        ADD HL,BC
-        LD A,(HL)
-        LD (TG),A
-        LD HL,(NEWLP)
-        ADD HL,BC
-        ADD HL,BC
-        ADD HL,BC
-        POP BC                  ; BC = cell
-        POP DE                  ; DE = screen address
-        LD (HL),E
-        INC HL
-        LD (HL),D
-        INC HL
-        LD A,(TG)
-        LD (HL),A
-        PUSH DE
-        LD H,B
-        LD L,C
-        LD A,(NEWCNT)
-        INC A
+        JP CO1
+CO9:    LD A,POOLSZ
+        SUB C
         LD (NEWCNT),A
-        LD A,(TG)
-        LD E,A
-        LD D,0
-        EX DE,HL
-        ADD HL,HL
-        ADD HL,HL
-        ADD HL,HL
-        LD BC,CHR
-        ADD HL,BC
-        EX DE,HL                ; DE = glyph, HL = cell
-        LD B,8
-TK1:    LD A,(HL)
-        LD (DE),A
-        LD (HL),0
-        INC L
-        INC DE
-        DJNZ TK1
-        LD A,L
-        SUB 8
-        LD L,A
-        POP DE
-        POP BC
-        RET
-TKLOST: LD B,8
-TK2:    LD (HL),0
-        INC L
-        DJNZ TK2
-        LD A,L
-        SUB 8
-        LD L,A
-        LD A,(LOSTF)
-        INC A
-        LD (LOSTF),A
-        POP DE
-        POP BC
+        LD (POOLPTR),IY
         RET
 
-; FLIP: blank last frame's cells, show this frame's, swap the lists
-FLIP:   LD HL,(OLDLP)
-        LD A,(OLDCNT)
+; FLIP: show this frame's cells, then blank the last frame's cells that
+; still hold their old glyph, and swap the lists
+FLIP:   LD HL,(NEWLP)
+        LD A,(NEWCNT)
         OR A
         JR Z,FL2
         LD B,A
@@ -1473,37 +1686,63 @@ FL1:    LD E,(HL)
         INC HL
         LD D,(HL)
         INC HL
+        LD A,(HL)
         INC HL
-        LD A,' '
         LD (DE),A
         DJNZ FL1
-FL2:    LD HL,(NEWLP)
-        LD A,(NEWCNT)
+FL2:    LD HL,(OLDLP)
+        LD A,(OLDCNT)
         OR A
         JR Z,FL4
         LD B,A
 FL3:    LD E,(HL)
         INC HL
-        LD D,(HL)
-        INC HL
         LD A,(HL)
+        SUB SCRDOWN/256         ; read through the CPU-priority mirror
+        LD D,A
         INC HL
+        LD A,(DE)
+        CP (HL)
+        INC HL
+        JR NZ,FL3N
+        LD A,D
+        ADD A,SCRDOWN/256
+        LD D,A
+        LD A,' '
         LD (DE),A
-        DJNZ FL3
-FL4:    LD HL,(OLDLP)
+FL3N:   DJNZ FL3
+FL4:    ; stats: demand, torn (both frames' glyphs past the ring), lost;
+        ; each kept per second (shown) and per scene (for measure.py)
+        LD A,(NEWCNT)
+        LD HL,LOSTF
+        ADD A,(HL)
+        LD HL,MAXG
+        CALL MAX2
+        LD A,(LOSTF)
+        LD HL,LOSTM
+        CALL MAX2
+        LD A,(OLDCNT)
+        LD HL,NEWCNT
+        ADD A,(HL)
+        SUB POOLSZ
+        JR C,FL7
+        LD HL,TORNM
+        CALL MAX2
+FL7:    LD HL,(OLDLP)
         LD DE,(NEWLP)
         LD (OLDLP),DE
         LD (NEWLP),HL
         LD A,(NEWCNT)
         LD (OLDCNT),A
-        LD HL,LOSTF             ; demand = glyphs given + cells lost
-        ADD A,(HL)
-        LD HL,MAXG
-        CP (HL)
-        JR C,FL5
+        RET
+
+; MAX2: (HL) = max((HL), A), and the same for the per-scene copy at HL+3
+MAX2:   CP (HL)
+        JR C,MX1
         LD (HL),A
-FL5:    LD A,(LOSTF)
-        LD HL,LOSTM
+MX1:    INC HL
+        INC HL
+        INC HL
         CP (HL)
         RET C
         LD (HL),A
@@ -1521,10 +1760,7 @@ CLS1:   LD (HL),' '
         JR NZ,CLS1
         RET
 
-STATIC: LD HL,T_TITLE
-        LD DE,SCR+0*32+0
-        CALL PRSTR
-        ; frame of inverse spaces around the window
+STATIC: ; frame of inverse spaces around the window
         LD HL,SCR+(WINY-1)*32+WINX-1
         LD B,WINW+2
 ST1:    LD (HL),$A0
@@ -1549,7 +1785,7 @@ ST4:    LD (HL),$A0
         POP HL
         ADD HL,DE
         DJNZ ST3
-        LD HL,T_L1
+        LD HL,T_L1              ; only space, digits and CFGLNOPRSTY
         LD DE,SCR+16*32+1
         CALL PRSTR
         LD HL,T_L2
@@ -1557,35 +1793,25 @@ ST4:    LD (HL),$A0
         CALL PRSTR
         LD HL,T_L3
         LD DE,SCR+18*32+1
-        CALL PRSTR
-        LD HL,T_L5
-        LD DE,SCR+21*32+1
-        CALL PRSTR
-        LD HL,T_L6
-        LD DE,SCR+22*32+1
-        CALL PRSTR
-SHOWMODE:
-        LD A,(MODE)
-        CP 1
-        LD HL,T_DBL
-        JR NZ,SM1
-        LD HL,T_SGL
-SM1:    LD DE,SCR+19*32+1
         JP PRSTR
 
 STATS:  LD A,(FCNT)
         LD DE,SCR+17*32+5
         CALL PR3
         LD A,(MAXG)
-        LD DE,SCR+18*32+8
+        LD DE,SCR+18*32+5
+        CALL PR3
+        LD A,(TORNM)
+        LD DE,SCR+18*32+14
         CALL PR3
         LD A,(LOSTM)
-        LD DE,SCR+18*32+18
+        LD DE,SCR+18*32+23
         CALL PR3
         XOR A
         LD (FCNT),A
         LD (MAXG),A
         LD (LOSTM),A
+        LD (TORNM),A
         RET
 
 PRSTR:  LD A,(HL)
@@ -1684,19 +1910,23 @@ KTAB:   DB 0,0,'z','x','c'
         DB ' ','m','n','b','v'
 
 ; ---------------------------------------------------------------------------
-T_TITLE: DB "FARHAUL ON THE ACE: ENGINE SPIKE",0
-T_L1:   DB "SCENE         SHIPS",0
-T_L2:   DB "FPS     (FRAMES IN 1 SECOND)",0
-T_L3:   DB "GLYPHS      LOST",0
-T_L5:   DB "1-4 SCENE   D BUFFERING",0
-T_L6:   DB "Q BACK TO FORTH",0
-T_DBL:  DB "DOUBLE BUFFERED, 2 X 32 GLYPHS",0
-T_SGL:  DB "SINGLE BUFFERED, 64 GLYPHS    ",0
-
-POOLA:  DB 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-        DB 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
-POOLB:  DB 96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111
-        DB 112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127
+T_L1:   DB "SC          N",0
+T_L2:   DB "FPS",0
+T_L3:   DB "GLY      TORN     LOST",0
+T_HELP: DB "  FARHAUL ON THE JUPITER ACE",10
+        DB "     ENGINE TEST, STAGE 1",10,10
+        DB " 1  ONE SHIP, FAR",10
+        DB " 2  ONE SHIP, NEAR",10
+        DB " 3  THREE SHIPS",10
+        DB " 4  FIVE SHIPS",10
+        DB " Q  BACK TO FORTH",10,10
+        DB " WHILE FLYING THE SCREEN SHOWS:",10
+        DB " SC    SCENE     N   SHIPS",10
+        DB " FPS   FRAMES DRAWN IN A SECOND",10
+        DB " GLY   GLYPHS THE FRAME NEEDED",10
+        DB " TORN  SHOWN GLYPHS REWRITTEN",10
+        DB " LOST  CELLS LEFT OUT",10,10
+        DB "      PRESS A KEY TO START",0
 
 ROWTAB: DW BUF+0*192,BUF+1*192,BUF+2*192,BUF+3*192
         DW BUF+4*192,BUF+5*192,BUF+6*192,BUF+7*192
@@ -1738,16 +1968,21 @@ TAPEEND:
 ; ---------------------------------------------------------------------------
 ; RAM past the tape image, cleared by START
         ALIGN 256
+USQL:   DS 1024                 ; USQL, USQH = USQL+512
+SQL:    DS 1024                 ; SQL, SQH, NSQL, NSQH pages
 VPG:    DS 128                  ; VIS +0, VF +32, VXS +64, VYS +96
 VF      EQU VPG+32
 TICKS:  DS 2
 TMARK:  DS 2
 FRAMENO: DS 2
 FCNT:   DS 1
-MAXG:   DS 1
-LOSTM:  DS 1
+MAXG:   DS 1                    ; per second: MAXG, LOSTM, TORNM;
+LOSTM:  DS 1                    ; per scene, 3 bytes on: MAXGA, LOSTA,
+TORNM:  DS 1                    ; TORNA (see MAX2)
+MAXGA:  DS 1
+LOSTA:  DS 1
+TORNA:  DS 1
 LASTK:  DS 1
-MODE:   DS 1
 SCENE:  DS 1
 NSHIPS: DS 1
 RFL:    DS 1
@@ -1756,7 +1991,6 @@ PV:     DS 2
 RU:     DS 2
 RV:     DS 2
 NU:     DS 2
-MAT7:   DS 9
 MAT7T:  DS 9
 ROWP:   DS 2
 NV:     DS 1
@@ -1777,11 +2011,18 @@ DOTV:   DS 2
 EV1:    DS 1
 EV2:    DS 1
 CV:     DS 1
-CXW:    DS 2
-CYW:    DS 2
+CXW:    DS 2                    ; CXW, CYW, CZW and CXW2, CYW2, CZW2
+CYW:    DS 2                    ; must stay in this order
 CZW:    DS 2
+CXW2:   DS 2
+CYW2:   DS 2
+CZW2:   DS 2
+XSUM:   DS 2
+CM:     DS 1
+MIRR:   DS 2
 SGN:    DS 1
 SXV:    DS 1
+SYV:    DS 1
 LX0:    DS 1                    ; LX0, LY0 and LX1, LY1 are word pairs
 LY0:    DS 1
 LX1:    DS 1
@@ -1800,8 +2041,10 @@ CY1:    DS 1
 NEWCNT: DS 1
 OLDCNT: DS 1
 LOSTF:  DS 1
-POOLP:  DS 2
-POOLN:  DS 1
+POOLPTR: DS 2
+VZB:    DS 1
+ZE:     DS 1
+RTV:    DS 1
 TG:     DS 1
 NEWLP:  DS 2
 OLDLP:  DS 2
