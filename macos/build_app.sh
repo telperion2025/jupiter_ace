@@ -16,9 +16,9 @@ rm -rf build/pyinstaller dist
 python3 -m PyInstaller --noconfirm --clean --windowed \
     --name JupiterAce \
     --osx-bundle-identifier uk.jupiter-ace.emulator \
-    --icon macos/icon.png \
+    --icon "$PWD/macos/icon.png" \
     --workpath build/pyinstaller --specpath build/pyinstaller \
-    --paths . \
+    --paths "$PWD" \
     --collect-submodules ace --collect-submodules z80 \
     --hidden-import pygame \
     --add-data "$PWD/build/synthetic.rom:build" \
