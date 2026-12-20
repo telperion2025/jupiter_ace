@@ -218,11 +218,12 @@ def run(tkfrontend, root_dir) -> int:
         check(any(r.replace(" ", "").endswith("1.1") for r in screen()),
               "keys still reach the machine after a dialog")
 
-        # Window shortcuts don't type onto the Ace.
-        target().event_generate("<Control-p>", when="tail")
+        # Window shortcuts (Cmd on a Mac, Ctrl elsewhere) don't type onto
+        # the Ace.
+        target().event_generate(f"<{app.mod}-p>", when="tail")
         yield 300
         check(app.worker.paused, "Ctrl+P pauses")
-        target().event_generate("<Control-p>", when="tail")
+        target().event_generate(f"<{app.mod}-p>", when="tail")
         yield 300
         check(not app.worker.paused, "Ctrl+P again resumes")
         yield from settle(10)
@@ -253,7 +254,7 @@ def run(tkfrontend, root_dir) -> int:
         for w in root.winfo_children():
             if isinstance(w, tk.Toplevel):
                 w.destroy()
-        target().event_generate("<Control-l>", when="tail")
+        target().event_generate(f"<{app.mod}-l>", when="tail")
         yield 500
         win = app._library_win
         check(win is not None and win.winfo_exists(),
