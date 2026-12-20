@@ -107,6 +107,12 @@ class AceBus:
         self.speaker_sink = None     # callable(bus) fired on every 0xFE access
         # Tape input (EAR) playback: queued (duration_T, level) pulses.
         self.ear_level = 1           # [S] polarity: 1 = bit 5 reads high
+        # Count of $7FFE reads (the row that carries EAR, bit 5).  The
+        # keyboard scan reads it once or twice a frame; a tape loader
+        # polls it thousands of times, which is how the front-ends tell
+        # that LOAD is listening, whatever ROM is fitted.
+        self.ear_reads = 0
+        self.row_reads = 0           # reads of the other seven rows
         self._tape_in: list = []      # pulses: [(duration_T, level), ...]
         self._tape_in_i = 0          # index of the pulse playing
         self._tape_in_left = 0        # T-states left in the current pulse
@@ -176,6 +182,10 @@ class AceBus:
             return 0xFE | (self.rom_bank & 1)
         if (port & 0xFF) == 0xFE:
             hi = (port >> 8) & 0xFF
+            if hi == 0x7F:
+                self.ear_reads += 1
+            else:
+                self.row_reads += 1
             if hi in self.KEY_ROW_ADDR:
                 value = self.keyports[self.KEY_ROW_ADDR.index(hi)]
                 # The tape-input (EAR) signal is bit 5 of the port read
@@ -197,20 +207,21 @@ class AceBus:
         return 0xFF
 
     # ---- Tape input (EAR) playback (Stage 5) ------------------------------
-    def set_tape_input(self, pulses) -> None:
+    def set_tape_input(self, pulses, start: int = 0) -> None:
         """Queue (duration_T, level) pulses as the tape-input signal.
 
         The list is consumed by ``tick`` as the machine runs; the
         current pulse's level feeds ``ear_level`` (bit 5 of a $7FFE
         reads).  Feeding the encoder's own pulse list back implements
-        LOAD from a "recording".
+        LOAD from a "recording".  ``start`` resumes a paused tape at
+        that pulse.
         """
         self._tape_in = [(int(d), int(lv) & 1) for d, lv in pulses]
-        self._tape_in_i = 0
+        self._tape_in_i = start
         self._tape_in_left = 0
-        if self._tape_in:
-            self._tape_in_left = self._tape_in[0][0]
-            self.ear_level = self._tape_in[0][1]
+        if start < len(self._tape_in):
+            self._tape_in_left = self._tape_in[start][0]
+            self.ear_level = self._tape_in[start][1]
 
     def tick(self, dt: int) -> None:
         """Advance tape-input playback by ``dt`` T-states.
