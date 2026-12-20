@@ -31,6 +31,14 @@ usability layer Andrew asked for:
     F1 = delete line, F4 = inverse video, F9 = graphics, Escape = BREAK
     (keysym-based, so keys work even where the host char is empty)
 
+  * Programs > Program library: every program on the bundled tapes,
+    with its keys; one click fits the RAM pack, resets, inserts the
+    tape and types LOAD and RUN (ace.library, ace.autotype)
+  * Edit > Paste types the clipboard a line at a time, waiting for each
+    line to compile; Tape > Fast loading runs flat out while a tape
+    plays; Ctrl/Cmd shortcuts; Help pages; a hint line under the
+    display; settings (scale, RAM, ROM, recent tapes) remembered
+
 ``tkinter`` is imported lazily inside the GUI classes only, so the
 module logic and the ``--self-test`` battery run headless exactly like
 the rest of the emulator.  Host speaker audio is NOT wired here (the
@@ -51,11 +59,12 @@ import threading
 import time
 
 from ace.frontend import translate
-from ace.frontend import translate
 from ace.machine import FRAME_HZ, AceMachine
 from ace.video import (PIX_H, PIX_W, SCREEN_COLS, SCREEN_ROWS, frame_bytes)
 from ace import tape
 from ace.audio import RealtimeSpeaker
+from ace.autotype import AutoTyper, SYNTON_LINE, paste_script
+from ace import library
 
 # Folder the Tape > Insert tape... picker opens in.  None means the
 # toolkit's default (the current directory); the Mac app points it at
@@ -63,6 +72,17 @@ from ace.audio import RealtimeSpeaker
 TAPE_DIR = None
 # Likewise for File > Open ROM... (the Mac app's bundled ROMs).
 ROM_DIR = None
+# The ROM booted when none is named: SYNTON from this checkout's build/
+# (the Mac app points it at its bundled copy).
+_REPO_BUILD = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "build")
+DEFAULT_ROM = os.path.join(_REPO_BUILD, "synthetic.rom")
+# Where Programs > Program library looks for tapes (None: TAPE_DIR, or
+# this checkout's build/).
+LIBRARY_DIR = None
+# RAM pack when neither --ram nor a remembered setting says: 32 KB runs
+# every bundled program, Farhaul included.
+DEFAULT_RAM_KB = 32
 # 8 KB images (stock ROM, SYNTON) and 16 KB banked SYNTON+.
 ROM_SIZES = (8192, 16384)
 
@@ -150,6 +170,90 @@ def make_blank_tape(path: str) -> str:
     with open(path, "wb") as fh:
         fh.write(b"")
     return path
+
+
+# ---------------------------------------------------------------------------
+# Remembered settings (scale, RAM pack, ROM, tape folder, recent tapes)
+# ---------------------------------------------------------------------------
+
+RECENT_TAPES = 8
+
+
+def settings_path() -> str:
+    """Where the window keeps its settings between runs.
+
+    ``JUPITER_ACE_SETTINGS`` overrides it (an empty value turns saving
+    off, which the tests use).
+    """
+    env = os.environ.get("JUPITER_ACE_SETTINGS")
+    if env is not None:
+        return env
+    home = os.path.expanduser("~")
+    if sys.platform == "darwin":
+        base = os.path.join(home, "Library", "Application Support",
+                            "Jupiter Ace")
+    elif os.name == "nt":
+        base = os.path.join(os.environ.get("APPDATA", home), "Jupiter Ace")
+    else:
+        base = os.path.join(os.environ.get(
+            "XDG_CONFIG_HOME", os.path.join(home, ".config")), "jupiter-ace")
+    return os.path.join(base, "settings.json")
+
+
+def load_settings(path: str = None) -> dict:
+    """The saved settings, or {} if there are none (or they're unreadable)."""
+    path = settings_path() if path is None else path
+    if not path:
+        return {}
+    try:
+        with open(path) as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def save_settings(settings: dict, path: str = None) -> None:
+    """Write the settings; a failure only costs remembering them."""
+    path = settings_path() if path is None else path
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(settings, fh, indent=1)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def remember_tape(settings: dict, path: str) -> list:
+    """Put ``path`` first in the recent-tapes list (deduplicated)."""
+    path = os.path.abspath(path)
+    recent = [p for p in settings.get("recent_tapes", []) if p != path]
+    recent.insert(0, path)
+    settings["recent_tapes"] = recent[:RECENT_TAPES]
+    settings["tape_dir"] = os.path.dirname(path)
+    return settings["recent_tapes"]
+
+
+def tape_notice(name: str, contents, ram_kb: int) -> str:
+    """One status line on what a newly inserted tape holds."""
+    progs = [n for n, kind, _l in contents if kind == "dict" and n]
+    if not contents:
+        return f"Inserted {name}. Type LOAD and the program's name."
+    if not progs:
+        return f"Inserted {name}: data files only."
+    shown = ", ".join(progs[:6]) + (", ..." if len(progs) > 6 else "")
+    first = next((n for n in progs if n.upper() != "CARD"), progs[0])
+    note = f"Inserted {name}: {shown}. Type LOAD {first} to load it."
+    sizes = {n: l for n, kind, l in contents if kind == "dict"}
+    need = max(library.program_for(n, "", sizes[n]).ram_kb for n in progs)
+    if need > ram_kb:
+        note += (f" It needs the {need} KB RAM pack (Machine menu, or "
+                 "Programs > Program library sets it for you).")
+    return note
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +396,72 @@ class MachineWorker(threading.Thread):
         self._prev = None
         self._ear_reads = machine.bus.ear_reads
         self._row_reads = machine.bus.row_reads
+        self.fast_load = False        # run flat out while a tape plays
+        self.typer = AutoTyper(self.tape_state)
+
+    def tape_state(self) -> str:
+        """"playing", "stopped" (inserted, waiting for LOAD) or "none"."""
+        bus = self.machine.bus
+        if bus._tape_in and bus._tape_in_i < len(bus._tape_in):
+            return "playing"
+        return "stopped" if self.mounted_pulses is not None else "none"
+
+    @property
+    def flat_out(self) -> bool:
+        """Running unthrottled: turbo, or fast loading while a tape plays."""
+        return self.turbo or (self.fast_load
+                              and self.tape_state() == "playing")
+
+    def frame(self) -> None:
+        """Run one emulated frame and everything that hangs off it."""
+        self.machine.run_frame()
+        px = frame_bytes(self.machine.bus)
+        if px != self._prev:
+            self._prev = px
+            self.frame_slot = px
+            self.dirty = True
+        # A mounted tape starts playing the moment the ROM's
+        # loader actually reads the EAR line (LOAD entered).
+        bus = self.machine.bus
+        ear_polls = bus.ear_reads - self._ear_reads
+        self._ear_reads = bus.ear_reads
+        row_polls = bus.row_reads - self._row_reads
+        self._row_reads = bus.row_reads
+        listening = tape_listening(self.machine.cpu.pc, ear_polls,
+                                   row_polls)
+        if self.mounted_pulses is not None and listening:
+            bus.set_tape_input(self.mounted_pulses,
+                               self.mounted_start)
+            self.mounted_pulses = None
+            self._quiet = 0
+        elif bus._tape_in and bus._tape_in_i < len(bus._tape_in):
+            # Playing.  Like a cassette deck with motor control,
+            # stop the tape once the loader has stopped listening
+            # (a LOAD finished or gave up) and keep the place:
+            # the next LOAD carries on from there, as when you
+            # press STOP on a real recorder after the card loads.
+            self._quiet = 0 if listening else self._quiet + 1
+            if self._quiet >= TAPE_STOP_FRAMES:
+                self.mounted_start = bus._tape_in_i
+                self.mounted_pulses = bus._tape_in
+                bus.set_tape_input([])
+        if self.typer is not None:
+            self.typer.frame(self.machine)
+        if self.speaker_pump is not None and not (
+                self.fast_load and self.tape_state() == "playing"):
+            # Fast loading runs flat out: the tape's screech at the
+            # wrong pitch is noise, so the speaker sits it out.
+            self.speaker_pump()
+        # Tape playback position (bus internals are read-only
+        # here; both stores are atomic under the GIL).
+        tp = bus._tape_in
+        if tp:
+            self.tape_pct = 100 * bus._tape_in_i // len(tp)
+        elif self.mounted_pulses:
+            self.tape_pct = 100 * self.mounted_start \
+                // len(self.mounted_pulses)
+        else:
+            self.tape_pct = 0
 
     def run(self) -> None:
         frame_t = 1.0 / self.scale_hz
@@ -300,53 +470,10 @@ class MachineWorker(threading.Thread):
         counted_at = last
         while not self.stop_flag:
             if not self.paused:
-                self.machine.run_frame()
-                px = frame_bytes(self.machine.bus)
-                if px != self._prev:
-                    self._prev = px
-                    self.frame_slot = px
-                    self.dirty = True
+                self.frame()
                 counted += 1
-                # A mounted tape starts playing the moment the ROM's
-                # loader actually reads the EAR line (LOAD entered).
-                bus = self.machine.bus
-                ear_polls = bus.ear_reads - self._ear_reads
-                self._ear_reads = bus.ear_reads
-                row_polls = bus.row_reads - self._row_reads
-                self._row_reads = bus.row_reads
-                listening = tape_listening(self.machine.cpu.pc, ear_polls,
-                                           row_polls)
-                if self.mounted_pulses is not None and listening:
-                    bus.set_tape_input(self.mounted_pulses,
-                                       self.mounted_start)
-                    self.mounted_pulses = None
-                    self._quiet = 0
-                elif bus._tape_in and bus._tape_in_i < len(bus._tape_in):
-                    # Playing.  Like a cassette deck with motor control,
-                    # stop the tape once the loader has stopped listening
-                    # (a LOAD finished or gave up) and keep the place:
-                    # the next LOAD carries on from there, as when you
-                    # press STOP on a real recorder after the card loads.
-                    self._quiet = 0 if listening else self._quiet + 1
-                    if self._quiet >= TAPE_STOP_FRAMES:
-                        self.mounted_start = bus._tape_in_i
-                        self.mounted_pulses = bus._tape_in
-                        bus.set_tape_input([])
-                if self.speaker_pump is not None:
-                    self.speaker_pump()
-                # Tape playback position (bus internals are read-only
-                # here; both stores are atomic under the GIL).
-                tp = self.machine.bus._tape_in
-                if tp:
-                    self.tape_pct = 100 * self.machine.bus._tape_in_i \
-                        // len(tp)
-                elif self.mounted_pulses:
-                    self.tape_pct = 100 * self.mounted_start \
-                        // len(self.mounted_pulses)
-                else:
-                    self.tape_pct = 0
             now = time.monotonic()
-            if not self.turbo and not self.paused:
+            if not self.flat_out and not self.paused:
                 # Frame deadlines on a fixed 50 Hz grid: sleeping "the
                 # rest of this frame" let every oversleep (macOS timer
                 # slack) add up, running the Ace slow.  Fall back onto
@@ -359,6 +486,8 @@ class MachineWorker(threading.Thread):
                 elif delay < -0.25:
                     last = now
             else:
+                if self.paused:
+                    time.sleep(0.01)
                 last = now
             if now - counted_at >= 1.0:
                 self.fps = counted / (now - counted_at)
@@ -387,7 +516,9 @@ KEYSYM_KEYS = {
     "F1": ("SHIFT", "1"),          # CHR$ 10: delete line
     "F4": ("SHIFT", "4"),          # inverse video toggle
     "F9": ("SHIFT", "9"),          # graphics mode
-    "Escape": ("SPACE",),          # BREAK (bit 0 of $7FFE read)
+    # BREAK is SHIFT+SPACE: the stock ROM tests both (SPACE alone
+    # just types a space, so Escape used to stop nothing).
+    "Escape": ("SHIFT", "SPACE"),
 }
 
 
@@ -538,7 +669,8 @@ class AceTkApp:
     """The emulator window.  All tkinter use lives below this line."""
 
     def __init__(self, root, rom: bytes = None, scale: int = 2,
-                 ram_kb: int = 0) -> None:
+                 ram_kb: int = 0, settings: dict = None,
+                 fast_load: bool = True) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog
 
@@ -565,8 +697,25 @@ class AceTkApp:
         self._last_up_frame = -99
         self._key_pump_armed = False
         self.audio_on = True           # menu toggle for the speaker
+        # Remembered between runs only when main() hands in settings
+        # (tests and the GUI check run without, and save nothing).
+        self.settings = settings
+        self.fast_load = fast_load
+        self.audio_on = (settings or {}).get("audio", True)
+        self._notice = ""              # one-line hint under the display
+        self._notice_until = 0.0
+        self._program = None           # the library program running
+        self._library_win = None
+        self._help_wins = {}
+        self.mod, self.mod_label = self._accel_modifier()
+        # Event-state bits of Control plus Command (Mac) or Alt (X11:
+        # Mod1; Windows: its own bit, as Mod1 is Num Lock there).
+        self._shortcut_mask = 0x0004 | (0x20000 if sys.platform == "win32"
+                                        else 0x0008)
 
         root.title("Jupiter Ace")
+        # Wide enough for the status bar and hints at every scale.
+        root.minsize(660, 0)
         self._build_menu()
         self._build_display()
         self._build_status()
@@ -574,13 +723,48 @@ class AceTkApp:
 
         if rom is not None:
             self._cold_boot()
+            self.notice("Type  2 3 + .  and press Return, or pick a game "
+                        "from Programs > Program library.", 30)
         self._tick()
+
+    def _accel_modifier(self):
+        """("Command", "Cmd+") on a Mac, ("Control", "Ctrl+") elsewhere."""
+        try:
+            aqua = self.root.tk.call("tk", "windowingsystem") == "aqua"
+        except Exception:                          # noqa: BLE001
+            aqua = False
+        return ("Command", "Cmd+") if aqua else ("Control", "Ctrl+")
+
+    def _shortcut(self, key: str, fn) -> str:
+        """Bind Ctrl/Cmd+key on the main window; return the menu label."""
+        def handler(_event):
+            fn()
+            return "break"
+        self.root.bind(f"<{self.mod}-{key}>", handler)
+        if len(key) == 1:              # Caps Lock on: Ctrl+O is "O"
+            self.root.bind(f"<{self.mod}-{key.upper()}>", handler)
+        if key == "equal":             # Ctrl++ needs Shift on most keyboards
+            self.root.bind(f"<{self.mod}-plus>", handler)
+        shown = {"equal": "+", "minus": "-"}.get(key, key.upper())
+        return self.mod_label + shown
+
+    def _remember(self, **kw) -> None:
+        if self.settings is None:
+            return
+        self.settings.update(kw)
+        save_settings(self.settings)
+
+    def notice(self, text: str, seconds: float = 12) -> None:
+        """Show a hint line under the display for a while."""
+        self._notice = text
+        self._notice_until = time.monotonic() + seconds
 
     # ---- construction ---------------------------------------------------
     def _build_menu(self) -> None:
         tk = self.tk
         m = tk.Menu(self.root)
         self.root.config(menu=m)
+        sc = self._shortcut
 
         fm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="File", menu=fm)
@@ -591,19 +775,50 @@ class AceTkApp:
         fm.add_command(label="Save screenshot (PPM)...",
                        command=self.on_shot_ppm)
         fm.add_separator()
-        fm.add_command(label="Save state...", command=self.on_save_state)
+        fm.add_command(label="Save state...", command=self.on_save_state,
+                       accelerator=sc("s", self.on_save_state))
         fm.add_command(label="Load state...", command=self.on_load_state)
         fm.add_separator()
-        fm.add_command(label="Quit", command=self.root.destroy)
+        fm.add_command(label="Quit", command=self.root.destroy,
+                       accelerator=sc("q", self.root.destroy))
+
+        em = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="Edit", menu=em)
+        em.add_command(label="Paste (types it into the Ace)",
+                       command=self.on_paste,
+                       accelerator=sc("v", self.on_paste))
+        em.add_command(label="Type text...", command=self.on_type_text)
+        em.add_command(label="Stop typing", command=self.on_stop_typing)
+
+        pm = tk.Menu(m, tearoff=0)
+        m.add_cascade(label="Programs", menu=pm)
+        pm.add_command(label="Program library...", command=self.on_library,
+                       accelerator=sc("l", self.on_library))
+        progs = library.scan(self._library_dir())
+        if progs:
+            pm.add_separator()
+        for kind in library.KIND_ORDER:
+            group = [p for p in progs if p.kind == kind]
+            if not group:
+                continue
+            sub = tk.Menu(pm, tearoff=0)
+            pm.add_cascade(label=kind, menu=sub)
+            for i, prog in enumerate(group):
+                sub.add_command(
+                    label=prog.name, command=lambda p=prog: self.launch(p),
+                    # long lists wrap into columns instead of scrolling
+                    columnbreak=1 if i and i % 20 == 0 else 0)
 
         mm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="Machine", menu=mm)
         self.pause_var = tk.BooleanVar(value=False)
         mm.add_checkbutton(label="Paused", variable=self.pause_var,
-                           command=self.on_pause)
+                           command=self.on_pause,
+                           accelerator=sc("p", self._toggle_pause))
         self.turbo_var = tk.BooleanVar(value=False)
         mm.add_checkbutton(label="Turbo (no throttle)",
-                           variable=self.turbo_var, command=self.on_turbo)
+                           variable=self.turbo_var, command=self.on_turbo,
+                           accelerator=sc("t", self._toggle_turbo))
         mm.add_separator()
         self.ram_var = tk.IntVar(value=self.ram_kb)
         for kb in (0, 16, 32, 48):
@@ -612,8 +827,9 @@ class AceTkApp:
                                value=kb, variable=self.ram_var,
                                command=self.on_ram_change)
         mm.add_separator()
-        mm.add_command(label="Cold reset", command=self.on_reset)
-        self.audio_var = tk.BooleanVar(value=True)
+        mm.add_command(label="Cold reset", command=self.on_reset,
+                       accelerator=sc("r", self.on_reset))
+        self.audio_var = tk.BooleanVar(value=self.audio_on)
         mm.add_checkbutton(label="Speaker audio",
                            variable=self.audio_var,
                            command=self.on_audio_toggle)
@@ -622,6 +838,11 @@ class AceTkApp:
 
         vm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="View", menu=vm)
+        vm.add_command(label="Bigger", command=lambda: self._zoom(1),
+                       accelerator=sc("equal", lambda: self._zoom(1)))
+        vm.add_command(label="Smaller", command=lambda: self._zoom(-1),
+                       accelerator=sc("minus", lambda: self._zoom(-1)))
+        vm.add_separator()
         self.scale_var = tk.IntVar(value=self.scale)
         for s in (1, 2, 3, 4):
             vm.add_radiobutton(label=f"Scale {s}x "
@@ -632,10 +853,18 @@ class AceTkApp:
         tm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="Tape", menu=tm)
         tm.add_command(label="Insert tape... (.tap/.wav)",
-                       command=self.on_insert_tape)
+                       command=self.on_insert_tape,
+                       accelerator=sc("o", self.on_insert_tape))
+        self.recent_menu = tk.Menu(tm, tearoff=0,
+                                   postcommand=self._fill_recent)
+        tm.add_cascade(label="Recent tapes", menu=self.recent_menu)
         tm.add_command(label="Play tape now", command=self.on_play_tape)
         tm.add_command(label="Rewind tape", command=self.on_rewind_tape)
         tm.add_command(label="Eject tape", command=self.on_eject_tape)
+        self.fast_var = tk.BooleanVar(value=self.fast_load)
+        tm.add_checkbutton(label="Fast loading (full speed while a tape "
+                           "plays)", variable=self.fast_var,
+                           command=self.on_fast_load)
         tm.add_separator()
         tm.add_command(label="New blank tape...", command=self.on_blank_tape)
         tm.add_command(label="Record SAVE to tape...",
@@ -644,6 +873,11 @@ class AceTkApp:
 
         hm = tk.Menu(m, tearoff=0)
         m.add_cascade(label="Help", menu=hm)
+        hm.add_command(label="Getting started",
+                       command=lambda: self.on_help("start"))
+        hm.add_command(label="Keyboard",
+                       command=lambda: self.on_help("keys"))
+        hm.add_separator()
         hm.add_command(label="About", command=self.on_about)
 
     def _build_display(self) -> None:
@@ -673,12 +907,17 @@ class AceTkApp:
             "<Button-1>", lambda _e: self.canvas.focus_set())
         self.canvas.focus_set()
 
+    def _zoom(self, step: int) -> None:
+        self.scale_var.set(max(1, min(4, self.scale + step)))
+        self.on_scale_change()
+
     def on_scale_change(self) -> None:
         """Rebuild the display image at the new scale, live."""
         new = self.scale_var.get()
         if new == self.scale:
             return
         self.scale = new
+        self._remember(scale=new)
         s = self.scale
         tk = self.tk
         self.disp_photo = tk.PhotoImage(width=PIX_W * s, height=PIX_H * s)
@@ -697,17 +936,27 @@ class AceTkApp:
         from tkinter import ttk
         bar = tk.Frame(self.root)
         bar.pack(fill="x", side="bottom")
-        self.status = tk.Label(bar, anchor="w",
-                               text="no ROM loaded - use File > Open ROM...",
-                               font=("TkFixedFont",))
+        # Hints and progress ("Loading COILS...", what keys a game
+        # uses) sit on a line of their own above the status bar.
+        # width=1: the labels take the window's width, never set it
+        # (long text used to widen the window as it changed).
+        self.notice_label = tk.Label(self.root, anchor="w", justify="left",
+                                     text="", bg="#202830", fg="#e8e8e8",
+                                     padx=6, pady=3, width=1)
+        self.notice_label.pack(fill="x", side="bottom")
+        self.notice_label.bind(
+            "<Configure>", lambda e: self.notice_label.config(
+                wraplength=max(200, e.width - 12)))
+        self.status = tk.Label(bar, anchor="w", width=1, padx=4,
+                               text="no ROM loaded - use File > Open ROM...")
         self.status.pack(side="left", fill="x", expand=True)
         self.tape_pct_var = tk.DoubleVar(value=0.0)
         self.tape_bar = ttk.Progressbar(bar, variable=self.tape_pct_var,
                                         maximum=100, length=140)
-        self.tape_bar.pack(side="right", padx=4, pady=2)
+        # The bar shows only while a tape is in; the status text says
+        # where it is, so the old percentage label is kept unpacked.
         self.tape_pct_label = tk.Label(bar, text="", width=6,
                                        font=("TkFixedFont",))
-        self.tape_pct_label.pack(side="right")
 
     def _bind_keys(self) -> None:
         # Bound on the main window, not the canvas: a dialog (ROM check,
@@ -761,6 +1010,12 @@ class AceTkApp:
         self.worker.mounted_pulses = getattr(self, "_tape_pulses_data",
                                              None)
         self.worker.mounted_start = 0             # a reset rewinds
+        self.worker.fast_load = self.fast_load
+        # The Machine menu's ticks carry over to the new machine.
+        self.worker.turbo = self.turbo_var.get()
+        self.worker.paused = self.pause_var.get()
+        self._program = None
+        self._set_title()
         self.worker.start()
         if self.rom_digest not in KNOWN_ROMS and not self._rom_warned:
             # Once per image, not on every cold reset.
@@ -781,6 +1036,17 @@ class AceTkApp:
     def on_key_down(self, event) -> None:
         if self.machine is None:
             return
+        # Ctrl/Cmd/Alt combinations are the window's shortcuts, not Ace
+        # keys (on a Mac, Cmd+V would otherwise type a "v" as well).
+        if getattr(event, "state", 0) & self._shortcut_mask and \
+                getattr(event, "keysym", "") not in MODIFIER_KEYSYMS:
+            return
+        typer = self.worker.typer if self.worker else None
+        if typer is not None and typer.busy and \
+                getattr(event, "keysym", "") not in MODIFIER_KEYSYMS:
+            # The person has taken over the keyboard.
+            typer.cancel(self.machine)
+            self.notice("Typing stopped.", 4)
         kid = self._key_id(event)
         if not kid:
             return
@@ -912,7 +1178,7 @@ class AceTkApp:
     def on_open_rom(self) -> None:
         path = self.filedialog.askopenfilename(
             title="Open ROM image (8 KB, or 16 KB SYNTON+)",
-            initialdir=ROM_DIR,
+            initialdir=ROM_DIR or self._library_dir(),
             filetypes=[("ROM images", "*.rom *.bin"), ("All files", "*")])
         if not path:
             return
@@ -926,7 +1192,9 @@ class AceTkApp:
         self.rom = data
         self.rom_digest = hashlib.md5(data).hexdigest()
         self._rom_warned = False
+        self._remember(rom_path=os.path.abspath(path))
         self._cold_boot()
+        self.notice(f"Booted {KNOWN_ROMS.get(self.rom_digest, path)}.", 6)
 
     def on_pause(self) -> None:
         if self.worker:
@@ -940,12 +1208,15 @@ class AceTkApp:
         kb = self.ram_var.get()
         if kb == self.ram_kb:
             return
+        if self.machine is not None and not self.messagebox.askyesno(
+                "RAM pack", f"Fitting a {kb} KB RAM pack resets the Ace "
+                "(anything typed in is lost). Go ahead?"):
+            self.ram_var.set(self.ram_kb)    # declined: keep the old pack
+            return
         self.ram_kb = kb
-        if self.machine is not None and self.messagebox.askyesno(
-                "RAM pack", f"Cold reset with a {kb} KB RAM pack?"):
+        self._remember(ram_kb=kb)
+        if self.machine is not None:
             self._cold_boot()
-        else:
-            self.ram_var.set(self.ram_kb)
 
     def on_reset(self) -> None:
         if self.machine is None:
@@ -955,6 +1226,7 @@ class AceTkApp:
     def on_audio_toggle(self) -> None:
         """Wire/unwire host speaker audio without a cold reset."""
         self.audio_on = self.audio_var.get()
+        self._remember(audio=self.audio_on)
         if self.machine is None:
             return
         if not self.audio_on:
@@ -978,46 +1250,60 @@ class AceTkApp:
         if self.machine is None:
             self.messagebox.showinfo("Tape", "Load a ROM first.")
             return
+        start = (self.settings or {}).get("tape_dir")
+        if not start or not os.path.isdir(start):
+            start = TAPE_DIR or self._library_dir()
         path = self.filedialog.askopenfilename(
             title="Insert tape (.tap or .wav)",
-            initialdir=TAPE_DIR,
+            initialdir=start,
             filetypes=[("Ace tapes", "*.tap"), ("WAV recordings", "*.wav"),
                        ("All files", "*")])
         if not path:
             return
+        self.insert_tape(path)
+
+    def insert_tape(self, path: str, quiet: bool = False) -> bool:
+        """Put a tape in the deck, stopped at the start; True if it read.
+
+        It plays by itself when a LOAD starts listening.  What is on it,
+        and the RAM pack it needs, go on the hint line (not a dialog
+        that has to be closed first).
+        """
         try:
             pulses = read_tape_file(path)
         except Exception as exc:                     # noqa: BLE001
             self.messagebox.showerror("Tape", f"Cannot read tape:\n{exc}")
-            return
+            return False
         self.machine.bus.set_tape_input([])      # stop any playing tape
         self.worker.mounted_pulses = pulses       # mount; play on LOAD
         self.worker.mounted_start = 0
         self._tape_pulses_data = pulses
         self._tape_name = os.path.basename(path)
         self._tape_pulses = len(pulses)
-        # Show what the loader will find as it reads the tape headers.
-        contents = tape_contents(path)
-        if contents:
-            listing = "\n".join(
-                f"  {name or '(no name)'}  [{kind}, {length} bytes]"
-                for name, kind, length in contents)
-            tip = ("\n\nThe tape is MOUNTED but not playing yet: playback "
-                   "starts automatically when a LOAD is running, or use "
-                   "Tape > Play tape now.  The Ace searches for the "
-                   "name you type with LOAD, printing each 'Dict:' "
-                   "header it passes.  If a dictionary is already "
-                   "resident, do Machine > Cold reset first - loading a "
-                   "second dictionary raises a genuine ROM Error 10 "
-                   "(no room).")
-            self.messagebox.showinfo(
-                f"Inserted: {self._tape_name}",
-                "Programs on this tape:\n" + listing + tip)
-        else:
-            self.messagebox.showinfo(
-                f"Inserted: {self._tape_name}",
-                "Tape inserted (contents listing is only available for "
-                ".tap files).")
+        if self.settings is not None:
+            remember_tape(self.settings, path)
+            save_settings(self.settings)
+        if not quiet:
+            self.notice(tape_notice(self._tape_name, tape_contents(path),
+                                    self.ram_kb), 30)
+        return True
+
+    def _fill_recent(self) -> None:
+        menu = self.recent_menu
+        menu.delete(0, "end")
+        recent = [p for p in (self.settings or {}).get("recent_tapes", [])
+                  if os.path.exists(p)]
+        if not recent:
+            menu.add_command(label="(none yet)", state="disabled")
+        for path in recent:
+            menu.add_command(label=os.path.basename(path),
+                             command=lambda p=path: self.insert_tape(p))
+
+    def on_fast_load(self) -> None:
+        self.fast_load = self.fast_var.get()
+        if self.worker is not None:
+            self.worker.fast_load = self.fast_load
+        self._remember(fast_load=self.fast_load)
 
     def on_play_tape(self) -> None:
         """Start playback of the mounted (or last inserted) tape now."""
@@ -1158,6 +1444,228 @@ class AceTkApp:
         except Exception as exc:                     # noqa: BLE001
             self.messagebox.showerror("State", f"Cannot load state:\n{exc}")
 
+    # ---- typing for the person, and the program library --------------------
+    def _set_title(self) -> None:
+        name = self._program.name if self._program else None
+        self.root.title(f"Jupiter Ace - {name}" if name else "Jupiter Ace")
+
+    def _toggle_pause(self) -> None:
+        self.pause_var.set(not self.pause_var.get())
+        self.on_pause()
+
+    def _toggle_turbo(self) -> None:
+        self.turbo_var.set(not self.turbo_var.get())
+        self.on_turbo()
+
+    def _line_limit(self) -> int:
+        """Longest line the ROM's editor takes (0: no practical limit)."""
+        return 0 if self.rom_digest == ROM_MD5 else SYNTON_LINE
+
+    def type_text(self, text: str) -> int:
+        """Type ``text`` into the Ace a line at a time; lines queued."""
+        if self.machine is None:
+            return 0
+        steps = paste_script(text, self._line_limit())
+        if not steps:
+            self.notice("Nothing to type: the Ace has no keys for that "
+                        "text.", 6)
+            return 0
+        self.worker.typer.run(steps)
+        lines = len(steps) // 2
+        self.notice(f"Typing {lines} line{'s' if lines != 1 else ''}... "
+                    "(press any key to stop)", 6)
+        return lines
+
+    def on_paste(self) -> None:
+        try:
+            text = self.root.clipboard_get()
+        except Exception:                          # noqa: BLE001
+            self.notice("The clipboard has no text to paste.", 6)
+            return
+        self.type_text(text)
+
+    def on_type_text(self) -> None:
+        """A box to type or paste Forth into, typed in when you press OK."""
+        tk = self.tk
+        win = tk.Toplevel(self.root)
+        win.title("Type into the Ace")
+        win.transient(self.root)
+        tk.Label(win, anchor="w", justify="left", text=(
+            "Type or paste Forth here. Type It enters it on the Ace a "
+            "line at a time, waiting for each line to finish.")
+                 ).pack(fill="x", padx=8, pady=(8, 4))
+        box = tk.Text(win, width=60, height=14, font=("TkFixedFont",),
+                      undo=True)
+        box.pack(fill="both", expand=True, padx=8)
+        buttons = tk.Frame(win)
+        buttons.pack(fill="x", padx=8, pady=8)
+
+        def go(_e=None):
+            text = box.get("1.0", "end")
+            win.destroy()
+            self.canvas.focus_set()
+            self.type_text(text)
+            return "break"
+        tk.Button(buttons, text="Type it", default="active",
+                  command=go).pack(side="right")
+        tk.Button(buttons, text="Cancel",
+                  command=win.destroy).pack(side="right", padx=4)
+        win.bind(f"<{self.mod}-Return>", go)
+        box.focus_set()
+
+    def on_stop_typing(self) -> None:
+        if self.worker is not None and self.worker.typer.busy:
+            self.worker.typer.cancel(self.machine)
+            self.notice("Typing stopped.", 4)
+
+    def _library_dir(self):
+        if LIBRARY_DIR:
+            return LIBRARY_DIR
+        if TAPE_DIR:
+            return TAPE_DIR
+        return _REPO_BUILD if os.path.isdir(_REPO_BUILD) else None
+
+    def launch(self, prog) -> None:
+        """Load and start a library program, as a person would.
+
+        Fits the RAM pack it needs, cold-resets (so there is room for
+        the dictionary), inserts its tape and types LOAD and the word
+        that starts it.
+        """
+        if self.rom is None:
+            self.messagebox.showinfo("Programs", "Load a ROM first "
+                                     "(File > Open ROM...).")
+            return
+        need = library.ram_needed(prog, self.ram_kb)
+        if need != self.ram_kb:
+            self.ram_kb = need
+            self.ram_var.set(need)
+            self._remember(ram_kb=need)
+        self._cold_boot()
+        if not self.insert_tape(prog.tape, quiet=True):
+            return
+        self._program = prog
+        self._set_title()
+        self.worker.typer.run(library.launch_script(prog))
+        self.notice(f"Loading {prog.name} from {self._tape_name}"
+                    + (f" with the {need} KB RAM pack" if need else "")
+                    + "...", 60)
+        self.canvas.focus_set()
+
+    def on_library(self) -> None:
+        """The program library: every bundled program, one click to run."""
+        tk = self.tk
+        from tkinter import ttk
+        win = self._library_win
+        if win is not None and win.winfo_exists():
+            win.lift()
+            win.focus_set()
+            return
+        progs = library.scan(self._library_dir())
+        win = tk.Toplevel(self.root)
+        win.title("Program library")
+        self._library_win = win
+        if not progs:
+            tk.Label(win, padx=16, pady=16, text=(
+                "No tapes found. Use Tape > Insert tape... to load one "
+                "from anywhere.")).pack()
+            return
+        body = tk.Frame(win)
+        body.pack(fill="both", expand=True, padx=8, pady=8)
+        tree = ttk.Treeview(body, show="tree", height=18,
+                            selectmode="browse")
+        tree.column("#0", width=170)
+        scroll = ttk.Scrollbar(body, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        tree.pack(side="left", fill="y")
+        scroll.pack(side="left", fill="y")
+        by_id = {}
+        for kind in library.KIND_ORDER:
+            group = [p for p in progs if p.kind == kind]
+            if not group:
+                continue
+            parent = tree.insert("", "end", text=f"{kind} ({len(group)})",
+                                 open=True)
+            for p in group:
+                by_id[tree.insert(parent, "end", text=p.name)] = p
+        info = tk.Frame(body, padx=12)
+        info.pack(side="left", fill="both", expand=True)
+        title = tk.Label(info, anchor="w", font=("TkHeadingFont", 14))
+        title.pack(fill="x")
+        detail = tk.Label(info, anchor="nw", justify="left", width=44,
+                          wraplength=340)
+        detail.pack(fill="both", expand=True, pady=(6, 0))
+        run = tk.Button(info, text="Load and run", default="active")
+        run.pack(anchor="e", pady=(8, 0))
+
+        def chosen():
+            sel = tree.selection()
+            return by_id.get(sel[0]) if sel else None
+
+        def show(_e=None):
+            p = chosen()
+            run.config(state="normal" if p else "disabled")
+            if p is None:
+                title.config(text="")
+                detail.config(text="Pick a program on the left.")
+                return
+            title.config(text=p.name)
+            need = library.ram_needed(p, self.ram_kb)
+            lines = [p.blurb or "A program on " + os.path.basename(p.tape)
+                     + "."]
+            if p.keys:
+                lines += ["", "Keys: " + p.keys]
+            lines += ["", f"Tape: {os.path.relpath(p.tape, self._library_dir())}"
+                      f" ({p.size} bytes)",
+                      "RAM pack: " + (f"{p.ram_kb} KB or more"
+                                      if p.ram_kb else "none needed")]
+            if need != self.ram_kb:
+                lines.append(f"(Load and run fits the {need} KB pack.)")
+            lines += ["", "Load and run resets the Ace, then types "
+                      f"LOAD {p.name}" + (f" and {p.run}" if p.run else "")
+                      + " for you. Fast loading is "
+                      + ("on." if self.fast_load else
+                         "off (Tape menu).")]
+            detail.config(text="\n".join(lines))
+
+        def go(_e=None):
+            p = chosen()
+            if p is not None:
+                win.destroy()
+                self.launch(p)
+            return "break"
+
+        run.config(command=go)
+        tree.bind("<<TreeviewSelect>>", show)
+        tree.bind("<Double-1>", go)
+        tree.bind("<Return>", go)
+        win.bind("<Escape>", lambda _e: win.destroy())
+        first = next(iter(by_id))
+        tree.selection_set(first)
+        tree.focus(first)
+        tree.focus_set()
+        show()
+
+    def on_help(self, which: str) -> None:
+        tk = self.tk
+        win = self._help_wins.get(which)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            return
+        title, text = HELP_PAGES[which]
+        text = text.replace("Ctrl+", self.mod_label)
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        self._help_wins[which] = win
+        lines = text.strip("\n").splitlines()
+        box = tk.Text(win, wrap="word", font=("TkFixedFont",), padx=10,
+                      pady=8, width=max(len(ln) for ln in lines) + 2,
+                      height=min(len(lines) + 1, 34))
+        box.insert("1.0", "\n".join(lines))
+        box.config(state="disabled")
+        box.pack(fill="both", expand=True)
+        win.bind("<Escape>", lambda _e: win.destroy())
+
     # ---- monitor window ---------------------------------------------------
     def on_monitor(self) -> None:
         """Open (or raise) the live machine monitor."""
@@ -1213,7 +1721,28 @@ class AceTkApp:
                 self._blit(worker.frame_slot)
                 worker.dirty = False
             self.status.config(text=self._status_text(worker))
+            typer = worker.typer
+            if typer.message and typer.message != getattr(
+                    self, "_typer_seen", None):
+                self._typer_seen = typer.message
+                self.notice(typer.message, 120 if typer.failed or
+                            not typer.busy else 60)
+        if self._notice and time.monotonic() > self._notice_until:
+            self._notice = ""
+        if self.notice_label.cget("text") != self._notice:
+            self.notice_label.config(text=self._notice)
+            if self._notice:
+                self.notice_label.pack(fill="x", side="bottom",
+                                       after=self.status.master)
+            else:
+                self.notice_label.pack_forget()
             # Tape progress: percentage + bar (hidden when no tape).
+            want_bar = bool(getattr(self, "_tape_name", None))
+            if want_bar != bool(self.tape_bar.winfo_manager()):
+                if want_bar:
+                    self.tape_bar.pack(side="right", padx=4, pady=2)
+                else:
+                    self.tape_bar.pack_forget()
             if getattr(self, "_tape_name", None):
                 if worker.mounted_pulses is not None:
                     self.tape_pct_var.set(float(worker.tape_pct))
@@ -1265,40 +1794,139 @@ class AceTkApp:
     def _status_text(self, worker) -> str:
         if getattr(self, "_tape_name", None):
             if worker.mounted_pulses is not None and worker.mounted_start:
-                tape = (f"tape: {self._tape_name} stopped at "
+                tape = (f"{self._tape_name} stopped at "
                         f"{worker.tape_pct}% (next LOAD carries on)")
             elif worker.mounted_pulses is not None:
-                tape = f"tape: {self._tape_name} MOUNTED (waiting for LOAD)"
+                tape = f"{self._tape_name} ready (plays when you LOAD)"
             else:
                 pct = worker.tape_pct
-                state = "ended" if pct >= 100 else f"{pct:3d}%"
-                tape = f"tape: {self._tape_name} {state}"
+                state = "at the end" if pct >= 100 else f"playing {pct}%"
+                tape = f"{self._tape_name} {state}"
+                if worker.flat_out and not worker.turbo:
+                    tape += " (fast)"
         else:
             tape = "no tape"
-        rec = " [RECORDING]" if self.record_events is not None else ""
-        paused = " PAUSED" if worker.paused else ""
-        return (f"ROM {KNOWN_ROMS.get(self.rom_digest, 'unknown image')}"
-                f"  RAM {self.ram_kb} KB  {worker.fps:4.1f} fps"
-                f"  frame {self.machine.frames}  {tape}{rec}{paused}")
+        parts = [KNOWN_ROMS.get(self.rom_digest, "unknown ROM"),
+                 f"{self.ram_kb} KB RAM" if self.ram_kb else "no RAM pack",
+                 f"{worker.fps:.0f} fps", "tape: " + tape]
+        if self.record_events is not None:
+            parts.append("RECORDING")
+        if worker.paused:
+            parts.append("PAUSED")
+        elif worker.turbo:
+            parts.append("TURBO")
+        return "  |  ".join(parts)
+
+
+HELP_PAGES = {
+    "start": ("Getting started", """
+GETTING STARTED
+
+The Ace boots to Forth. Try typing   2 3 + .   and Return:
+the Ace prints 5. Words are typed in capitals (the Ace's own
+keys give capitals; hold Shift for lower case on the stock ROM).
+
+PLAY A GAME OR DEMO
+  Programs > Program library (Ctrl+L) lists every program on
+  the bundled tapes with its keys. Load and run fits the RAM
+  pack it needs, resets the Ace and types LOAD and RUN for you.
+  The Programs menu has them all one click away too.
+
+LOAD A TAPE YOURSELF
+  1. Tape > Insert tape... (Ctrl+O) and pick a .tap or .wav.
+     The line under the screen says what is on it.
+  2. Type LOAD and the program's name, e.g.  LOAD COILS
+     The tape plays by itself when the Ace starts listening,
+     at full speed if Tape > Fast loading is ticked.
+  3. Type the word that starts it (games: RUN).
+  If a LOAD says ERROR, the RAM pack may be too small
+  (Machine menu) or another program is already loaded
+  (Machine > Cold reset, Ctrl+R, clears it).
+
+PASTE FORTH
+  Copy Forth source anywhere, then Edit > Paste (Ctrl+V): the
+  Ace types it a line at a time, waiting for each line to
+  compile. Edit > Type text... gives you a box to type into.
+  Press any key to stop typing early.
+
+SAVE YOUR WORK
+  Tape > Record SAVE to tape..., then  SAVE NAME  on the Ace,
+  then Tape > Stop recording. Insert that tape to LOAD it back.
+  File > Save state... (Ctrl+S) snapshots the whole machine.
+
+The window remembers its size, RAM pack, ROM and recent tapes.
+"""),
+    "keys": ("Keyboard", """
+KEYBOARD
+
+Your keyboard types onto the Ace's: letters, digits and
+punctuation go to the right Ace keys (Shift and Symbol Shift
+are pressed for you).
+
+  Return            ENTER
+  Backspace/Delete  delete the character left of the cursor
+  Left / Right      move the cursor along the line
+  Up / Down         cursor up / down (the Ace's edit keys)
+  F1                delete the whole line
+  F4                inverse video on/off
+  F9                graphics mode on/off
+  Escape            BREAK (Shift+Space: stops a running
+                    program on the stock ROM)
+
+Window shortcuts (they never reach the Ace):
+
+  Ctrl+L   program library        Ctrl+O   insert a tape
+  Ctrl+V   paste as typing        Ctrl+R   cold reset
+  Ctrl+P   pause                  Ctrl+T   turbo
+  Ctrl+S   save state             Ctrl++/- bigger / smaller
+  Ctrl+Q   quit
+
+Games mostly use Z/X for left/right, K/M for up/down and P
+to fire; the program library lists each game's keys.
+"""),
+}
+
+
+def startup_choices(args, settings: dict):
+    """(rom path, scale, RAM KB) from the command line, else remembered,
+    else the defaults (SYNTON, 2x, a 32 KB pack)."""
+    rom = args.rom
+    if not rom:
+        saved = settings.get("rom_path")
+        rom = saved if saved and os.path.exists(saved) else DEFAULT_ROM
+    scale = args.scale or settings.get("scale") or 2
+    scale = scale if scale in (1, 2, 3, 4) else 2
+    ram = args.ram
+    if ram is None:
+        ram = settings.get("ram_kb", DEFAULT_RAM_KB)
+    ram = ram if ram in (0, 16, 32, 48) else DEFAULT_RAM_KB
+    return rom, scale, ram
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Jupiter Ace (tkinter frontend)")
-    ap.add_argument("rom", nargs="?", help="8 KB ROM image (or 16 KB SYNTON+), e.g. build/synthetic.rom or resources/ROM/ace.rom")
-    ap.add_argument("--scale", type=int, default=2)
-    ap.add_argument("--ram", type=int, default=0, choices=(0, 16, 32, 48))
+    ap.add_argument("rom", nargs="?", help="8 KB ROM image (or 16 KB "
+                    "SYNTON+), e.g. resources/ROM/ace.rom; default: the "
+                    "last one opened, else SYNTON (build/synthetic.rom)")
+    ap.add_argument("--scale", type=int, default=None,
+                    help="1-4 (default: as last time, else 2)")
+    ap.add_argument("--ram", type=int, default=None, choices=(0, 16, 32, 48),
+                    help="RAM pack in KB (default: as last time, else "
+                    f"{DEFAULT_RAM_KB})")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
 
     if args.self_test:
         return _self_test()
 
+    settings = load_settings()
+    rom_path, scale, ram = startup_choices(args, settings)
     import tkinter as tk
     root = tk.Tk()
     rom = None
-    if args.rom:
+    if rom_path:
         try:
-            with open(args.rom, "rb") as fh:
+            with open(rom_path, "rb") as fh:
                 rom = fh.read()
             if len(rom) not in ROM_SIZES:
                 print("error: ROM image must be 8192 or 16384 bytes",
@@ -1307,10 +1935,11 @@ def main(argv=None) -> int:
         except OSError as exc:
             # A missing/unreadable ROM path is not fatal: fall back to
             # the File > Open ROM picker inside the GUI.
-            print(f"note: cannot read ROM {args.rom!r} ({exc.strerror}); "
+            print(f"note: cannot read ROM {rom_path!r} ({exc.strerror}); "
                   "use File > Open ROM... in the window",
                   file=sys.stderr)
-    AceTkApp(root, rom=rom, scale=args.scale, ram_kb=args.ram)
+    AceTkApp(root, rom=rom, scale=scale, ram_kb=ram, settings=settings,
+             fast_load=settings.get("fast_load", True))
     root.mainloop()
     return 0
 

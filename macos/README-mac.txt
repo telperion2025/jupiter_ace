@@ -25,6 +25,17 @@ synthetic-16k.rom. Copies of both are inside the app too: File > Open
 ROM... opens there, so you can switch to SYNTON+ without leaving the
 app. Opening a ROM cold-resets the machine.
 
+Playing a game
+--------------
+Programs > Program library... (Cmd+L) lists every game, demo and tool
+on the bundled tapes, with its keys. Load and run fits the RAM pack it
+needs, resets the Ace and types LOAD and RUN for you. Every program is
+also one click away in the Programs menu.
+
+Edit > Paste (Cmd+V) types the clipboard into the Ace a line at a time.
+Help > Getting started and Help > Keyboard explain the rest. The app
+remembers its scale, RAM pack, ROM and recent tapes.
+
 Loading a tape
 --------------
 Tape > Insert tape... opens in the tapes bundled inside the app. The
@@ -39,6 +50,7 @@ type LOAD and the program's name:
   fhspike.tap      LOAD FHSPIKE, then FHSPIKE
 
 Keys: Backspace deletes, arrows move the cursor, Escape is BREAK.
+Tape > Fast loading (on at first) runs the Ace flat out while a tape plays.
 Machine > RAM pack changes the memory (applied on the next cold reset).
 
 Everything here is original MIT-licensed work from

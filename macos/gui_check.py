@@ -13,7 +13,9 @@ menus and the keyboard binding:
   4. File > Open ROM... SYNTON+ (16 KB) -> boots, answers ``5``;
   5. File > Open ROM... SYNTON again;
   6. About and the tape listing dialog: then keys still reach the
-     machine (the focus regression);
+     machine (the focus regression); Ctrl+P pauses without typing;
+     Edit > Paste types four lines; the help pages and the program
+     library open; the library runs SPIRO by itself;
   7. Tape > Insert tape... coils.tap: LOAD CARD, CARD, FORGET CARD,
      LOAD COILS, RUN (the tape stops after the card and carries on);
   8. Tape > Insert tape... farhaul.tap, type LOAD FARHAUL (turbo on),
@@ -215,6 +217,68 @@ def run(tkfrontend, root_dir) -> int:
         yield from settle()
         check(any(r.replace(" ", "").endswith("1.1") for r in screen()),
               "keys still reach the machine after a dialog")
+
+        # Window shortcuts don't type onto the Ace.
+        target().event_generate("<Control-p>", when="tail")
+        yield 300
+        check(app.worker.paused, "Ctrl+P pauses")
+        target().event_generate("<Control-p>", when="tail")
+        yield 300
+        check(not app.worker.paused, "Ctrl+P again resumes")
+        yield from settle(10)
+        check(not any(r.rstrip().endswith("p") for r in screen()),
+              "the shortcut typed nothing on the Ace")
+
+        # Edit > Paste types the clipboard a line at a time, waiting
+        # for each line to finish (a 1 s busy loop in the middle).
+        root.clipboard_clear()
+        root.clipboard_append(": X 1000 0 DO LOOP ;\n"
+                              ": W 30 0 DO X LOOP 7 . ;\nW\n4 5 + .\n")
+        invoke("Edit", "Paste")
+        t_end = time.monotonic() + 120
+        while app.worker.typer.busy and time.monotonic() < t_end:
+            yield 200
+        yield from settle(30)
+        flat = " ".join(screen()).replace(" ", "")
+        check("W7" in flat and "45+.9" in flat,
+              "Edit > Paste typed four lines, waiting for each")
+
+        # Help pages and the library window open (and close).
+        invoke("Help", "Keyboard")
+        invoke("Help", "Getting started")
+        yield 300
+        check(len([w for w in root.winfo_children()
+                   if isinstance(w, tk.Toplevel)]) >= 2,
+              "Help > Keyboard and Getting started open")
+        for w in root.winfo_children():
+            if isinstance(w, tk.Toplevel):
+                w.destroy()
+        target().event_generate("<Control-l>", when="tail")
+        yield 500
+        win = app._library_win
+        check(win is not None and win.winfo_exists(),
+              "Ctrl+L opens the program library")
+        if win is not None and win.winfo_exists():
+            win.destroy()
+        root.focus_force()
+        yield 300
+
+        # One click from the library: SPIRO (third program on the demo
+        # tape) loads and runs with the RAM pack left alone.
+        from ace import library
+        progs = {p.name: p for p in library.scan(build)}
+        app.launch(progs["SPIRO"])
+        t_end = time.monotonic() + 300
+        while app.worker.typer.busy and time.monotonic() < t_end:
+            yield 500
+        yield from settle(80)
+        check(not app.worker.typer.failed and any(
+            "SPIRO" in r for r in screen()),
+              "Programs: SPIRO loads and runs by itself "
+              f"({app.worker.typer.message})")
+        check(app.ram_kb == 32 and "SPIRO" in root.title(),
+              "the launch kept the 32 KB pack and titled the window")
+        no_bad_boxes("program library")
 
         # A game tape the way games/README.md says: card, then game.
         # The tape must stop after the card and carry on for the game.

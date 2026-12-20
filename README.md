@@ -20,14 +20,34 @@ standard library.
 ```
 git clone https://github.com/telperion2025/jupiter_ace.git
 cd jupiter_ace
-python3 -m ace.tkfrontend build/synthetic.rom --ram 16
+python3 -m ace.tkfrontend
 ```
 
-You get the Ace's Forth prompt. Type `2 3 + .` and press Enter.
+You get the Ace's Forth prompt (SYNTON with a 32 KB RAM pack). Type
+`2 3 + .` and press Return.
 
-To load a tape, choose **Tape → Insert tape…**, pick a `.tap` file, then
-type `LOAD` and the program's name at the prompt. The tape plays by itself
-when the Ace starts listening. Some things to try:
+**To play something**, choose **Programs → Program library…** (Ctrl+L, or
+Cmd+L on a Mac). It lists every game, demo and tool on the bundled tapes
+with its keys; **Load and run** fits the RAM pack it needs, resets the Ace
+and types `LOAD` and `RUN` for you. The tape runs at full speed while it
+loads (**Tape → Fast loading**).
+
+Other conveniences:
+
+- **Edit → Paste** (Ctrl+V) types the clipboard into the Ace a line at a
+  time, waiting for each line to compile; **Edit → Type text…** opens a box
+  to type Forth into. Press any key to stop.
+- **Help → Getting started** and **Help → Keyboard** explain the rest. The
+  host keys map onto the Ace's: Backspace deletes, the arrows move the
+  cursor, Escape is BREAK.
+- The window remembers its scale, RAM pack, ROM and recent tapes
+  (**Tape → Recent tapes**). A ROM or `--ram`/`--scale` on the command line
+  wins, e.g. `python3 -m ace.tkfrontend resources/ROM/ace.rom --ram 16`.
+
+To load a tape by hand, choose **Tape → Insert tape…** (Ctrl+O), pick a
+`.tap` file, then type `LOAD` and the program's name at the prompt. The
+line under the screen says what is on the tape. It plays by itself when
+the Ace starts listening, and stops when the Ace stops, keeping its place.
 
 | Tape | Machine | Then type |
 | --- | --- | --- |
