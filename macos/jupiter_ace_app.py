@@ -4,9 +4,12 @@ PyInstaller freezes this script with the ``ace`` and ``z80`` packages.
 The SYNTON ROM and the in-house tapes are bundled under ``build/`` inside
 the app, so a double-click boots straight to the Forth prompt:
 
-  * no ROM argument -> the bundled ``build/synthetic.rom`` (SYNTON 8 KB);
-  * no ``--ram`` -> a 32 KB pack, enough for every bundled tape
-    (Machine > RAM pack still changes it);
+  * no ROM argument -> the ROM opened last time, and the first time the
+    bundled ``build/synthetic.rom`` (SYNTON 8 KB);
+  * no ``--ram`` -> the pack used last time, at first 32 KB, enough for
+    every bundled tape (Machine > RAM pack still changes it);
+  * Programs > Program library lists every bundled program and loads
+    and starts one with a click;
   * Tape > Insert tape... and File > Open ROM... open in the bundled
     folder, which holds SYNTON (``synthetic.rom``) and SYNTON+
     (``synthetic-16k.rom``) as well as the tapes.
@@ -36,18 +39,14 @@ def resource_root() -> str:
 
 
 def app_argv(argv, root):
-    """Fill in the bundled ROM and a 32 KB pack unless given."""
-    argv = list(argv)
-    if "--self-test" in argv:
-        return argv
-    positional = [a for i, a in enumerate(argv)
-                  if not a.startswith("-")
-                  and (i == 0 or argv[i - 1] not in ("--scale", "--ram"))]
-    if not positional:
-        argv.insert(0, os.path.join(root, "build", "synthetic.rom"))
-    if not any(a == "--ram" or a.startswith("--ram=") for a in argv):
-        argv += ["--ram", "32"]
-    return argv
+    """The arguments for ``ace.tkfrontend``: passed through unchanged.
+
+    With no ROM or ``--ram`` the window boots what it booted last time
+    (remembered in the user's settings), and the first time the bundled
+    SYNTON with a 32 KB pack, enough for every bundled tape: main()
+    points ``tkfrontend.DEFAULT_ROM`` at the bundled copy.
+    """
+    return list(argv)
 
 
 def boot_check(root) -> int:
@@ -117,6 +116,7 @@ def main() -> int:
         return gui_check.run(tkfrontend, root)
     tkfrontend.TAPE_DIR = os.path.join(root, "build")
     tkfrontend.ROM_DIR = os.path.join(root, "build")
+    tkfrontend.DEFAULT_ROM = os.path.join(root, "build", "synthetic.rom")
     return tkfrontend.main(app_argv(argv, root))
 
 
