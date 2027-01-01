@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Pygame frontend for the Jupiter Ace emulator (Stage 2).
 
 pygame is imported lazily (only in ``main``), so the core, the renderer

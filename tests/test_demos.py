@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """The in-house demo tape: layout, and one demo LOADed and run on SYNTON.
 
 The full acceptance run (all five demos, stock ROM and SYNTON) is

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Jupiter Ace video renderer (Stage 2, headless / stdlib-only).
 
 The Ace's video path is pure TTL (no ULA): the screen store addresses a

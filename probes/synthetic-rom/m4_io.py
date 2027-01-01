@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M4 acceptance: the editor keys and the Ace I/O words.
 
 One session exercises AT, PLOT (all four quadrants, set/unset/move/change),

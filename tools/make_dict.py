@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate src/dict.asm - the SYNTON M3 dictionary headers.
 
 The layout matches the stock RAM/ROM header so LOAD and the M0 walker work:

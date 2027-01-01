@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the FHSPIKE tape: build/fhspike.tap and build/fhspike.tzx.
 
 The Farhaul engine spike (farhaul/fhspike.asm), packaged the way

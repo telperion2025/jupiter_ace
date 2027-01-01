@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Acceptance run for the in-house demo tape on any 8 KB Ace ROM.
 
 For each demo on build/demos/demos.tap: cold boot a stock 3K Ace (no RAM

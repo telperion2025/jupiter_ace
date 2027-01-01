@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """In-repo Z80 assembler for the synthetic ROM (M1).
 
 Stdlib only, table-driven, two passes.  The instruction encodings are the

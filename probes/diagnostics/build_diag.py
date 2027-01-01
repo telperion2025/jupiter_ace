@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the ACE diagnostics/demo tape.
 
 Reads probes/diagnostics/diag.fth (one logical line per line, <= 30

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Find the standard Jupiter Ace ROM for the tests that run on it.
 
 The stock 8 KB image is kept in resources/ROM/ace.rom for historical

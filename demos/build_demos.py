@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the in-house demo tape through a stock Ace ROM.
 
 Each demo (demos/<name>.fth) is compiled on a fresh stock 3K Ace (no RAM

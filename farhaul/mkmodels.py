@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate farhaul/models.asm: ship models and the multiply table for the
 Farhaul engine spike on the Jupiter Ace.
 

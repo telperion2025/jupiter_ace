@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Host speaker audio for the Jupiter Ace buzzer (Stage 5 host wiring).
 
 The Ace's loudspeaker is driven by IN/OUT alternation on the 0xFE port

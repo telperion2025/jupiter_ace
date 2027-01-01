@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the ROGACE tape: build/rogace.tap and build/rogace.tzx.
 
 The tape holds one ordinary Ace dictionary file named ROGACE, saved from

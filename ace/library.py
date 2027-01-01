@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """The program library: every bundled tape, ready to run (no tkinter).
 
 ``scan(folder)`` finds the tapes in a ``build/`` folder (the repository's

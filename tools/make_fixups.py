@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate src/fixups.asm - the M6 stock -> SYNTON relocation tables.
 
 The preserved tapes are saved dictionary images: every compiled reference to

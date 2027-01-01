@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Stage 3 acceptance: character-RAM redefinition + PLOT/UNPLOT.
 
 The Ace's character generator is ordinary RAM at $2C00 (video-priority

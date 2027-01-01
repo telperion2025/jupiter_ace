@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M2 acceptance: the synthetic ROM boots, detects RAM, shows a cursor,
 echoes typed keys, and counts frames.
 

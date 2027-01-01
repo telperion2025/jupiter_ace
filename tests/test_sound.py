@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Speaker + tape-input (EAR) tests (Stage 5, stdlib-only, no ROM).
 
 Laws here are [C] from the ROM listing unless noted:

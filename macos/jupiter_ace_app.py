@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Entry point for the Mac app (JupiterAce.app).
 
 PyInstaller freezes this script with the ``ace`` and ``z80`` packages.

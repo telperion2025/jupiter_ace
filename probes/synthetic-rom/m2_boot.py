@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M2 acceptance rig: boot the synthetic ROM, check RAM/cursor/echo, capture.
 
 Assembles src/rom.asm, boots it on the emulator at every RAM-pack size,

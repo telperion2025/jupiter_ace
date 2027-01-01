@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Headless runner: boot a real ROM image and dump state.
 
 Any 8 KB image boots: SYNTON (build/synthetic.rom) or the stock ROM kept

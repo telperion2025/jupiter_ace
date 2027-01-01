@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the FARHAUL tape: build/farhaul.tap and build/farhaul.tzx.
 
 Farhaul for the Jupiter Ace (farhaul/farhaul.asm), packaged the way

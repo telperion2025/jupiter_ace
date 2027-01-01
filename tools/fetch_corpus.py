@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Fetch the Jupiter Ace software archive into an external corpus directory.
 
 The commercial tape images are *not* committed to this repository.  This

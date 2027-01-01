@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """SYNTON+ development image: monitor E/G and the 2LITERAL path.
 
 The release 16 KB image is frozen and byte-identical; these features live

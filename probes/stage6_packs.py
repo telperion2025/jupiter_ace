@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Stage 6 acceptance: expansion RAM packs (16/32/48K).
 
 Checks the pack decode law at the bus level, the ROM's RAMTOP/SP probe at

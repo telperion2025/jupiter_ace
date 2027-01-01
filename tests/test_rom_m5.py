@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M5 acceptance: SAVE/LOAD and the .tap container on the synthetic ROM."""
 import os
 import sys

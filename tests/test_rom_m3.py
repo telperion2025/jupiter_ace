@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M3 acceptance: the Forth kernel's interpreter, compiler and control words.
 
 Lines are injected into the input buffer and submitted with ENTER (the editor

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Z80 CPU core for the Jupiter Ace emulator (Stage 0).
 
 Shared with the TRS-80 Model III project, where it is kept ZEXDOC/ZEXALL

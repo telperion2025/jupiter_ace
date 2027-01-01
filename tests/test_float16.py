@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """SYNTON+ floating point: literals, arithmetic and printing (16 KB)."""
 import os
 import sys

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """SYNTON+ banked 16 KB ROM (port $1F)."""
 import os
 import sys

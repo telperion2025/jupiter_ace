@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate src/font_rle.asm - RLE-compressed 1 KB SYNTON font.
 
 Used only by the 8 KB development image, which needs the font's ROM space

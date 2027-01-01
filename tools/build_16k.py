@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the optional SYNTON+ 16 KB banked image.
 
 Bank 0 is the stock-compatible 8 KB image (with RST $30 patched to enter the

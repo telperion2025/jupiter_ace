@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M4 acceptance: AT, PLOT, BEEP, INKEY, character RAM and editor keys.
 
 Most command lines are injected into the input buffer and submitted with

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Cassette codec tests (Stage 4, stdlib-only, no ROM needed).
 
 Timings and block structure here are [C]: measured from the real

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Type text into the emulated Ace, frame by frame (no tkinter).
 
 The front-end uses this for Edit > Paste and for the program library,

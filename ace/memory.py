@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Jupiter Ace memory controller (Stage 1).
 
 Implements the partially-decoded 16 KB map of the standard machine, per

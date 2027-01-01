@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Keyboard matrix tests (Stage 2).
 
 Empirically golden against the real ROM's keyboard routine:

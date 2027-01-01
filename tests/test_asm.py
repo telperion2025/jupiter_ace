@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Tests for the in-repo Z80 assembler (SYNTON M1).
 
 Golden encodings are the documented Z80 ISA.  The behaviour tests assemble

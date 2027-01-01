@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Gorillas probe 1.5 - random source for skyline, wind and gorilla spots.
 
 Design-spec docs/gorillas/design-spec.md, Phase 1 step 1.5 and the TBD

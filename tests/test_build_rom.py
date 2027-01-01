@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Tests for the ROM build driver (SYNTON M1)."""
 import hashlib
 import os

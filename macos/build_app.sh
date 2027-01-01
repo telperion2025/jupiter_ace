@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 # Build JupiterAce.app with PyInstaller (run on a Mac; CI does this in
 # .github/workflows/macos-app.yml).  Output: dist/JupiterAce.app and
 # dist/JupiterAce-macOS-<arch>.zip (the app, the tapes and READ ME).
