@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Headless driver for the Gorillas probes and acceptance runs.
 
 The Ace's editor owns the bottom line of video RAM (0x26E0-0x26FF) and the

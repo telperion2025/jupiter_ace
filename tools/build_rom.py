@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build driver for the synthetic ROM (SYNTON M1).
 
 Assembles a source tree with tools/asm.py, enforces the image size, and

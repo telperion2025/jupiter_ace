@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate games/cards/*.fth, the instruction card for each game.
 
 Each card is a one-word dictionary, CARD, that clears the screen and prints

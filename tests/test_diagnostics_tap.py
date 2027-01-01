@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """The committed DIAG tape: header, LOAD, menu and memory test.
 
 The diagnostics program is ordinary Ace Forth compiled through the stock

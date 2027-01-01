@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Farhaul for the Jupiter Ace (farhaul/farhaul.asm), played in the
 emulator through farhaul/play.py: the galaxy against a Python model of
 Farhaul's rules, the docked pages, trading and equipment, flight, combat,

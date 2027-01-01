@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M6 audit - does every stock-built dictionary dispatch inside SYNTON?
 
 Runs the synthetic ROM, LOADs each dictionary on the stock-built tapes (the

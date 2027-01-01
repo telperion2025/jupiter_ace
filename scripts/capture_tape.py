@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Capture a preserved Ace game tape: instruction card + the game running.
 
 Authentic sequence [C, from the programs' own instructions]: LOAD <instr>

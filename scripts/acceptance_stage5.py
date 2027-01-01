@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Stage 5 acceptance: BEEP + SAVE->tape->LOAD round trip (needs the real ROM).
 
 Usage: python3 scripts/acceptance_stage5.py resources/ROM/ace.rom

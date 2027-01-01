@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Video-priority mirror wait (design-spec TBD #2, settled from the schematic).
 
 On the real Ace, /WAIT = OR(/vram.mreq, NAND(A10, /blank)): a CPU access

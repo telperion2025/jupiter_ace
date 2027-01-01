@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Tkinter front-end for the Jupiter Ace emulator (Stage 7 usability).
 
 A stdlib-only GUI (no pygame required): machine thread at 50 Hz, host

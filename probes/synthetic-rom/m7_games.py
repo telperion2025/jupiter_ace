@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M7 - per-tape acceptance on the synthetic ROM.
 
 For every preserved program: cold boot SYNTON, run the entry word, answer

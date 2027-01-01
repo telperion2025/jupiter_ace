@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate src/font.asm - the SYNTON character set.
 
 Our own 5x7 font, centred in the 8x8 cell.  Codes $00-$1F carry the eight

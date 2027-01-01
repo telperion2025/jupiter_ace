@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """SYNTON development editor: insert, cursor tiles, modes, up/down.
 
 Runs on both dev images: build/synthetic-dev.rom (8 KB, RLE font) and

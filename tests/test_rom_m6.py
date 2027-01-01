@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M6 acceptance: hybrid contract (pins + LOAD-time relocation).
 
 The unit tests build the ROM with its physical pins, check the contract

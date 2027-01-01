@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Acceptance run for the in-house game tapes on any 8 KB Ace ROM.
 
 For each tape in build/games/: cold boot a 16K Ace, LOAD CARD from the

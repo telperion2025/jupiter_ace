@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Build the in-house game tapes through a stock Ace ROM.
 
 For each game: compile its instruction card (games/cards/<name>.fth) on a

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """IM 2 takes the routine's address from the vector table, not the table
 address itself (found by the Farhaul engine spike, farhaul/fhspike.asm)."""
 import os

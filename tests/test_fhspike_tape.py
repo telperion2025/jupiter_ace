@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """The Farhaul engine spike tape (build/fhspike.tap): drift, layout, and a
 LOAD-and-run on each ROM.
 

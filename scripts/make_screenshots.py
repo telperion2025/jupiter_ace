@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Generate emulator screenshots from the stock ROM.
 
 Renders headless frames of the Bouncing Bill acceptance run to PNG + SVG

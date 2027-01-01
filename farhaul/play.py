@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Drive Farhaul in the emulator: for the tests, screenshots and timing.
 
 Boots a ROM with the 32K pack, puts the FARHAUL code at $3C74 (the same

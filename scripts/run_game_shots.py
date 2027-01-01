@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Load a preserved Ace game from .TAP and capture SVG screenshots.
 
 Usage: python3 scripts/run_game_shots.py <rom.bin> <tap> <name> <prefix> [entry]

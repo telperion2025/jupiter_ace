@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Gorillas probe 1.3 - interpreted-Forth throughput on the real ROM.
 
 Design-spec docs/gorillas/design-spec.md, Phase 1 step 1.3 and the

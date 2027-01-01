@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Z80 core regression tests (ROM-independent).
 
 Each test pins a real-silicon behaviour that was wrong in this core

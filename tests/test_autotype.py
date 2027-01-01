@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Typing for the person, the program library and remembered settings.
 
 Headless: the tkinter window is not opened.  The launches run the real

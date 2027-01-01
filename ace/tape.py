@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Jupiter Ace cassette codec (Stage 4, stdlib-only).
 
 Tape law [C - derived from the real ROM's write routine at $1820 and

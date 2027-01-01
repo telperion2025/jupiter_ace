@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M5 acceptance: SAVE and LOAD round-trip on the synthetic ROM.
 
 Defines a word, SAVEs the dictionary with the audio sink attached, decodes

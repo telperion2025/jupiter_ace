@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Measure the Farhaul engine spike in the emulator.
 
 Boots a ROM with the 16K pack, puts the FHSPIKE code at $3C74 (the same

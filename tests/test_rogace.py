@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """ROGACE battery (phase 0-2): bare-Z80 harness on the Ace emulator.
 
 Runs the real rogace.bin image (rog/rogace.asm, SYNTON assembler) on the

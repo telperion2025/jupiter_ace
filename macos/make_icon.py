@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Draw the Mac app icon (macos/icon.png, 1024x1024) from SYNTON's font.
 
 Boots build/synthetic.rom headless and paints "ACE" with the Ace's own

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """SYNTON+ 16 KB banked image and monitor smoke test."""
 import os
 import sys

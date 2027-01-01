@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Video renderer + frontend logic tests (Stage 2, pygame-free).
 
 Everything here runs headless with a zero-filled dummy ROM.

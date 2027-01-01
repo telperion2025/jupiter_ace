@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """The committed ROGACE tape: layout, drift, and LOAD-and-play runs.
 
 build/rogace.tap is made by tools/build_rogace_tape.py (no ROM needed):

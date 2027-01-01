@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Jupiter Ace machine (Stage 1: headless).
 
 Ties the Z80 core to the AceBus with a T-state scheduler.  Clock: 3.25 MHz

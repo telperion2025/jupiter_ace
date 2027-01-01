@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Development loop for the in-house games: compile, run, script keys, dump.
 
 Compiles one or more .fth sources (free-form; tokens are packed into

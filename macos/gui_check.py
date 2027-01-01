@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Drive the real emulator window the way a person does (CI GUI check).
 
 Run by ``JupiterAce.app/Contents/MacOS/JupiterAce --gui-check`` (or

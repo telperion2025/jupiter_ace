@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """M3 conformance: ~30 Forth one-liners typed at the synthetic prompt.
 
 One machine, one session: definitions persist, as on real hardware.  Each
